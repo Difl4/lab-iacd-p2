@@ -1,0 +1,11 @@
+# conda env create -f environment.yml && conda activate tron
+# Python 3.13 is the tournament's version (spec section 5). Training libraries (torch, ...) are each
+# approach's own: add them to your environment, never to play.py's imports.
+name: tron
+channels:
+  - conda-forge
+dependencies:
+  - python=3.13
+  - numpy
+  - numba
+  - pygame

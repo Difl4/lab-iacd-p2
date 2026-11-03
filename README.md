@@ -1,7 +1,52 @@
 # lab-iacd-p2 — Tron Light-Cycle
 
-Jogo Tron do Projeto 2 de Lab IA & CD, com as regras do enunciado (`project2.pdf`).
-Para já: jogador contra jogador numa janela pygame, e um motor pronto para ligar IAs.
+## Introdução
+
+Este repositório contém o Projeto 2 de Laboratório de Inteligência Artificial e Ciência de Dados
+(2026/2027): desenvolver um agente autónomo para o jogo Tron. No Tron, cada jogador conduz
+uma mota de luz que deixa um rasto permanente, e quem bater num rasto é eliminado. Ganha quem
+sobreviver mais tempo. Todos jogam ao mesmo tempo num tabuleiro partilhado e cada jogada tem
+um limite de tempo.
+
+Para já o repositório tem o jogo em si: um motor que segue as regras do enunciado
+(`project2.pdf`) e uma janela pygame para jogar humano contra humano. O motor já está
+preparado para ligar IAs com a função `play` pedida no torneio.
+
+## Regras do jogo
+
+**Tabuleiro.** Grelha de 128×128 células em forma de toro: quem sai pela esquerda entra pela
+direita, e quem sai por cima entra por baixo. Não há paredes fixas.
+
+**Rastos.** Todas as células por onde um jogador passa ficam ocupadas para sempre, mesmo
+depois de esse jogador ser eliminado.
+
+**Movimentos.** Em cada turno, todos os jogadores vivos escolhem ao mesmo tempo uma de três
+jogadas relativas à direção atual:
+
+| Jogada | Efeito |
+|--------|--------|
+| `forward` | avança uma célula em frente |
+| `left` | vira 90° à esquerda e avança uma célula |
+| `right` | vira 90° à direita e avança uma célula |
+
+Não é possível inverter a marcha.
+
+**Posições iniciais.** Os jogadores começam numa grelha regular espalhada pelo tabuleiro,
+cada um na sua linha e coluna, para que todos tenham o mesmo espaço à volta. Em cada jogo a
+grelha é deslocada, as posições são sorteadas e cada jogador começa numa direção aleatória.
+
+**Colisões.** Um jogador é eliminado quando entra numa célula ocupada. Se vários jogadores
+entrarem na mesma célula no mesmo turno, são todos eliminados. A célula onde um jogador morre
+também fica ocupada.
+
+**Fim do jogo.** O jogo acaba quando resta no máximo um jogador vivo, ou ao fim de 2000 turnos.
+
+**Classificação.** Quem é eliminado mais tarde fica mais bem classificado. Jogadores eliminados
+no mesmo turno empatam, tal como todos os que estiverem vivos no fim. Quem empata fica com a
+média das posições que ocupa: por exemplo, dois jogadores empatados em 1.º ficam ambos com 1,5.
+
+**Tempo.** No torneio, cada IA tem 1 segundo por jogada. Se passar do tempo, der um erro ou
+devolver uma jogada inválida, joga `forward` e o incidente fica registado.
 
 ## Como correr
 

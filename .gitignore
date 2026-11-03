@@ -1,2 +1,53 @@
+# Python caches and builds
 __pycache__/
-*.pyc
+*.py[cod]
+*.so
+build/
+dist/
+*.egg-info/
+
+# Test and tool caches
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# IDEs and editors
+.vscode/
+.idea/
+*.swp
+*~
+
+# AI coding assistants
+.claude/
+.cursor/
+.aider*
+.continue/
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Experiment output (logs, TensorBoard, Weights & Biases)
+logs/
+runs/
+wandb/
+*.log
+
+# LaTeX build files of the report
+*.aux
+*.bbl
+*.blg
+*.out
+*.synctex.gz
+*.fdb_latexmk
+*.fls

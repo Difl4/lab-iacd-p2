@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Proposta Projeto 2 Tron</title>
+<style>
+  :root {
+    --bg: #fbfaf8; --fg: #1d1d1b; --muted: #5f5e5a; --line: #e3e1dc; --card: #ffffff;
+    --accent: #2f6fd6; --do: #1f7a3d; --do-bg: #e5f4e4; --exp: #8a5a00; --exp-bg: #f9eeda;
+    --no: #a2322b; --no-bg: #fbebeb; --code-bg: #f0efec;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #1b1b1a; --fg: #ecebe7; --muted: #a9a7a1; --line: #353431; --card: #232321;
+      --accent: #7aa7f0; --do: #8fd19e; --do-bg: #1f3324; --exp: #e8c37a; --exp-bg: #3a2f17;
+      --no: #f0a39d; --no-bg: #3d2220; --code-bg: #2d2c2a;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #1b1b1a; --fg: #ecebe7; --muted: #a9a7a1; --line: #353431; --card: #232321;
+    --accent: #7aa7f0; --do: #8fd19e; --do-bg: #1f3324; --exp: #e8c37a; --exp-bg: #3a2f17;
+    --no: #f0a39d; --no-bg: #3d2220; --code-bg: #2d2c2a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+         font: 16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 820px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.7rem; line-height: 1.25; margin: 0 0 4px; }
+  .meta { color: var(--muted); font-size: .9rem; margin-bottom: 28px; }
+  h2 { font-size: 1.2rem; margin: 40px 0 10px; padding-top: 16px; border-top: 1px solid var(--line); }
+  p { margin: 8px 0; }
+  .lead { font-size: 1.05rem; }
+  code { background: var(--code-bg); padding: 1px 5px; border-radius: 4px; font-size: .88em;
+         font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow-wrap: anywhere; }
+  ul, ol { padding-left: 22px; margin: 8px 0; }
+  li { margin: 6px 0; }
+  .scroll { overflow-x: auto; margin: 12px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+  table { border-collapse: collapse; width: 100%; font-size: .93rem; min-width: 560px; }
+  th, td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+  th { font-weight: 600; color: var(--muted); font-size: .82rem; text-transform: uppercase; letter-spacing: .03em; }
+  tr:last-child td { border-bottom: none; }
+  .tag { display: inline-block; padding: 1px 8px; border-radius: 99px; font-size: .8rem; font-weight: 600; white-space: nowrap; }
+  .do { color: var(--do); background: var(--do-bg); }
+  .exp { color: var(--exp); background: var(--exp-bg); }
+  .no { color: var(--no); background: var(--no-bg); }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 14px 0; }
+  .fact { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .fact b { display: block; font-size: 1.05rem; }
+  .fact span { color: var(--muted); font-size: .85rem; }
+  pre { background: var(--code-bg); padding: 12px 14px; border-radius: 8px; overflow-x: auto; font-size: .85rem; line-height: 1.45; }
+  pre code { background: none; padding: 0; }
+  .note { color: var(--muted); font-size: .88rem; }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Proposta — Projeto 2 (Tron)</h1>
+<div class="meta">3 de novembro de 2026 · Tiago</div>
+
+<p class="lead">Propomos que cada um desenvolva os seus próprios agentes e que os comparemos numa
+<b>competição interna</b>, nas condições do torneio: o melhor em cada momento vai para o <code>main</code>
+e para as corridas semanais. Aqui ficam as ideias que discutimos para isso.</p>
+
+<p>O que já existe:</p>
+<ul>
+  <li><b>Motor e GUI</b> (<code>tron/engine.py</code>, <code>tron/gui.py</code>): as regras do enunciado, com testes, e uma janela para jogar.</li>
+  <li><b>Ambiente partilhado</b> (<a href="https://gitlab.up.pt/the-gummy-bears/lab-iacd-p2/-/merge_requests/1">merge request !1</a>):
+    cada função em duas versões, legível e Numba; o <code>VecTron</code> para treinar com muitos jogos em paralelo;
+    a avaliação com seeds; uma pasta por agente em <code>agents/</code>; o baseline <code>greedy_space</code> no <code>play.py</code>.
+    A simulação é ~10× mais rápida que o motor (~1,5 M jogadas/s contra ~170 k num portátil de 16 threads).</li>
+</ul>
+
+<h2>O que o enunciado nos impõe</h2>
+<p>O modelo que entregamos corre num CPU, em 1 s por jogada, em Python 3.13 — tudo o resto (treinar em GPU, etc.) é livre.</p>
+<div class="scroll"><table>
+  <tr><th>restrição</th><th>consequência para nós</th></tr>
+  <tr><td><code>play(board, position, opponent_heads)</code> em <code>play.py</code> na raiz</td><td>uma só entrada, testada exatamente com estes três argumentos</td></tr>
+  <tr><td>1 s por jogada; timeout, exceção ou jogada inválida ⇒ <code>forward</code></td><td>margem grande (a máquina deles pode ser mais lenta); nunca uma exceção</td></tr>
+  <tr><td>Python 3.13 com NumPy, SciPy, PyTorch, TensorFlow; extras via <code>packages.txt</code> (Nix)</td>
+      <td>o Numba não vem incluído: entra como extra (<code>python313Packages.numba</code>, ainda não declarado; até lá o <code>play.py</code> usa a versão legível). Otimizações são aceites se declaradas (no ano passado houve quem usasse C) — confirmar com o professor qual o ficheiro lido e como o código nativo é compilado</td></tr>
+  <tr><td>Sem rede, nada fora da pasta</td><td>pesos dentro do repo, nada descarregado</td></tr>
+  <tr><td>Tabuleiro 128×128 toroidal, 2000 turnos, todas as equipas no mesmo jogo</td><td>treinar para jogos com muitos oponentes, não 1 contra 1</td></tr>
+</table></div>
+
+<div class="facts">
+  <div class="fact"><b>até 4 dez</b><span>corridas semanais, 4 jogos cada</span></div>
+  <div class="fact"><b>10 dez</b><span>entrega: código, relatório IEEE 4 pág., vídeo ≤ 5 min</span></div>
+  <div class="fact"><b>11 / 14 dez</b><span>apresentações</span></div>
+  <div class="fact"><b>17 dez</b><span>competição final, 16 jogos</span></div>
+</div>
+<p><b>Avaliação:</b> método de IA e experiências 40% · torneio 25% · documentação e apresentação 20% ·
+implementação 15%. O maior peso vai para a <b>evidência</b>: baselines, ablações, muitos jogos com seeds,
+ideias falhadas discutidas — não para a técnica escolhida.</p>
+
+<h2>Princípios técnicos</h2>
+<p>Cinco regras que valem para todos os agentes, para que os resultados de cada um se possam comparar.</p>
+<ol>
+  <li><b>Duas versões de tudo o que é lento.</b> Funções comuns em <code>tron/standard/</code> (legível) e
+    <code>tron/optimized/</code> (Numba, prefixo <code>nb_</code>); em cada agente, <code>standard.py</code> e
+    <code>optimized.py</code>. Mesmos argumentos, mesmo resultado, os mesmos testes contra as duas.
+    Escreve-se primeiro a versão legível. Medido: 88–203× mais rápido.</li>
+  <li><b>Modelos treinados são pesos + um forward em NumPy.</b> Treinem com o que quiserem (PyTorch, GPU);
+    o <code>play.py</code> não importa torch. Uma rede de ~2 M parâmetros leva ~0,6 ms por avaliação num só core:
+    o limite não é o tamanho da rede, é quantas avaliações a procura faz por jogada.</li>
+  <li><b>Tudo o que é pesado acontece no import</b>, nunca dentro de <code>play()</code>: imports, pesos,
+    compilação Numba. Alvo: ≤ 0,3 s por jogada num portátil nosso.</li>
+  <li><b>Toda a comparação passa por <code>tron.evaluate</code></b>: os mesmos seeds, o motor de referência,
+    rank médio com intervalo de confiança de 95%, tempos e incidentes.</li>
+  <li><b>Cada experiência deixa rasto:</b> <code>experiments/AAAA-MM-DD-nome/</code> com o script, os resultados
+    (CSV/JSON, máquina, commit) e um README curto. As ideias que falham também (o enunciado pede-as).</li>
+</ol>
+
+<h2>Abordagens possíveis</h2>
+<p>Quatro famílias de agentes que o enunciado aceita; cada um escolhe a sua (ou mistura), e a competição interna diz qual vale mais.</p>
+<div class="scroll"><table>
+  <tr><th>abordagem</th><th>o que é</th><th>por jogada</th><th>treino</th></tr>
+  <tr><td><b>Procura + avaliação à mão</b></td><td>minimax com alfa-beta contra os oponentes mais próximos; avaliação = território + espaço alcançável; aprofundamento iterativo até ao fim do tempo</td><td>todo o tempo, controlado</td><td>nenhum (afinar pesos)</td></tr>
+  <tr><td><b>MCTS com solver</b></td><td>MCTS sobre as nossas jogadas, oponentes previstos por uma regra simples; posições resolvidas (morte certa, separação) tratadas como finais — a variante que no projeto PopOut bateu o MCTS normal</td><td>todo o tempo</td><td>nenhum</td></tr>
+  <tr><td><b>Aprendizagem por reforço</b></td><td>rede política na janela 31×31 + features, treinada com o <code>VecTron</code> (uma rede joga todos os riders), em tabuleiros pequenos primeiro</td><td>~1 ms</td><td>alto, em GPU</td></tr>
+  <tr><td><b>Rede + procura</b> (tipo AlphaZero)</td><td>rede com política e valor a guiar o MCTS; começar por imitar um bom agente heurístico, depois self-play</td><td>todo o tempo</td><td>o mais alto</td></tr>
+</table></div>
+<p>Útil para todas: um <b>solver de enchimento</b> — quando um rider fica isolado na sua região, um algoritmo
+dedicado enche-a com o mínimo de células desperdiçadas, e o modelo deixa de ser consultado.</p>
+
+<h2>Ideias avaliadas</h2>
+<p>Seis valem a pena já, três ficam como experiências para o relatório, quatro rejeitámos com números.</p>
+<div class="scroll"><table>
+  <tr><th>ideia</th><th>veredicto</th><th>porquê</th></tr>
+  <tr><td>Resolver o jogo na separação: quando todos os riders ficam isolados, calcular a classificação final em vez de jogar o enchimento</td><td><span class="tag do">fazer</span></td><td>o resto do jogo já está decidido: poupa os turnos mais inúteis do treino e dá rótulos de valor exatos (como as tabelas de finais no xadrez)</td></tr>
+  <tr><td>Solver de enchimento para a região isolada</td><td><span class="tag do">fazer</span></td><td>encher uma região é procura, não aprendizagem; exato em regiões pequenas, heurística + limite superior nas grandes</td></tr>
+  <tr><td>Máscara das jogadas comprovadamente fatais</td><td><span class="tag do">fazer</span></td><td>a rede nunca gasta amostras a aprender a não se suicidar</td></tr>
+  <tr><td>Vista global reduzida (tabuleiro inteiro centrado no rider, 128×128 → 16×16) + canal “alcançável” na janela</td><td><span class="tag do">fazer</span></td><td>informação de longe por ~250 entradas a mais; células inalcançáveis marcadas como irrelevantes</td></tr>
+  <tr><td>Confirmar o ambiente do torneio com o professor</td><td><span class="tag do">fazer</span></td><td>Numba via <code>packages.txt</code>, se o import conta para o 1 s, se o módulo fica carregado entre jogadas</td></tr>
+  <tr><td>Treinar em tabuleiros pequenos com nº de riders variável</td><td><span class="tag do">fazer</span></td><td>jogos curtos e densos; uma rede baseada na janela transfere para 128×128 (o enunciado recomenda)</td></tr>
+  <tr><td>Janela com zoom adaptativo (sempre 31×31, cada célula cobre 1, 2×2 ou 4×4 conforme a distância ao oponente)</td><td><span class="tag exp">experiência</span></td><td>interessante contra a vista global; depois de haver um primeiro modelo</td></tr>
+  <tr><td>Tamanho da janela (15, 31, 63, 127) com o mesmo tempo de CPU</td><td><span class="tag exp">experiência</span></td><td>ablação limpa: no CPU, 127×127 custa 1,8 ms contra 0,3 ms para 31×31</td></tr>
+  <tr><td>Bitboards</td><td><span class="tag exp">experiência</span></td><td>só se o perfil mostrar o tabuleiro como gargalo; hoje não é</td></tr>
+  <tr><td>Rust ou C para o simulador</td><td><span class="tag no">rejeitada</span></td><td>medido: no máximo 1,4× mais rápido que Numba num kernel e nada em tabuleiros pequenos; obriga a outra toolchain em quatro máquinas</td></tr>
+  <tr><td>Janela que muda de tamanho a cada jogada</td><td><span class="tag no">rejeitada</span></td><td>poupa ~0,1 ms em 1000 e complica o treino; o zoom dá o mesmo benefício</td></tr>
+  <tr><td>Tabuleiro inteiro como entrada por omissão</td><td><span class="tag no">rejeitada</span></td><td>~6× mais computação e 17× mais memória por amostra; fica como ablação</td></tr>
+  <tr><td>PyTorch no <code>play.py</code></td><td><span class="tag no">rejeitada</span></td><td>import pesado e desnecessário: o forward em NumPy chega</td></tr>
+</table></div>
+<p class="note">As medições são de um portátil (Ryzen 7 8845HS); a máquina do torneio é desconhecida.</p>
+
+<h2>Competição interna</h2>
+<p>Todos os agentes se medem da mesma forma, e o vencedor é o que submetemos.</p>
+<ul>
+  <li>Cada agente é uma pasta <code>agents/&lt;nome&gt;/</code> (começar com <code>cp -r agents/_template agents/&lt;nome&gt;</code>);
+    um teste verifica sozinho cada pasta: protocolo, jogadas legais, tempo, e as duas versões a concordar.</li>
+  <li>Compete-se com <code>tron.evaluate</code>, nos mesmos seeds, em 128×128, contra os agentes dos outros e o baseline.</li>
+  <li>Antes de cada corrida semanal, o vencedor (200+ jogos, com intervalo de confiança) passa para o <code>main</code>.</li>
+  <li>Os agentes que perdem também contam para o relatório (ideias falhadas, ablações).</li>
+  <li>O código comum (simulador, features, solver de enchimento) é de todos; melhorias lá entram por merge request e ajudam todos os agentes.</li>
+</ul>
+<pre><code>python -m tron.evaluate agents.&lt;nome&gt;.play:play agents.greedy_space.play:play agents.greedy_space.play:play --games 200</code></pre>
+
+</main>
+</body>
+</html>

@@ -5,7 +5,8 @@
     obs, reward, info = env.step(actions)       # actions: (games, riders) ints, 0 forward 1 left 2 right
 
 * **One policy can play every rider** (parameter sharing): `learner` marks the slots whose moves come
-  from `actions`; the other slots play a compiled baseline inside the step, with no Python per move.
+  from `actions`; the other slots play `opponents` — any agent with a compiled twin, named
+  ("greedy_space", "agents.mine") or given as its `nb_policy` — inside the step, with no Python per move.
 * **Observations** are the components asked for in `obs`: `"window"` (games, riders, 3, k, k) uint8 —
   trails, opponent heads, cells opponents can enter next, rotated so the rider faces up — and
   `"moves"` (games, riders, 3, 4) float32 — per move: crash, contested, space, territory. Always
@@ -20,12 +21,14 @@
   exactly like `tron.engine.TronGame(count, size, seed=s)`.
 """
 
+import importlib.util
+
 import numpy as np
 
+from tron.agent import compiled_policy
 from tron.engine import start_positions
 from tron.encoding import heading_index
 from tron.optimized import batch as B
-from tron.optimized.agents import POLICY_NAMES
 
 OBSERVATIONS = ("window", "moves")
 REWARDS = ("rank", "survival")
@@ -42,14 +45,12 @@ class VecTron:
             raise ValueError(f"unknown observations {sorted(unknown)}; choose from {OBSERVATIONS}")
         if reward not in REWARDS:
             raise ValueError(f"unknown reward {reward!r}; choose from {REWARDS}")
-        if opponents not in POLICY_NAMES:
-            raise ValueError(f"unknown opponents {opponents!r}; choose from {POLICY_NAMES}")
         self.riders_range = (riders, riders) if isinstance(riders, int) else tuple(riders)
         self.games, self.R, self.size, self.max_turns = games, self.riders_range[1], size, max_turns
         if not 2 <= self.riders_range[0] <= self.R <= size:
             raise ValueError(f"riders must be between 2 and the board size, got {riders}")
         self.obs_names, self.k, self.reward_kind = tuple(obs), window, reward
-        self.opponent_id = POLICY_NAMES.index(opponents)
+        self.opponent_policy = _compiled_opponent(opponents)
         self.n_learner = self.R if learner == "all" else int(learner)
         self.seeds = np.random.SeedSequence(seed)
         self.rng = np.random.default_rng(self.seeds.spawn(1)[0])   # opponents' random numbers
@@ -63,7 +64,7 @@ class VecTron:
         self.turn = np.zeros(G, np.int32)
         self.count = np.zeros(G, np.int32)
         self.done = np.zeros(G, np.bool_)
-        self.policy = np.full((G, R), -1, np.int8)
+        self.opponent = np.zeros((G, R), np.bool_)
         self.game_seed = np.zeros(G, np.uint64)
         self._window = np.zeros((G, R, B.CHANNELS, window, window), np.uint8)
         self._moves = np.zeros((G, R, 3, 4), np.float32)
@@ -78,14 +79,13 @@ class VecTron:
         self.board[g] = 0
         self.alive[g] = False
         self.death[g] = -1
-        self.policy[g] = -1
+        self.opponent[g] = False
         for i, (r, c, d) in enumerate(start_positions(count, self.size, rng)):
             self.heads[g, i] = (r, c)
             self.heading[g, i] = heading_index(d)
             self.alive[g, i] = True
             self.board[g, r, c] = 1
-            if i >= self.n_learner:
-                self.policy[g, i] = self.opponent_id
+            self.opponent[g, i] = i >= self.n_learner
         self.turn[g], self.count[g], self.done[g], self.game_seed[g] = 0, count, False, seed
 
     def reset(self):
@@ -94,7 +94,7 @@ class VecTron:
         return self._observe()
 
     def _observe(self):
-        out = {"alive": self.alive.copy(), "learner": self.alive & (self.policy < 0)}
+        out = {"alive": self.alive.copy(), "learner": self.alive & ~self.opponent}
         if "window" in self.obs_names:
             B.nb_batch_windows(self.board, self.heads, self.heading, self.alive, self.done, self._window)
             out["window"] = self._window.copy()
@@ -107,7 +107,7 @@ class VecTron:
     def step(self, actions):
         moves = np.asarray(actions, dtype=np.int8).reshape(self.games, self.R).copy()
         u = self.rng.random((self.games, self.R))
-        B.nb_batch_policy(self.policy, self.board, self.heads, self.heading, self.alive, self.done, u, moves)
+        B.nb_batch_policy(self.opponent_policy, self.opponent, self.board, self.heads, self.heading, self.alive, self.done, u, moves)
         was_alive = self.alive.copy()
         B.nb_batch_step(self.board, self.heads, self.heading, self.alive, self.death, self.turn,
                         self.done, self.max_turns, moves)
@@ -126,3 +126,16 @@ class VecTron:
         for g in np.flatnonzero(finished):
             self._start(g)
         return self._observe(), reward.astype(np.float32), info
+
+
+def _compiled_opponent(opponents):
+    """An agent's compiled policy from its name ("greedy_space" or "agents.greedy_space") or itself."""
+    if callable(opponents):
+        return opponents
+    package = opponents if "." in opponents else f"agents.{opponents}"
+    if importlib.util.find_spec(package) is None:
+        raise ValueError(f"no agent {package!r}: opponents names a folder under agents/")
+    policy = compiled_policy(package)
+    if policy is None:
+        raise ValueError(f"{package} has no compiled twin (optimized.py), so it cannot run inside the step")
+    return policy

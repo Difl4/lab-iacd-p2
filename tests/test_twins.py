@@ -1,7 +1,8 @@
-"""The standard and optimized twins agree, and both agree with the reference engine.
+"""The core's standard and optimized twins agree, and both agree with the reference engine.
 
 Every check runs against both implementations (`IMPLS`); a function added to one must be added to
-the other with the same name (plus `nb_`) and pass the same tests.
+the other with the same name (plus `nb_`) and pass the same tests. Agents have their own contract,
+discovered folder by folder: tests/test_agent_contract.py.
 """
 
 import unittest
@@ -11,12 +12,10 @@ import numpy as np
 
 from tron.encoding import DC, DR, from_game
 from tron.engine import MOVES, TronGame
-from tron.standard import agents as s_agents
 from tron.standard import features as s_feat
 from tron.standard import rules as s_rules
 
 try:
-    from tron.optimized import agents as o_agents
     from tron.optimized import features as o_feat
     from tron.optimized import rules as o_rules
     HAVE_NUMBA = True
@@ -25,13 +24,11 @@ except ImportError:
 
 IMPLS = {"standard": {"step": s_rules.step, "ranks": s_rules.ranks, "space": s_feat.space,
                       "territory": s_feat.territory, "window": s_feat.window,
-                      "next_cells": s_feat.next_cells, "move_features": s_feat.move_features,
-                      "safe_random": s_agents.safe_random, "greedy_space": s_agents.greedy_space}}
+                      "next_cells": s_feat.next_cells, "move_features": s_feat.move_features}}
 if HAVE_NUMBA:
     IMPLS["optimized"] = {"step": o_rules.nb_step, "ranks": o_rules.nb_ranks, "space": o_feat.nb_space,
                           "territory": o_feat.nb_territory, "window": o_feat.nb_window,
-                          "next_cells": o_feat.nb_next_cells, "move_features": o_feat.nb_move_features,
-                          "safe_random": o_agents.nb_safe_random, "greedy_space": o_agents.nb_greedy_space}
+                          "next_cells": o_feat.nb_next_cells, "move_features": o_feat.nb_move_features}
 
 
 def random_board(rng, n, density):
@@ -133,7 +130,7 @@ class FeaturesAgree(unittest.TestCase):
             n = int(rng.choice([5, 8, 13]))
             board = random_board(rng, n, rng.uniform(0, 0.5))
             heads, heading, alive = random_riders(rng, board, int(rng.integers(1, 5)))
-            me, u = 0, float(rng.random())
+            me = 0
             r, c = heads[me]
             k = int(rng.choice([1, 3, 7, 11]))
             results = {}
@@ -141,14 +138,11 @@ class FeaturesAgree(unittest.TestCase):
                 results[impl] = (f["space"](board, r, c), f["territory"](board, heads, alive),
                                  f["window"](board, r, c, heading[me], k),
                                  f["next_cells"](board, heads, heading, alive, me),
-                                 f["move_features"](board.copy(), heads.copy(), heading, alive, me),
-                                 f["safe_random"](board, heads, heading, alive, me, u),
-                                 f["greedy_space"](board.copy(), heads, heading, alive, me, u))
+                                 f["move_features"](board.copy(), heads.copy(), heading, alive, me))
             first = results["standard"]
             np.testing.assert_array_equal(first[1], brute_territory(board, heads, alive), err_msg=f"trial {trial}")
             for impl, res in results.items():
-                for name, a, b in zip(("space", "territory", "window", "next_cells", "move_features",
-                                       "safe_random", "greedy_space"), first, res):
+                for name, a, b in zip(("space", "territory", "window", "next_cells", "move_features"), first, res):
                     np.testing.assert_array_equal(a, b, err_msg=f"trial {trial}: {impl} {name}")
 
     def test_space_wraps_around_the_edges(self):
@@ -179,22 +173,6 @@ class FeaturesAgree(unittest.TestCase):
                 self.assertEqual(int(w.sum()), 1)
                 w = f["window"](board, 4, 4, 0, 5)    # facing north: the cell is to the right
                 self.assertEqual(w[2, 4], 1)
-
-
-class AgentsBehave(unittest.TestCase):
-
-    def test_baselines_never_crash_with_a_safe_move(self):
-        rng = np.random.default_rng(3)
-        for impl, f in IMPLS.items():
-            for name in ("safe_random", "greedy_space"):
-                with self.subTest(impl=impl, agent=name):
-                    for _ in range(200):
-                        board = random_board(rng, 7, 0.5)
-                        heads, heading, alive = random_riders(rng, board, 2)
-                        move = f[name](board, heads, heading, alive, 0, float(rng.random()))
-                        feats = IMPLS["standard"]["move_features"](board.copy(), heads.copy(), heading, alive, 0)
-                        if feats[:, 0].min() == 0:
-                            self.assertEqual(feats[move, 0], 0)
 
 
 if __name__ == "__main__":

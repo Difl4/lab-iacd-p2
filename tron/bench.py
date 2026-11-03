@@ -10,13 +10,14 @@ import time
 
 import numpy as np
 
-from tron.baselines import greedy_space, safe_random
+from agents.greedy_space import optimized as greedy_opt
+from agents.greedy_space import standard as greedy_std
+from agents.greedy_space.play import play as greedy_space
+from agents.safe_random.play import play as safe_random
 from tron.encoding import from_game
 from tron.engine import TronGame, play_game
 from tron.env import VecTron
-from tron.optimized import agents as oa
 from tron.optimized import features as of
-from tron.standard import agents as sa
 from tron.standard import features as sf
 
 
@@ -57,7 +58,7 @@ def twins(size=128, riders=14):
              ("territory", sf.territory, of.nb_territory, (board, heads, alive)),
              ("window 31", sf.window, of.nb_window, (board, r, c, heading[0], 31)),
              ("move_features", sf.move_features, of.nb_move_features, (board, heads, heading, alive, 0)),
-             ("greedy_space", sa.greedy_space, oa.nb_greedy_space, (board, heads, heading, alive, 0, 0.5))]
+             ("greedy_space", greedy_std.policy, greedy_opt.nb_policy, (board, heads, heading, alive, 0, 0.5))]
     rows = []
     for name, std, opt, args in cases:
         t_std = 1 / _rate(lambda: (std(*args), 1)[1], 1.0)

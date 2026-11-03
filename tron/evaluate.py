@@ -1,7 +1,7 @@
 """Seeded tournaments of play() functions on the reference engine — the evidence for every claim.
 
     from tron.evaluate import evaluate
-    report = evaluate({"mine": "play:play", "greedy": "tron.baselines:greedy_space"},
+    report = evaluate({"mine": "agents.mine.play:play", "greedy": "agents.greedy_space.play:play"},
                       lineup=["mine", "greedy", "greedy", "greedy"], games=200, size=128, seed=0)
     print(report)
 
@@ -13,7 +13,7 @@ module-level functions) so each worker can import them.
 
 From the shell, seats are "module:function" strings, one per rider (a name may repeat):
 
-    python -m tron.evaluate play:play tron.baselines:greedy_space tron.baselines:greedy_space --games 200
+    python -m tron.evaluate agents.mine.play:play agents.greedy_space.play:play agents.greedy_space.play:play --games 200
 
 Per agent the report gives the mean rank with a bootstrap 95% interval, the share of games won (rank
 1 or a shared first place), mean turns survived, time per move (median, 99th percentile, max) and

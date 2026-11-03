@@ -9,7 +9,6 @@ import numpy as np
 
 from tron.encoding import DC, DR, TURN
 from tron.optimized._jit import njit, prange
-from tron.optimized.agents import nb_policy
 from tron.optimized.features import nb_move_features, nb_window_into
 from tron.optimized.rules import nb_over, nb_ranks, nb_step
 
@@ -28,14 +27,17 @@ def nb_batch_step(board, heads, heading, alive, death, turn, done, max_turns, mo
 
 
 @njit(parallel=True)
-def nb_batch_policy(policy, board, heads, heading, alive, done, u, moves):
-    """moves[b, i] = baseline `policy[b, i]`'s move for every living rider whose policy is >= 0."""
+def nb_batch_policy(nb_policy, controlled, board, heads, heading, alive, done, u, moves):
+    """moves[b, i] = `nb_policy`'s move for every living rider with controlled[b, i].
+
+    `nb_policy` is any agent's compiled policy (agents/<name>/optimized.py); Numba compiles this loop
+    once per policy passed."""
     for b in prange(board.shape[0]):
         if done[b]:
             continue
         for i in range(alive.shape[1]):
-            if alive[b, i] and policy[b, i] >= 0:
-                moves[b, i] = nb_policy(policy[b, i], board[b], heads[b], heading[b], alive[b], i, u[b, i])
+            if alive[b, i] and controlled[b, i]:
+                moves[b, i] = nb_policy(board[b], heads[b], heading[b], alive[b], i, u[b, i])
 
 
 @njit

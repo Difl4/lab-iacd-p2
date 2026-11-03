@@ -1,93 +1,61 @@
-# lab-iacd-p2
+# lab-iacd-p2 — Tron Light-Cycle
 
+Jogo Tron do Projeto 2 de Lab IA & CD, com as regras do enunciado (`project2.pdf`).
+Para já: jogador contra jogador numa janela pygame, e um motor pronto para ligar IAs.
 
+## Como correr
 
-## Getting started
-
-To make it easy for you to get started with GitLab, here's a list of recommended next steps.
-
-Already a pro? Just edit this README.md and make it your own. Want to make it easy? [Use the template at the bottom](#editing-this-readme)!
-
-## Add your files
-
-* [Create](https://docs.gitlab.com/user/project/repository/web_editor/#create-a-file) or [upload](https://docs.gitlab.com/user/project/repository/web_editor/#upload-a-file) files
-* [Add files using the command line](https://docs.gitlab.com/topics/git/add_files/#add-files-to-a-git-repository) or push an existing Git repository with the following command:
-
-```
-cd existing_repo
-git remote add origin https://gitlab.up.pt/the-gummy-bears/lab-iacd-p2.git
-git branch -M main
-git push -uf origin main
+```bash
+pip install -r requirements.txt
+python -m tron.gui                 # 2 humanos (WASD vs setas)
+python -m tron.gui human human human --size 64 --speed 10
+python -m tron.gui human play      # humano contra o play.py (quando existir)
+python -m unittest                 # testes das regras
 ```
 
-## Integrate with your tools
+Controlos: P1 `WASD`, P2 setas, P3 `IJKL`, P4 teclado numérico `8456`.
+`ESPAÇO` começa/pausa, `R` recomeça, `ESC` sai. As teclas dão a direção absoluta
+desejada; o jogo converte-a no movimento relativo (`forward`/`left`/`right`).
 
-* [Set up project integrations](https://gitlab.up.pt/the-gummy-bears/lab-iacd-p2/-/settings/integrations)
+Opções: `--size` (128), `--max-turns` (2000), `--speed` turnos/s (15), `--cell` píxeis (6), `--seed`.
 
-## Collaborate with your team
+## Ligar uma IA
 
-* [Invite team members and collaborators](https://docs.gitlab.com/user/project/members/)
-* [Create a new merge request](https://docs.gitlab.com/user/project/merge_requests/creating_merge_requests/)
-* [Automatically close issues from merge requests](https://docs.gitlab.com/user/project/issues/managing_issues/#closing-issues-automatically)
-* [Enable merge request approvals](https://docs.gitlab.com/user/project/merge_requests/approvals/)
-* [Set auto-merge](https://docs.gitlab.com/user/project/merge_requests/auto_merge/)
+Qualquer módulo com a função do enunciado serve de jogador:
 
-## Test and Deploy
+```python
+def play(board, position, opponent_heads):
+    return "forward"   # ou "left" / "right"
+```
 
-Use the built-in continuous integration in GitLab.
+- Na janela: `python -m tron.gui human nome_do_modulo` (ou só bots: `python -m tron.gui play play`).
+- Sem janela, para experiências rápidas:
 
-* [Get started with GitLab CI/CD](https://docs.gitlab.com/ci/quick_start/)
-* [Analyze your code for known vulnerabilities with Static Application Security Testing (SAST)](https://docs.gitlab.com/user/application_security/sast/)
-* [Deploy to Kubernetes, Amazon EC2, or Amazon ECS using Auto Deploy](https://docs.gitlab.com/topics/autodevops/requirements/)
-* [Use pull-based deployments for improved Kubernetes management](https://docs.gitlab.com/user/clusters/agent/)
-* [Set up protected environments](https://docs.gitlab.com/ci/environments/protected_environments/)
+```python
+from tron.engine import play_game
+game = play_game([bot_a, bot_b, bot_c], seed=0)
+print([(r.name, rank) for r, rank in game.ranking()])
+```
 
-***
+## Requisitos (secção 3 do enunciado) e onde estão
 
-# Editing this README
+| # | Requisito | Implementação |
+|---|-----------|---------------|
+| 1 | Tabuleiro 128×128 toroidal, sem paredes | `advance()` com `%`; `--size` |
+| 2 | Cada célula visitada fica trilho permanente, mesmo após a morte | `TronGame.step` |
+| 3 | Movimentos simultâneos `forward`/`left`/`right`; inverter é ilegal | `turn()`, `relative_move()` |
+| 4 | Posições iniciais em grelha regular, cada jogador na sua linha e coluna | `start_positions()` |
+| 5 | Grelha deslocada, posições sorteadas e direção inicial aleatória em cada jogo | `start_positions()` (com `seed`) |
+| 6 | Morre quem entra num trilho | `TronGame.step` |
+| 7 | Quem disputa a mesma célula no mesmo turno morre (todos) | `TronGame.step` |
+| 8 | Células atravessadas num movimento fatal também ficam trilho | `TronGame.step` |
+| 9 | Fim com ≤1 vivo ou ao atingir o limite de turnos (2000) | `TronGame.over` |
+| 10 | Classificação por sobrevivência; empates partilham a média das posições | `TronGame.ranking()` |
+| 11 | Protocolo `play(board, position, opponent_heads)`: cópia privada do tabuleiro (0 livre/1 ocupado), `(linha, coluna, direção)` | `TronGame.observation()` |
+| 12 | Timeout de 1 s, exceção ou resposta ilegal ⇒ `forward` e incidente registado | `ask_agent()` |
 
-When you're ready to make this README your own, just edit this file and use the handy template below (or feel free to structure it however you want - this is just a starting point!). Thanks to [makeareadme.com](https://www.makeareadme.com/) for this template.
+## Ficheiros
 
-## Suggestions for a good README
-
-Every project is different, so consider which of these sections apply to yours. The sections used in the template are suggestions for most open source projects. Also keep in mind that while a README can be too long and detailed, too long is better than too short. If you think your README is too long, consider utilizing another form of documentation rather than cutting out information.
-
-## Name
-Choose a self-explaining name for your project.
-
-## Description
-Let people know what your project can do specifically. Provide context and add a link to any reference visitors might be unfamiliar with. A list of Features or a Background subsection can also be added here. If there are alternatives to your project, this is a good place to list differentiating factors.
-
-## Badges
-On some READMEs, you may see small images that convey metadata, such as whether or not all the tests are passing for the project. You can use Shields to add some to your README. Many services also have instructions for adding a badge.
-
-## Visuals
-Depending on what you are making, it can be a good idea to include screenshots or even a video (you'll frequently see GIFs rather than actual videos). Tools like ttygif can help, but check out Asciinema for a more sophisticated method.
-
-## Installation
-Within a particular ecosystem, there may be a common way of installing things, such as using Yarn, NuGet, or Homebrew. However, consider the possibility that whoever is reading your README is a novice and would like more guidance. Listing specific steps helps remove ambiguity and gets people to using your project as quickly as possible. If it only runs in a specific context like a particular programming language version or operating system or has dependencies that have to be installed manually, also add a Requirements subsection.
-
-## Usage
-Use examples liberally, and show the expected output if you can. It's helpful to have inline the smallest example of usage that you can demonstrate, while providing links to more sophisticated examples if they are too long to reasonably include in the README.
-
-## Support
-Tell people where they can go to for help. It can be any combination of an issue tracker, a chat room, an email address, etc.
-
-## Roadmap
-If you have ideas for releases in the future, it is a good idea to list them in the README.
-
-## Contributing
-State if you are open to contributions and what your requirements are for accepting them.
-
-For people who want to make changes to your project, it's helpful to have some documentation on how to get started. Perhaps there is a script that they should run or some environment variables that they need to set. Make these steps explicit. These instructions could also be useful to your future self.
-
-You can also document commands to lint the code or run tests. These steps help to ensure high code quality and reduce the likelihood that the changes inadvertently break something. Having instructions for running tests is especially helpful if it requires external setup, such as starting a Selenium server for testing in a browser.
-
-## Authors and acknowledgment
-Show your appreciation to those who have contributed to the project.
-
-## License
-For open source projects, say how it is licensed.
-
-## Project status
-If you have run out of energy or time for your project, put a note at the top of the README saying that development has slowed down or stopped completely. Someone may choose to fork your project or volunteer to step in as a maintainer or owner, allowing your project to keep going. You can also make an explicit request for maintainers.
+- `tron/engine.py` — modelo do jogo (regras, sem dependências gráficas).
+- `tron/gui.py` — janela pygame para humanos e/ou bots.
+- `tests/test_engine.py` — testes de cada regra.

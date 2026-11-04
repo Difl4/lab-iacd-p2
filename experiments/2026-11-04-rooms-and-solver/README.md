@@ -61,6 +61,23 @@ da separação, 14 112 células desperdiçadas. Dividindo cada região pela part
 riders vivos no turno do isolamento, mediana 849): as regiões com 100+ células têm mediana 0,95 da parte
 igual, 80% entre 0,32 e 2,41; 43 dos 116 riders ficam presos em menos de 100 células.
 
+### Efeito na classificação (`rank_effect.py`)
+
+Depois do isolamento ninguém interage: cada rider morre no turno do isolamento + células cheias + 1, e a
+classificação é a ordem desses turnos. Para os 69 riders `greedy_space` isolados que morreram, a
+classificação recalculada com outro enchimento, mantendo os outros:
+
+| enchimento | ganho médio (lugares) | IC 95% | ganham ≥ 1 lugar |
+|---|---|---|---|
+| a olhar 2 jogadas à frente | +0,18 | +0,05 a +0,33 | 9% |
+| perfeito (até ao limite) | +0,18 | +0,05 a +0,33 | 9% |
+
+Com todos os outros a encher na perfeição, o mesmo (+0,18, 10%). **O enchimento perfeito não ganha nada
+além da antevisão de 2 jogadas**: um planeador mais elaborado não muda nenhuma classificação aqui. O
+efeito é pequeno porque os riders isolam-se em turnos e com regiões muito diferentes; entre agentes bons
+(regiões perto da parte igual) as mortes ficam mais próximas e o efeito deve crescer. Medir de novo
+quando houver agentes melhores.
+
 ## Limites
 
 **Todas as regiões vêm de agentes fracos** (`greedy_space`, `safe_random`): as formas e os tamanhos que

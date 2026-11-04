@@ -274,7 +274,7 @@ def game(seed, records, masks, boards, R=R, lineup="mixed"):
             # cells filled after isolation: the fatal move enters a trail and fills nothing
             rec["agent_used"] = int(death[i] - rec["turn"] - 1 if death[i] >= 0 else turn - rec["turn"])
             rec["agent_censored"] = bool(death[i] < 0)   # still alive when the game ended
-    return separation, turn
+    return separation, turn, [int(t) if t >= 0 else None for t in death]   # None: alive at the end
 
 
 def main():
@@ -284,8 +284,8 @@ def main():
     tag = "" if (riders, lineup) == (R, "mixed") else f"-{riders}-{lineup}"
     records, masks, boards, games_info = [], [], [], []
     for seed in range(games):
-        separation, end = game(seed, records, masks, boards, riders, lineup)
-        games_info.append({"game": seed, "separation_turn": separation, "end_turn": end})
+        separation, end, deaths = game(seed, records, masks, boards, riders, lineup)
+        games_info.append({"game": seed, "separation_turn": separation, "end_turn": end, "deaths": deaths})
         print(f"game {seed}: full separation at turn {separation}, game over at {end}")
     np.savez_compressed(HERE / "results" / f"regions{tag}.npz", masks=np.array(masks, np.uint8),
                         boards=np.array(boards, np.uint8))

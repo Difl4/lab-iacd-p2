@@ -321,15 +321,20 @@ def main():
     small = [x for x in regions if "longest" in x]
     bound_exact = sum(x["longest"] >= x["bound"] for x in small)          # optimum (proven) = colour bound
 
-    def proof_row(lo, hi):
-        s = [x for x in regions if lo <= x["size"] <= hi and "proof_cells" in x]
-        done = [x for x in s if x["proof_proven"]]
-        cut = [x for x in s if not x["proof_proven"]]
-        t = [x["proof_seconds"] for x in s]
-        return (f'<tr><td>{lo}–{hi if hi < 20000 else "…"}</td><td>{len(s)}</td>'
-                f'<td>{len(done)}</td><td>{sum(x["proof_cells"] > x["fill_lookahead"] for x in done)}</td>'
-                f'<td>{len(cut)}</td><td>{sum(x["proof_cells"] < x["fill_lookahead"] for x in cut)}</td>'
-                f'<td>{np.median(t):.2f} / {max(t):.2f} s</td></tr>'.replace(".", ","))
+    def proof_bars():
+        """One bar per size range: regions where the proof finished (green) and where time ran out (grey)."""
+        bands = ((1, 80, "até 80 células"), (81, 500, "81–500"), (501, 2000, "501–2000"), (2001, 20000, "mais de 2000"))
+        W, L, R = 640, 120, 90
+        out = [f'<svg viewBox="0 0 {W} {20 + 30 * len(bands)}" width="100%" role="img" class="chart">']
+        for i, (lo, hi, name) in enumerate(bands):
+            s = [x for x in regions if lo <= x["size"] <= hi and "proof_cells" in x]
+            done = sum(x["proof_proven"] for x in s)
+            y, w = 10 + 30 * i, W - L - R
+            out.append(f'<text x="{L - 8}" y="{y + 14}" text-anchor="end" class="axis">{name}</text>'
+                       f'<rect x="{L}" y="{y}" width="{w}" height="18" rx="3" class="bar-play"/>'
+                       f'<rect x="{L}" y="{y}" width="{w * done / len(s):.1f}" height="18" rx="3" class="bar-proof"/>'
+                       f'<text x="{W - R + 8}" y="{y + 14}" class="axis">{done} de {len(s)}</text>')
+        return "".join(out) + "</svg>"
 
     def band(lo, hi):
         s = [x for x in regions if lo <= x["size"] <= hi]
@@ -410,7 +415,11 @@ def main():
         bad_error=worst_trace["error"], bad_ahead=bad_x["fill_lookahead"], bad_bound=bad_x["bound"],
         optimal2=optimal2, short1=f"{short1:,}".replace(",", " "), short2=f"{short2:,}".replace(",", " "),
         n_worse2=len(worse2), worse2_max=max((x["fill"] - x["fill_lookahead"] for x in worse2), default=0),
-        proof_rows="".join(proof_row(lo, hi) for lo, hi in ((1, 80), (81, 500), (501, 2000), (2001, 20000))),
+        proof_bars=proof_bars(),
+        proof_done=sum(x["proof_proven"] for x in regions if x["size"] <= 500),
+        proof_small=sum(1 for x in regions if x["size"] <= 500),
+        proof_cut=sum(not x["proof_proven"] for x in regions),
+        proof_cut_worse=sum((not x["proof_proven"]) and x["proof_cells"] < x["fill_lookahead"] for x in regions),
         bands="".join(band(lo, hi) for lo, hi in ((1, 80), (81, 500), (501, 2000), (2001, 20000))),
         machine=machine)
     (HERE / "report.html").write_text(html)
@@ -481,6 +490,7 @@ TEMPLATE = """<!doctype html>
   .pt-heur {{ fill: var(--heur); }}
   .bar-play {{ fill: var(--line); }}
   .bar-fill {{ fill: var(--accent); }}
+  .bar-proof {{ fill: var(--do); }}
   .player {{ margin: 16px 0; padding: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }}
   .player .controls {{ display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; font-size: .9rem; }}
   .player select, .player button {{ font: inherit; font-size: .9rem; padding: 4px 10px; border-radius: 6px;
@@ -601,16 +611,18 @@ estrangulamento.</p>
 {worse2_max} células pior.</p>
 
 <h3>Prova do ótimo (branch and bound)</h3>
-<p>Procura todos os caminhos, mas abandona um ramo quando as células já feitas mais o limite das cores do
-que ainda se alcança não chegam ao melhor caminho encontrado. Se a procura termina, o caminho é o ótimo,
-provado: nunca é pior do que 2 jogadas à frente. Se o tempo acaba antes, fica só o melhor caminho
-encontrado até aí, que pode ser pior. Com ~0,5 s (5 milhões de nós) por região:</p>
-<div class="scroll"><table>
-  <tr><th>tamanho</th><th>regiões</th><th>a prova termina</th><th>… e ganha a 2 jogadas à frente</th>
-      <th>o tempo acaba</th><th>… e o caminho encontrado é pior</th><th>tempo (mediana / máx.)</th></tr>
-  {proof_rows}
-</table></div>
-<p>Regra: seguir o caminho provado quando a prova termina; senão, 2 jogadas à frente.</p>
+<p>Procura todos os caminhos, mas abandona um ramo assim que se vê que não pode bater o melhor caminho já
+encontrado. Se a procura chega ao fim, o caminho é o melhor possível, provado. Com ~0,5 s por região, as
+regiões em que chega ao fim:</p>
+<figure>{proof_bars}<figcaption><span class="key" style="background:var(--do)"></span>a prova chega ao fim
+<span class="key" style="background:var(--line)"></span>o tempo acaba antes</figcaption></figure>
+<ul>
+  <li>Até 500 células chega quase sempre ao fim ({proof_done} de {proof_small} regiões): o rider pode seguir o
+  caminho ótimo.</li>
+  <li>Quando o tempo acaba, o caminho encontrado até aí costuma ser pior do que 2 jogadas à frente
+  ({proof_cut_worse} de {proof_cut} regiões).</li>
+  <li>Por isso: seguir a prova quando chega ao fim; senão, 2 jogadas à frente.</li>
+</ul>
 
 <h2>5. Efeito na classificação</h2>
 <p>Depois do isolamento cada rider morre no turno do isolamento + células cheias + 1, e a classificação é

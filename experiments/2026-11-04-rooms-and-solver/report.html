@@ -62,6 +62,7 @@
   .pt-heur { fill: var(--heur); }
   .bar-play { fill: var(--line); }
   .bar-fill { fill: var(--accent); }
+  .bar-proof { fill: var(--do); }
   .player { margin: 16px 0; padding: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
   .player .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; font-size: .9rem; }
   .player select, .player button { font: inherit; font-size: .9rem; padding: 4px 10px; border-radius: 6px;
@@ -256,16 +257,18 @@ estrangulamento.</p>
 95 células pior.</p>
 
 <h3>Prova do ótimo (branch and bound)</h3>
-<p>Procura todos os caminhos, mas abandona um ramo quando as células já feitas mais o limite das cores do
-que ainda se alcança não chegam ao melhor caminho encontrado. Se a procura termina, o caminho é o ótimo,
-provado: nunca é pior do que 2 jogadas à frente. Se o tempo acaba antes, fica só o melhor caminho
-encontrado até aí, que pode ser pior. Com ~0,5 s (5 milhões de nós) por região:</p>
-<div class="scroll"><table>
-  <tr><th>tamanho</th><th>regiões</th><th>a prova termina</th><th>… e ganha a 2 jogadas à frente</th>
-      <th>o tempo acaba</th><th>… e o caminho encontrado é pior</th><th>tempo (mediana / máx.)</th></tr>
-  <tr><td>1–80</td><td>38</td><td>37</td><td>0</td><td>1</td><td>0</td><td>0,00 / 0,28 s</td></tr><tr><td>81–500</td><td>16</td><td>15</td><td>0</td><td>1</td><td>1</td><td>0,00 / 0,24 s</td></tr><tr><td>501–2000</td><td>32</td><td>20</td><td>1</td><td>12</td><td>7</td><td>0,01 / 1,45 s</td></tr><tr><td>2001–…</td><td>10</td><td>0</td><td>0</td><td>10</td><td>9</td><td>0,52 / 1,79 s</td></tr>
-</table></div>
-<p>Regra: seguir o caminho provado quando a prova termina; senão, 2 jogadas à frente.</p>
+<p>Procura todos os caminhos, mas abandona um ramo assim que se vê que não pode bater o melhor caminho já
+encontrado. Se a procura chega ao fim, o caminho é o melhor possível, provado. Com ~0,5 s por região, as
+regiões em que chega ao fim:</p>
+<figure><svg viewBox="0 0 640 140" width="100%" role="img" class="chart"><text x="112" y="24" text-anchor="end" class="axis">até 80 células</text><rect x="120" y="10" width="430" height="18" rx="3" class="bar-play"/><rect x="120" y="10" width="418.7" height="18" rx="3" class="bar-proof"/><text x="558" y="24" class="axis">37 de 38</text><text x="112" y="54" text-anchor="end" class="axis">81–500</text><rect x="120" y="40" width="430" height="18" rx="3" class="bar-play"/><rect x="120" y="40" width="403.1" height="18" rx="3" class="bar-proof"/><text x="558" y="54" class="axis">15 de 16</text><text x="112" y="84" text-anchor="end" class="axis">501–2000</text><rect x="120" y="70" width="430" height="18" rx="3" class="bar-play"/><rect x="120" y="70" width="268.8" height="18" rx="3" class="bar-proof"/><text x="558" y="84" class="axis">20 de 32</text><text x="112" y="114" text-anchor="end" class="axis">mais de 2000</text><rect x="120" y="100" width="430" height="18" rx="3" class="bar-play"/><rect x="120" y="100" width="0.0" height="18" rx="3" class="bar-proof"/><text x="558" y="114" class="axis">0 de 10</text></svg><figcaption><span class="key" style="background:var(--do)"></span>a prova chega ao fim
+<span class="key" style="background:var(--line)"></span>o tempo acaba antes</figcaption></figure>
+<ul>
+  <li>Até 500 células chega quase sempre ao fim (52 de 54 regiões): o rider pode seguir o
+  caminho ótimo.</li>
+  <li>Quando o tempo acaba, o caminho encontrado até aí costuma ser pior do que 2 jogadas à frente
+  (17 de 24 regiões).</li>
+  <li>Por isso: seguir a prova quando chega ao fim; senão, 2 jogadas à frente.</li>
+</ul>
 
 <h2>5. Efeito na classificação</h2>
 <p>Depois do isolamento cada rider morre no turno do isolamento + células cheias + 1, e a classificação é

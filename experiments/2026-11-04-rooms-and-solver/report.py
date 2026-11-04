@@ -150,6 +150,123 @@ def bars(games):
     return "".join(out)
 
 
+# --- the step-by-step player -----------------------------------------------------------------------
+
+def trace(board, mask, head, path, label):
+    """Everything the player needs for one fill: the cropped board, when each cell was used, and when
+    each unused cell stopped being reachable (lost)."""
+    from harvest import region_of
+    dr, dc = centre(mask)
+    moved = lambda rc: ((rc[0] + dr) % N, (rc[1] + dc) % N)  # noqa: E731
+    b, m = np.roll(np.roll(board, dr, 0), dc, 1), np.roll(np.roll(mask, dr, 0), dc, 1)
+    rows, cols = np.nonzero(m)
+    r0, r1 = max(rows.min() - 1, 0), min(rows.max() + 2, N)
+    c0, c1 = max(cols.min() - 1, 0), min(cols.max() + 2, N)
+    h, w = r1 - r0, c1 - c0
+    used_at = np.zeros((N, N), np.int32)
+    lost_at = np.zeros((N, N), np.int32)
+    work = board.copy()
+    reach_series, lost_series, lost = [], [], 0
+    for k, (r, c) in enumerate(path, start=1):
+        work[r, c] = 1
+        used_at[moved((r, c))] = k
+        reach = np.roll(np.roll(region_of(work, r, c), dr, 0), dc, 1)
+        newly = (m == 1) & (used_at == 0) & (lost_at == 0) & (reach == 0)
+        lost_at[newly] = k
+        lost += int(newly.sum())
+        reach_series.append(int(reach.sum()))
+        lost_series.append(lost)
+    jumps = [k for k in range(1, len(lost_series)) if lost_series[k] - lost_series[k - 1] > 10]
+    base = np.where(b == 1, 1, np.where(m == 1, 2, 0))[r0:r1, c0:c1]
+    hr, hc = moved(head)
+    return {"label": label, "w": int(w), "h": int(h), "base": "".join(map(str, base.ravel())),
+            "used": used_at[r0:r1, c0:c1].ravel().tolist(), "lost": lost_at[r0:r1, c0:c1].ravel().tolist(),
+            "path": [int((moved(rc)[0] - r0) * w + moved(rc)[1] - c0) for rc in path],
+            "head": int((hr - r0) * w + hc - c0), "size": int(m.sum()),
+            "reach": reach_series, "lostSeries": lost_series, "error": (jumps[0] + 1) if jumps else 0}
+
+
+def player(examples):
+    return PLAYER.replace("__DATA__", json.dumps(examples, separators=(",", ":")))
+
+
+PLAYER = """<div class="player">
+  <div class="controls">
+    <select id="pl-example" aria-label="exemplo"></select>
+    <button id="pl-play" type="button">▶ jogar</button>
+    <button id="pl-back" type="button" aria-label="passo atrás">◀</button>
+    <button id="pl-fwd" type="button" aria-label="passo à frente">▶|</button>
+    <button id="pl-error" type="button">ir ao erro</button>
+    <label>velocidade <input id="pl-speed" type="range" min="1" max="60" value="20"></label>
+  </div>
+  <input id="pl-step" type="range" min="0" max="1" value="0" aria-label="passo">
+  <canvas id="pl-canvas"></canvas>
+  <div id="pl-info" class="info"></div>
+  <p class="note"><span class="key" style="background:var(--free)"></span>ainda alcançável
+  <span class="key" style="background:var(--path)"></span>já percorrida (mais clara = mais recente)
+  <span class="key" style="background:var(--lost)"></span>perdida: deixou de ser alcançável sem ser usada
+  <span class="key" style="background:var(--trail)"></span>rasto</p>
+</div>
+<script>
+(() => {
+  const EX = __DATA__;
+  const $ = id => document.getElementById(id);
+  const sel = $("pl-example"), slider = $("pl-step"), canvas = $("pl-canvas"), ctx = canvas.getContext("2d");
+  EX.forEach((e, i) => sel.add(new Option(e.label, i)));
+  let ex = EX[0], step = 0, timer = null;
+  const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  function size() {
+    const avail = Math.min(canvas.parentElement.clientWidth - 2, 760);
+    const cell = Math.max(3, Math.floor(avail / ex.w));
+    canvas.width = ex.w * cell; canvas.height = ex.h * cell; return cell;
+  }
+  function draw() {
+    const cell = size(), n = ex.path.length;
+    const col = { out: css("--card"), trail: css("--trail"), free: css("--free"), lost: css("--lost"), head: css("--fg") };
+    for (let i = 0; i < ex.w * ex.h; i++) {
+      const b = ex.base[i], u = ex.used[i], l = ex.lost[i];
+      let c = b === "1" ? col.trail : b === "0" ? col.out : col.free;
+      if (b === "2" && u && u <= step) {
+        const age = Math.min(1, (step - u) / Math.max(40, n / 6));
+        c = `hsl(${140 - 110 * (u / n)}, 60%, ${62 - 22 * age}%)`;
+      } else if (b === "2" && l && l <= step) c = col.lost;
+      ctx.fillStyle = c;
+      ctx.fillRect((i % ex.w) * cell, Math.floor(i / ex.w) * cell, cell, cell);
+    }
+    const at = step ? ex.path[step - 1] : ex.head;
+    ctx.fillStyle = col.head;
+    ctx.fillRect((at % ex.w) * cell, Math.floor(at / ex.w) * cell, cell, cell);
+    const reach = step ? ex.reach[step - 1] : ex.size, lost = step ? ex.lostSeries[step - 1] : 0;
+    $("pl-info").innerHTML = `passo <b>${step}</b> de ${n} · células usadas <b>${step}</b> · ainda alcançáveis <b>${reach}</b>` +
+      ` · perdidas <b>${lost}</b> · região inicial ${ex.size}` +
+      (ex.error && step >= ex.error ? ` · <span class="bad">perdeu ${ex.lostSeries[ex.error - 1]} células no passo ${ex.error}</span>` : "");
+    slider.value = step;
+  }
+  function load(i) { ex = EX[i]; slider.max = ex.path.length; step = 0; stop(); draw(); $("pl-error").disabled = !ex.error; }
+  function stop() { clearInterval(timer); timer = null; $("pl-play").textContent = "▶ jogar"; }
+  function play() {
+    if (timer) return stop();
+    if (step >= ex.path.length) step = 0;
+    $("pl-play").textContent = "❚❚ pausa";
+    timer = setInterval(() => {
+      const per = Math.max(1, Math.round(Number($("pl-speed").value) * ex.path.length / 2000));
+      step = Math.min(ex.path.length, step + per); draw();
+      if (step >= ex.path.length) stop();
+    }, 40);
+  }
+  sel.onchange = () => load(Number(sel.value));
+  slider.oninput = () => { step = Number(slider.value); draw(); };
+  $("pl-play").onclick = play;
+  $("pl-back").onclick = () => { stop(); step = Math.max(0, step - 1); draw(); };
+  $("pl-fwd").onclick = () => { stop(); step = Math.min(ex.path.length, step + 1); draw(); };
+  $("pl-error").onclick = () => { stop(); step = Math.max(0, ex.error - 3); draw(); };
+  window.addEventListener("resize", draw);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+  load(0);
+})();
+</script>"""
+
+
 # --- the page -------------------------------------------------------------------------------------
 
 def pct(x):
@@ -159,11 +276,12 @@ def pct(x):
 def main():
     data = json.loads((HERE / "results" / f"{socket.gethostname()}.json").read_text())
     z = np.load(HERE / "results" / "regions.npz")
-    fills = np.load(HERE / "results" / "fills.npz")["paths"]
+    fills_npz = np.load(HERE / "results" / "fills.npz")
+    fills, ahead = fills_npz["paths"], fills_npz["lookahead"]
     regions, games = data["regions"], data["games"]
 
-    def path_of(k):
-        p = fills[k]
+    def path_of(k, source=None):
+        p = (fills if source is None else source)[k]
         return [tuple(map(int, rc)) for rc in p[p[:, 0] >= 0]]
 
     def structure(rec):
@@ -180,12 +298,11 @@ def main():
                  key=lambda k: regions[k]["size"])
     k_bad = min(range(len(regions)), key=lambda k: regions[k]["fill"] / max(regions[k]["bound"], 1))
     pics = {}
-    for name, k, draw_path in (("corr", k_corr, False), ("good", k_good, True), ("bad", k_bad, True)):
-        x = regions[k]
-        chokes, room_cells = structure(x) if not draw_path else ((), ())
-        img, w = picture(z["boards"][x["index"]], z["masks"][x["index"]], tuple(x["head"]),
-                         path_of(k) if draw_path else None, chokes, room_cells, max_px=360)
-        pics[name] = (f'<img src="{img}" width="{w}" alt="região real" class="board">', x)
+    x = regions[k_corr]
+    chokes, room_cells = structure(x)
+    img, w = picture(z["boards"][x["index"]], z["masks"][x["index"]], tuple(x["head"]), None, chokes, room_cells,
+                     max_px=360)
+    pics["corr"] = (f'<img src="{img}" width="{w}" alt="região real" class="board">', x)
 
     after = [(g["end_turn"] - g["separation_turn"]) / g["end_turn"] for g in games]
     dead = [x for x in regions if not x["agent_censored"] and x["bound"] > 0]
@@ -203,9 +320,20 @@ def main():
                 f'<td>{np.median([x["max_room_width"] for x in s]):.0f}</td><td>{sum(x["rooms_with_holes"] > 0 for x in s)}</td>'
                 f'<td>{sum(x["fill"] >= x["bound"] for x in s)} de {len(s)}</td></tr>')
 
+    def example(k, source, label):
+        x = regions[k]
+        return trace(z["boards"][x["index"]], z["masks"][x["index"]], tuple(x["head"]), path_of(k, source), label)
+
+    bad_x, good_x = regions[k_bad], regions[k_good]
+    examples = [example(k_bad, fills, f"Pior caso, heurística simples ({bad_x['fill']} de {bad_x['bound']})"),
+                example(k_bad, ahead, f"Pior caso, a olhar 2 jogadas à frente ({bad_x['fill_lookahead']} de {bad_x['bound']})"),
+                example(k_good, fills, f"Uma sala cheia até ao limite ({good_x['fill']} de {good_x['bound']})")]
+    worst_trace = examples[0]
+    optimal2 = sum(x["fill_lookahead"] >= x["bound"] for x in regions)
+    short1 = sum(x["bound"] - x["fill"] for x in regions)
+    short2 = sum(x["bound"] - x["fill_lookahead"] for x in regions)
+    worse2 = [x for x in regions if x["fill_lookahead"] < x["fill"]]
     corr_img, corr = pics["corr"]
-    good_img, good = pics["good"]
-    bad_img, bad = pics["bad"]
     machine = f'commit <code>{data["commit"][:7]}</code>{" (+ esta pasta)" if data["dirty"] else ""}, Python {data["python"]}, NumPy {data["numpy"]}'
 
     html = TEMPLATE.format(
@@ -232,11 +360,10 @@ def main():
                         f"{corr['chokes']} estrangulamentos (magenta); preto é a cabeça. O limite das cores é "
                         f"{corr['bound']}; a busca exaustiva encontrou {corr.get('longest', '?')} sem o provar, a "
                         f"heurística {corr['fill']}. É o único caso pequeno em que as duas não chegam ao limite."),
-        good_fig=figure(good_img, f"Uma sala real de {good['size']} células, {good['max_room_width']} de largura, "
-                        f"cheia pela heurística até ao limite das cores: ótima, provado."),
-        bad_fig=figure(bad_img, f"O pior caso: {bad['size']} células numa só sala sem buracos, "
-                       f"{bad['max_room_width']} de largura. A heurística usa {bad['fill']} ({pct(bad['fill'] / bad['bound'])}) "
-                       f"e fecha-se num lado; a vermelho, as células perdidas."),
+        player=player(examples), bad_lost=worst_trace["lostSeries"][worst_trace["error"] - 1] if worst_trace["error"] else 0,
+        bad_error=worst_trace["error"], bad_ahead=bad_x["fill_lookahead"], bad_bound=bad_x["bound"],
+        optimal2=optimal2, short1=f"{short1:,}".replace(",", " "), short2=f"{short2:,}".replace(",", " "),
+        n_worse2=len(worse2), worse2_max=max((x["fill"] - x["fill_lookahead"] for x in worse2), default=0),
         bands="".join(band(lo, hi) for lo, hi in ((1, 80), (81, 500), (501, 2000), (2001, 20000))),
         machine=machine)
     (HERE / "report.html").write_text(html)
@@ -255,6 +382,7 @@ TEMPLATE = """<!doctype html>
     --do: #1f7a3d; --do-bg: #e5f4e4; --no: #a2322b; --no-bg: #fbebeb; --code-bg: #f0efec;
     --trail: #3c3c40; --free: #e6e3dc; --cola: #f2c14e; --colb: #5b8def; --choke: #c828a0;
     --room1: #7cc38d; --room2: #e9a35b; --room3: #8f8de0; --agent: #e07b39; --heur: #2f6fd6;
+    --lost: #e25448; --path: #5fb878;
   }}
   @media (prefers-color-scheme: dark) {{
     :root:not([data-theme="light"]) {{
@@ -306,6 +434,16 @@ TEMPLATE = """<!doctype html>
   .pt-heur {{ fill: var(--heur); }}
   .bar-play {{ fill: var(--line); }}
   .bar-fill {{ fill: var(--accent); }}
+  .player {{ margin: 16px 0; padding: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }}
+  .player .controls {{ display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; font-size: .9rem; }}
+  .player select, .player button {{ font: inherit; font-size: .9rem; padding: 4px 10px; border-radius: 6px;
+           border: 1px solid var(--line); background: var(--bg); color: var(--fg); cursor: pointer; }}
+  .player button:disabled {{ opacity: .4; cursor: default; }}
+  .player input[type=range] {{ accent-color: var(--accent); }}
+  #pl-step {{ width: 100%; margin: 4px 0 10px; }}
+  #pl-canvas {{ display: block; margin: 0 auto; max-width: 100%; image-rendering: pixelated; border-radius: 4px; }}
+  .player .info {{ font-size: .9rem; margin-top: 8px; font-variant-numeric: tabular-nums; }}
+  .bad {{ color: var(--no); font-weight: 600; }}
   .key {{ display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; margin: 0 4px 0 10px; }}
 </style>
 </head>
@@ -409,12 +547,41 @@ regiões, {waste_heur}: recupera <b>{recovered}</b> do desperdício.</p>
 <span class="key" style="background:var(--agent)"></span>o que o agente fez
 <span class="key" style="background:var(--heur)"></span>a heurística. Em cima (100%) é ótimo provado.
 </figcaption></figure>
-{good_fig}
-{bad_fig}
-<p>A mediana enche bem dos dois lados; o desperdício concentra-se em poucos casos maus, e são as salas
-grandes e abertas. É aí que vale a pena um solver melhor: olhar mais longe antes de se fechar num lado
-(nunca entrar numa parte mais pequena enquanto a maior ainda tem células), resolver de forma exata as
-partes estreitas, e verificar sempre contra o limite.</p>
+<p>A mediana enche bem dos dois lados; o desperdício concentra-se em poucos casos maus.</p>
+
+<h3>O pior caso, passo a passo</h3>
+<p>Escolha um exemplo e carregue em jogar, ou arraste a barra. "Ir ao erro" salta para o momento em que a
+região se parte.</p>
+{player}
+<p>A cabeça começa numa <b>passagem</b> na parede entre duas salas grandes; as salas só se ligam por essa
+coluna, com 4 células de altura. No passo 1 as três jogadas mantêm a região ligada, por isso o limite das
+cores empata, e o desempate "encostar à parede" escolhe a célula mais estreita: <b>para dentro da
+passagem</b>. Nos passos 2 e 3 continua por ela abaixo sem partir nada. No passo {bad_error} qualquer jogada
+separa as duas salas, e <b>{bad_lost} células ficam perdidas</b>. O caminho bom era óbvio: encher uma sala
+primeiro, voltar pelo fundo da passagem e encher a outra.</p>
+<p>O erro está no passo 1, mas só se vê 3 jogadas depois, e a heurística só olha uma à frente. A
+decomposição em salas também não o apanha: a passagem tem 4 células de altura, por isso nenhuma célula
+sozinha é um estrangulamento.</p>
+
+<h3>Olhar duas jogadas à frente</h3>
+<p>A mesma heurística, mas cada jogada é avaliada pelo melhor limite das cores depois de mais duas jogadas
+nossas (cerca de 1 ms por jogada): nesta região usa <b>{bad_ahead} de {bad_bound}</b> células. Em todas as
+{n_regions} regiões, a falta até ao limite desce de {short1} para <b>{short2}</b> células, e chega ao ótimo
+provado em {optimal2} (contra {optimal}). Não é grátis: em {n_worse2} regiões grandes acaba umas células
+pior (no máximo {worse2_max}). Corrige o erro da passagem, não é o solver final.</p>
+
+<h3>Porque não deixar uma rede aprender isto?</h3>
+<ul>
+  <li><b>O erro é desta heurística, não do solver.</b> Uma regra de 1 jogada falhou numa passagem;
+  olhar 2 jogadas à frente corrige-o, e este tabuleiro passa a ser um teste. Um solver falha de forma
+  visível (abaixo do limite) e corrige-se com código.</li>
+  <li><b>Uma rede também pode falhar aqui, e não se sabe quando.</b> Encher uma região é um puzzle
+  combinatório (o caminho mais longo em grelhas com buracos é NP-difícil); uma rede aprende padrões
+  aproximados, vê só uma janela de 31×31, e no self-play vê poucos enchimentos.</li>
+  <li><b>Não é uma escolha exclusiva.</b> O solver pode gerar os exemplos de treino de uma rede, ou
+  verificar o que ela propõe. E há uma régua comum: o limite das cores. Se uma rede encher estas
+  {n_regions} regiões melhor do que o solver, usa-se a rede.</li>
+</ul>
 
 <h2>5. Para cada tipo de agente</h2>
 <ul>

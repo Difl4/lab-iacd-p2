@@ -12,7 +12,8 @@ têm as regiões reais (salas, estrangulamentos, buracos), quão justo é o limi
 regiões): tamanho, salas e estrangulamentos (Tarjan, verificado contra força bruta em 58 regiões),
 buracos, largura, limite das cores, quantas células o agente usou depois, e, até 80 células, o caminho
 mais longo por busca exaustiva. `fill.py` corre uma heurística (melhor limite das cores na região
-restante; em empate, encostar à parede) em todas. `report.py` escreve a página.
+restante; em empate, encostar à parede) em todas, e a mesma a olhar 2 jogadas à frente
+(`lookahead.py`). `report.py` escreve a página.
 
 ```bash
 python harvest.py && python fill.py && python report.py
@@ -26,7 +27,12 @@ python harvest.py && python fill.py && python report.py
   parte. Buracos em 12 de 96 regiões, quase todas grandes.
 - A heurística é **ótima provada em 71 de 96** regiões. Nos 69 riders `greedy_space` isolados que
   morreram, o agente deixou **13 012** células por usar; a heurística, 1 941 (recupera 85%).
-- O pior caso da heurística: uma sala aberta de 1376 células em que usa só 50%: fecha-se num lado.
+- O pior caso da heurística: duas salas ligadas por uma passagem de 4 células; no passo 1 entra na
+  passagem (desempate "encostar à parede") e no passo 4 perde 683 de 1376 células. O `report.html`
+  tem um **leitor passo a passo** deste caso.
+- **A olhar 2 jogadas à frente** (`lookahead.py`, ~1 ms por jogada) usa 1373 dessa região; em todas, a
+  falta até ao limite desce de 3 241 para 1 414 células (ótimo provado em 72), mas em 9 regiões grandes
+  acaba umas células pior (no máximo 95). Corrige a passagem; não é o solver final.
 
 ## Limites
 

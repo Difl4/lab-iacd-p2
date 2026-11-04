@@ -4,6 +4,7 @@ At each step the rider takes the free neighbour whose remaining region (after ta
 best colour bound; ties go to the neighbour with the fewest free neighbours of its own (hugging the
 wall, Warnsdorff's rule). A path that reaches the bound is provably the longest. Adds a "fill" entry
 to every region in results/<host>.json and records the paths in results/fills.npz for the report.
+The same with a look-ahead of LOOKAHEAD_DEPTH moves (lookahead.py) gives "fill_lookahead".
 
     python fill.py
 """
@@ -20,6 +21,9 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1]))
 
 from harvest import N, STEPS, colour_bound, region_of  # noqa: E402
+from lookahead import fill_lookahead  # noqa: E402
+
+LOOKAHEAD_DEPTH = 2
 
 
 def fill(board, head):
@@ -52,11 +56,15 @@ def main():
     data = json.loads(path.read_text())
     z = np.load(HERE / "results" / "regions.npz")
     fills = np.zeros((len(data["regions"]), 4000, 2), np.int16) - 1
+    ahead = fills.copy()
     for k, rec in enumerate(data["regions"]):
         p = fill(z["boards"][rec["index"]], tuple(rec["head"]))
         rec["fill"] = len(p)
         fills[k, :len(p)] = p
-    np.savez_compressed(HERE / "results" / "fills.npz", paths=fills)
+        q = fill_lookahead(z["boards"][rec["index"]], tuple(rec["head"]), LOOKAHEAD_DEPTH)
+        rec["fill_lookahead"] = len(q)
+        ahead[k, :len(q)] = q
+    np.savez_compressed(HERE / "results" / "fills.npz", paths=fills, lookahead=ahead)
     path.write_text(json.dumps(data, indent=1))
     r = data["regions"]
     at_bound = sum(x["fill"] >= x["bound"] for x in r)
@@ -70,6 +78,12 @@ def main():
             lost = sum(x["bound"] - x["fill"] for x in s)
             print(f"  size {lo:5d}-{hi:5d}: {len(s):3d} regions, at bound {sum(x['fill'] >= x['bound'] for x in s):3d}, "
                   f"fill/bound median {np.median(q):.3f} min {q.min():.3f}, cells short of the bound in total {lost}")
+    at_bound2 = sum(x["fill_lookahead"] >= x["bound"] for x in r)
+    print(f"with a look-ahead of {LOOKAHEAD_DEPTH} moves: at the bound in {at_bound2}; "
+          f"fill/bound min {min(x['fill_lookahead'] / x['bound'] for x in r if x['bound'] > 0):.3f}; cells short of the bound "
+          f"in total {sum(x['bound'] - x['fill_lookahead'] for x in r)} (simple: {sum(x['bound'] - x['fill'] for x in r)})")
+    worse = [x for x in r if x["fill_lookahead"] < x["fill"]]
+    print(f"regions where the look-ahead does worse than the simple fill: {len(worse)}", [(x['size'], x['fill'], x['fill_lookahead']) for x in worse])
     small = [x for x in r if "longest" in x]
     print(f"small regions: heuristic equals the exhaustive search in {sum(x['fill'] == x['longest'] for x in small)}/{len(small)}, "
           f"beats it (search ran out of budget) in {sum(x['fill'] > x['longest'] for x in small)}")

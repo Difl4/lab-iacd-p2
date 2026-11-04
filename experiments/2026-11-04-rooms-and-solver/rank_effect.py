@@ -28,13 +28,12 @@ def rank(me, others):
     return better + (tied + 2) / 2          # 1 = best; ties share the mean of their places
 
 
-def main():
-    path = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / "results" / f"{socket.gethostname()}.json"
-    data = json.loads(path.read_text())
+def effects(data):
+    """{scenario: {fill: (mean gain, CI low, CI high, share gaining >= 1 place, share losing, riders)}}."""
     by_game = {}
     for x in data["regions"]:
         by_game.setdefault(x["game"], {})[x["rider"]] = x
-    out = {"A": [], "B": []}
+    rows = {"A": [], "B": []}
     for g in data["games"]:
         deaths = [INF if d is None else d for d in g["deaths"]]
         iso = by_game.get(g["game"], {})
@@ -48,20 +47,26 @@ def main():
             for scenario, base in (("A", deaths), ("B", perfect)):
                 others = [base[j] for j in range(len(deaths)) if j != i]
                 actual = rank(deaths[i], others)
-                ahead = rank(x["turn"] + x["fill_lookahead"] + 1, others)
-                best = rank(x["turn"] + x["bound"] + 1, others)
-                out[scenario].append((actual - ahead, actual - best))
-    for scenario, rows in out.items():
-        a = np.array(rows)
-        if not len(a):
-            continue
-        print(f"scenario {scenario}: {len(a)} isolated greedy_space riders")
-        for k, name in ((0, "look-ahead fill"), (1, "perfect fill   ")):
+                rows[scenario].append((actual - rank(x["turn"] + x["fill_lookahead"] + 1, others),
+                                       actual - rank(x["turn"] + x["bound"] + 1, others)))
+    out = {}
+    for scenario, r in rows.items():
+        a = np.array(r)
+        out[scenario] = {}
+        for k, name in ((0, "lookahead"), (1, "perfect")):
             gain = a[:, k]
             boot = [np.random.default_rng(s).choice(gain, len(gain)).mean() for s in range(2000)]
-            print(f"  {name}: mean rank gain {gain.mean():+.2f} places [95% CI {np.percentile(boot, 2.5):+.2f}, "
-                  f"{np.percentile(boot, 97.5):+.2f}]; gains >= 1 place: {np.mean(gain >= 1):.0%}; "
-                  f"loses places: {np.mean(gain < 0):.0%}; max {gain.max():+.1f}")
+            out[scenario][name] = (gain.mean(), np.percentile(boot, 2.5), np.percentile(boot, 97.5),
+                                   np.mean(gain >= 1), np.mean(gain < 0), len(gain))
+    return out
+
+
+def main():
+    path = Path(sys.argv[1]) if len(sys.argv) > 1 else HERE / "results" / f"{socket.gethostname()}.json"
+    for scenario, fills in effects(json.loads(path.read_text())).items():
+        for name, (mean, lo, hi, gain1, lose, n) in fills.items():
+            print(f"scenario {scenario}, {name} fill ({n} riders): mean rank gain {mean:+.2f} [95% CI {lo:+.2f}, {hi:+.2f}]; "
+                  f"gains >= 1 place {gain1:.0%}; loses places {lose:.0%}")
 
 
 if __name__ == "__main__":

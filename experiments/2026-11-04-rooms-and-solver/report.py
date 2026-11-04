@@ -18,6 +18,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1]))
 
 from harvest import N, rooms  # noqa: E402
+from rank_effect import effects  # noqa: E402
 
 # --- images --------------------------------------------------------------------------------------
 
@@ -333,6 +334,9 @@ def main():
     short1 = sum(x["bound"] - x["fill"] for x in regions)
     short2 = sum(x["bound"] - x["fill_lookahead"] for x in regions)
     worse2 = [x for x in regions if x["fill_lookahead"] < x["fill"]]
+    eff = effects(data)["A"]
+    signed = lambda v: f"{v:+.2f}".replace(".", ",")  # noqa: E731
+    look, perf = eff["lookahead"], eff["perfect"]
     corr_img, corr = pics["corr"]
     machine = f'commit <code>{data["commit"][:7]}</code>{" (+ esta pasta)" if data["dirty"] else ""}, Python {data["python"]}, NumPy {data["numpy"]}'
 
@@ -344,22 +348,24 @@ def main():
         bound_exact=bound_exact, n_small=len(small), holed=sum(x["rooms_with_holes"] > 0 for x in regions),
         bars=bars(games), scatter=scatter(regions),
         parity_fig=figure(grid(["#######", "Hababa#", "#babab#", "#ababa#", "#######"]),
-                          "Uma sala 3×5 ao lado da cabeça (preto). A primeira jogada entra numa célula amarela: "
-                          "8 amarelas e 7 azuis dão 2 · 7 + 1 = 15, todas as células. Com duas amarelas a mais, "
-                          "uma delas ficaria sempre por usar, jogasse-se como se jogasse."),
+                          "Sala 3×5 ao lado da cabeça (preto); a primeira jogada entra numa célula amarela. "
+                          "8 amarelas e 7 azuis: 2 · 7 + 1 = 15, todas as células."),
         check_ok=grid(["...", "#X.", "##."]), check_split=grid(["#.#", "#X#", "#.#"]),
         ring=grid(["......", ".####.", ".####.", "......"]),
         ring_cut=grid(["*.X.**", "*####*", "*####*", "******"]),
         tree_fig=figure(grid(["#########", "#111#222#", "H111*222#", "#111#222#", "##*######", "##3######",
                               "##3######", "#########"]),
-                        "Uma árvore de salas: a cabeça entra na sala verde; o estrangulamento à direita leva à sala "
-                        "laranja, o de baixo ao corredor roxo. As duas saídas são becos: só se pode acabar num, "
-                        "por isso o solver escolhe qual das duas deixar."),
-        corr_fig=figure(corr_img, f"Uma região real de {corr['size']} células, isolada: duas salas (verde, "
+                        "A cabeça entra na sala verde; os estrangulamentos (magenta) levam à sala laranja e ao "
+                        "corredor roxo, dois becos: só se acaba num deles."),
+        corr_fig=figure(corr_img, f"Região real de {corr['size']} células: duas salas (verde, "
                         f"{corr['room_sizes'][0]} células; laranja, {corr['room_sizes'][1]}), corredores (azul) e "
-                        f"{corr['chokes']} estrangulamentos (magenta); preto é a cabeça. O limite das cores é "
-                        f"{corr['bound']}; a busca exaustiva encontrou {corr.get('longest', '?')} sem o provar, a "
-                        f"heurística {corr['fill']}. É o único caso pequeno em que as duas não chegam ao limite."),
+                        f"{corr['chokes']} estrangulamentos (magenta); preto é a cabeça. Limite {corr['bound']}; "
+                        f"busca exaustiva {corr.get('longest', '?')} (não provado); heurística {corr['fill']}."),
+        sep_lo=min(g['separation_turn'] for g in games), sep_hi=max(g['separation_turn'] for g in games),
+        rank_look=signed(look[0]), rank_lo=signed(look[1]), rank_hi=signed(look[2]),
+        rank_gain1=pct(look[3]), rank_lose=pct(look[4]), rank_n=look[5],
+        rank_perf=signed(perf[0]), rank_plo=signed(perf[1]), rank_phi=signed(perf[2]),
+        rank_pgain1=pct(perf[3]), rank_plose=pct(perf[4]),
         player=player(examples), bad_lost=worst_trace["lostSeries"][worst_trace["error"] - 1] if worst_trace["error"] else 0,
         bad_error=worst_trace["error"], bad_ahead=bad_x["fill_lookahead"], bad_bound=bad_x["bound"],
         optimal2=optimal2, short1=f"{short1:,}".replace(",", " "), short2=f"{short2:,}".replace(",", " "),
@@ -453,167 +459,113 @@ TEMPLATE = """<!doctype html>
 <h1>Salas e solver de enchimento</h1>
 <div class="meta">Experiência de 4 de novembro de 2026 · {machine}</div>
 
-<p class="lead">Quando um rider fica sozinho numa região, mais nada do que os outros fazem o afeta: só
-conta quantas células ainda consegue percorrer. Nos nossos jogos isso acontece cedo, e a partir daí
-um bom <b>solver de enchimento</b> joga de forma exata onde uma rede ou uma heurística desperdiçam
-células. Esta análise mede quanto vale, com regiões de jogos reais.</p>
+<p class="lead">Um rider fica <b>isolado</b> quando nenhuma cabeça adversária toca a sua região: a partir
+daí só conta quantas células ainda percorre. Esta experiência mede as regiões isoladas, quão perto do
+ótimo as enche um solver simples, e quanto isso muda a classificação.</p>
+
+<p class="note">Fonte de todos os números: 10 jogos com seed, 14 riders (10 <code>greedy_space</code> +
+4 <code>safe_random</code>), {n_regions} regiões isoladas. São agentes fracos: os números descrevem estes
+jogos, não a competição.</p>
 
 <div class="facts">
-  <div class="fact"><b>{share}</b><span>de cada jogo (mediana) depois de todos os riders estarem isolados</span></div>
-  <div class="fact"><b>{bound_exact} de {n_small}</b><span>regiões pequenas em que o limite das cores é a resposta exata</span></div>
-  <div class="fact"><b>{optimal} de {n_regions}</b><span>regiões que uma heurística simples enche de forma comprovadamente ótima</span></div>
-  <div class="fact"><b>{waste_agent}</b><span>células deixadas por usar pelo <code>greedy_space</code> depois de isolado ({waste_heur} com a heurística)</span></div>
+  <div class="fact"><b>{share}</b><span>de cada jogo (mediana) depois de todos isolados</span></div>
+  <div class="fact"><b>{optimal2} de {n_regions}</b><span>regiões cheias até ao limite (ótimo provado), a olhar 2 jogadas à frente</span></div>
+  <div class="fact"><b>{rank_look}</b><span>lugares por rider isolado com esse enchimento (IC 95% {rank_lo} a {rank_hi})</span></div>
+  <div class="fact"><b>{rank_perf}</b><span>lugares com um enchimento perfeito: o mesmo</span></div>
 </div>
 
-<h2>1. Porque importa</h2>
-<p>Um rider está <b>isolado</b> quando nenhuma cabeça adversária toca a sua região. Daí em diante a
-classificação decide-se só pela ordem das mortes, e cada célula desperdiçada é um turno a menos. Em
-10 jogos com seed (14 riders: 10 <code>greedy_space</code> + 4 <code>safe_random</code>), a separação
-total chega entre os turnos 400 e 1733; em mediana, <b>{share}</b> de cada jogo (de {share_lo} a
-{share_hi}) é só enchimento:</p>
+<h2>1. Separação</h2>
+<p>A separação total (todos os riders isolados) chegou entre os turnos {sep_lo} e {sep_hi}. Parte de cada jogo
+depois dela:</p>
 {bars}
 <p class="note"><span class="key" style="background:var(--line)"></span>até à separação
-<span class="key" style="background:var(--accent)"></span>depois: cada rider sozinho na sua região.</p>
-<p>Também é a parte mais inútil do treino: jogos de self-play podem parar na separação e receber a
-classificação final calculada, com valores exatos em vez de estimados.</p>
+<span class="key" style="background:var(--accent)"></span>depois</p>
 
-<h2>2. As ideias</h2>
+<h2>2. Conceitos</h2>
 
-<h3>O limite das cores</h3>
-<p>Pinta-se o tabuleiro como um tabuleiro de xadrez (128 é par, por isso a pintura é coerente através
-das bordas). Cada jogada muda de cor, logo um caminho alterna cores. Se a região tem <code>a</code>
-células da cor em que se entra primeiro e <code>b</code> da outra, nenhum caminho usa mais do que</p>
+<h3>Limite das cores</h3>
+<p>Com o tabuleiro pintado como um tabuleiro de xadrez, cada jogada muda de cor. Uma região com
+<code>a</code> células da cor em que se entra primeiro e <code>b</code> da outra permite no máximo</p>
 <pre>2 · min(a, b) + (1 se a &gt; b, senão 0)</pre>
-<p>células. É um <b>limite superior garantido</b>: um enchimento que o atinja é ótimo, provado.</p>
+<p>células. Um enchimento que chegue a este número é ótimo. O limite pode ser inatingível em certas formas.</p>
 {parity_fig}
 
-<h3>Células de estrangulamento e salas</h3>
-<p>Uma <b>célula de estrangulamento</b> (ponto de articulação) é uma célula que, ocupada, desliga a
-região. Entre elas ficam as <b>salas</b>, de qualquer forma. Um algoritmo linear (Tarjan) encontra-as
-todas de uma vez, ao custo de um flood fill. As salas não se cortam onde as paredes mudam de direção:
-uma fronteira larga deixa o caminho atravessar várias vezes, por isso só os estrangulamentos separam.</p>
-<p>A estrutura não é local: ocupar uma célula pode transformar um corredor inteiro, longe dela, em
-estrangulamentos.</p>
-<div class="pair"><div>{ring}<br>anel: dois caminhos à volta, nenhum estrangulamento</div>
-<div>{ring_cut}<br>cortado em X: só um caminho, cada célula é um estrangulamento</div></div>
+<h3>Estrangulamentos e salas</h3>
+<p>Um <b>estrangulamento</b> é uma célula que, ocupada, desliga a região; entre estrangulamentos ficam as
+<b>salas</b>. Encontram-se todas numa passagem linear (Tarjan). Ocupar uma célula pode mudar a estrutura
+longe dela:</p>
+<div class="pair"><div>{ring}<br>anel: nenhum estrangulamento</div>
+<div>{ring_cut}<br>cortado em X: todas são estrangulamentos</div></div>
 
-<h3>A árvore de salas</h3>
-<p>Um estrangulamento só se atravessa uma vez. Uma sala com uma só porta é um beco: entra-se e acaba-se
-lá, por isso fica para o fim. Uma sala de passagem entra-se por uma porta e sai-se por outra, e se dá
-para a cobrir toda depende da paridade e das cores das duas portas. O melhor enchimento é um caminho
-pela árvore: passa por algumas salas e acaba num beco.</p>
+<h3>Árvore de salas</h3>
+<p>Um estrangulamento só se atravessa uma vez. Uma sala com uma porta é um beco e fica para o fim; o
+melhor caminho passa por algumas salas e acaba num beco.</p>
 {tree_fig}
 
 <h3>Atualizar em vez de recalcular</h3>
-<p>Quase sempre uma jogada só tira uma célula à região: o espaço passa de S a S − 1. Só é preciso
-recontar se a célula tomada pode partir a região, e isso vê-se nas 8 células à volta:</p>
-<div class="pair"><div>{check_ok}<br>um só grupo livre à volta de X: S − 1</div>
-<div>{check_split}<br>dois grupos: pode partir, recontar</div></div>
-<p>Medido em <code>experiments/2026-11-04-incremental-space</code>: 99,4% das células tomadas dispensam o
-flood fill. As células de um turno aplicam-se uma de cada vez (duas lado a lado podem partir o que
-nenhuma parte sozinha). Para as salas, o que compensa guardar entre turnos é a <b>solução de cada
-sala</b>: a maior parte não muda de um turno para o outro.</p>
+<p>Se as células livres à volta da célula tomada formam um só grupo, a região não se parte e o espaço
+passa de S a S − 1, sem flood fill:</p>
+<div class="pair"><div>{check_ok}<br>um grupo: S − 1</div>
+<div>{check_split}<br>dois grupos: recontar</div></div>
+<p class="note">Medido em <code>experiments/2026-11-04-incremental-space</code>.</p>
 
-<h3>Armadilhas para os oponentes</h3>
-<p>O mesmo cálculo serve para qualquer rider. Uma jogada vale o nosso espaço utilizável menos o dos
-oponentes que importam: um bolso sem saída, uma região com paridade desfavorável do lado por onde
-entram, ou um corte no estrangulamento. Em free-for-all só vale a pena prender quem de outra forma
-viveria mais do que nós: os outros morrem antes de qualquer forma, e cada jogada gasta em armadilhas
-é espaço nosso.</p>
-
-<h2>3. O que os jogos mostram</h2>
-<p>{n_regions} regiões, uma por rider no primeiro turno em que fica isolado.</p>
+<h2>3. Regiões medidas</h2>
 <div class="scroll"><table>
   <tr><th>tamanho</th><th>regiões</th><th>salas (mediana)</th><th>estrangulamentos</th><th>largura da maior sala</th><th>com buracos</th><th>heurística ótima</th></tr>
   {bands}
 </table></div>
 <ul>
-  <li><b>As regiões pequenas são corredores</b>: quase nenhuma sala, largura 1, muitos estrangulamentos.
-  Aqui o limite das cores é a resposta exata em {bound_exact} de {n_small} casos (busca exaustiva).</li>
-  <li><b>As grandes são uma só sala larga</b> (8 a 45 células de largura, quase sem estrangulamentos). A
-  decomposição em salas não as parte, e o varrimento exato linha a linha não chega a estas larguras: é
-  aqui que o solver tem de ser bom.</li>
-  <li><b>Buracos</b> (rastos dentro de uma sala) aparecem em {holed} de {n_regions} regiões, quase todas grandes.</li>
+  <li>Até 80 células: corredores; o limite das cores é a resposta exata em {bound_exact} de {n_small} (busca exaustiva).</li>
+  <li>A partir de 81 células: em mediana uma só sala, sem estrangulamentos.</li>
+  <li>Salas com buracos: {holed} de {n_regions} regiões.</li>
 </ul>
 {corr_fig}
 
-<h2>4. Quão bom é um solver simples</h2>
-<p>A heurística medida: em cada passo, a jogada cuja região restante tem o melhor limite das cores; em
-empate, a vizinha com menos vizinhas livres (encostar à parede). Atinge o limite, e portanto o ótimo
-provado, em <b>{optimal} de {n_regions}</b> regiões. Nos {n_greedy} riders <code>greedy_space</code> isolados
-que depois morreram, o agente deixou <b>{waste_agent}</b> células por usar; a heurística, nas mesmas
-regiões, {waste_heur}: recupera <b>{recovered}</b> do desperdício.</p>
-<figure>{scatter}<figcaption>Células usadas a dividir pelo limite das cores, por região.
-<span class="key" style="background:var(--agent)"></span>o que o agente fez
-<span class="key" style="background:var(--heur)"></span>a heurística. Em cima (100%) é ótimo provado.
-</figcaption></figure>
-<p>A mediana enche bem dos dois lados; o desperdício concentra-se em poucos casos maus.</p>
+<h2>4. Enchimento</h2>
+<p><b>Heurística simples:</b> a jogada cuja região restante tem o melhor limite; em empate, a vizinha com
+menos vizinhas livres. Ótima provada em {optimal} de {n_regions} regiões. Os {n_greedy} riders
+<code>greedy_space</code> isolados que morreram deixaram {waste_agent} células por usar; a heurística,
+nas mesmas regiões, {waste_heur}.</p>
+<figure>{scatter}<figcaption>Células usadas ÷ limite das cores, por região.
+<span class="key" style="background:var(--agent)"></span>agente
+<span class="key" style="background:var(--heur)"></span>heurística</figcaption></figure>
 
-<h3>O pior caso, passo a passo</h3>
-<p>Escolha um exemplo e carregue em jogar, ou arraste a barra. "Ir ao erro" salta para o momento em que a
-região se parte.</p>
+<h3>Pior caso, passo a passo</h3>
 {player}
-<p>A cabeça começa numa <b>passagem</b> na parede entre duas salas grandes; as salas só se ligam por essa
-coluna, com 4 células de altura. No passo 1 as três jogadas mantêm a região ligada, por isso o limite das
-cores empata, e o desempate "encostar à parede" escolhe a célula mais estreita: <b>para dentro da
-passagem</b>. Nos passos 2 e 3 continua por ela abaixo sem partir nada. No passo {bad_error} qualquer jogada
-separa as duas salas, e <b>{bad_lost} células ficam perdidas</b>. O caminho bom era óbvio: encher uma sala
-primeiro, voltar pelo fundo da passagem e encher a outra.</p>
-<p>O erro está no passo 1, mas só se vê 3 jogadas depois, e a heurística só olha uma à frente. A
-decomposição em salas também não o apanha: a passagem tem 4 células de altura, por isso nenhuma célula
-sozinha é um estrangulamento.</p>
+<p>A cabeça começa numa passagem de 4 células entre duas salas. No passo 1 as três jogadas mantêm a
+região ligada e o desempate entra na passagem; no passo {bad_error} qualquer jogada separa as salas e
+perdem-se {bad_lost} células. Como a passagem tem 4 células de altura, nenhuma célula sozinha é um
+estrangulamento.</p>
 
-<h3>Olhar duas jogadas à frente</h3>
-<p>A mesma heurística, mas cada jogada é avaliada pelo melhor limite das cores depois de mais duas jogadas
-nossas (cerca de 1 ms por jogada): nesta região usa <b>{bad_ahead} de {bad_bound}</b> células. Em todas as
-{n_regions} regiões, a falta até ao limite desce de {short1} para <b>{short2}</b> células, e chega ao ótimo
-provado em {optimal2} (contra {optimal}). Não é grátis: em {n_worse2} regiões grandes acaba umas células
-pior (no máximo {worse2_max}). Corrige o erro da passagem, não é o solver final.</p>
+<p><b>A olhar 2 jogadas à frente</b> (cada jogada avaliada pelo melhor limite depois de mais duas jogadas,
+~1 ms por jogada): {bad_ahead} de {bad_bound} nesta região. Em todas, a falta até ao limite desce de
+{short1} para {short2} células e o ótimo provado sobe para {optimal2}; em {n_worse2} regiões fica até
+{worse2_max} células pior.</p>
 
-<h3>Porque não deixar uma rede aprender isto?</h3>
+<h2>5. Efeito na classificação</h2>
+<p>Depois do isolamento cada rider morre no turno do isolamento + células cheias + 1, e a classificação é
+a ordem desses turnos. Para os {rank_n} riders <code>greedy_space</code> isolados que morreram, com os
+outros iguais:</p>
+<div class="scroll"><table>
+  <tr><th>enchimento</th><th>ganho médio (lugares)</th><th>IC 95%</th><th>ganham ≥ 1 lugar</th><th>perdem</th></tr>
+  <tr><td>2 jogadas à frente</td><td>{rank_look}</td><td>{rank_lo} a {rank_hi}</td><td>{rank_gain1}</td><td>{rank_lose}</td></tr>
+  <tr><td>perfeito (até ao limite)</td><td>{rank_perf}</td><td>{rank_plo} a {rank_phi}</td><td>{rank_pgain1}</td><td>{rank_plose}</td></tr>
+</table></div>
+<p>Com os outros riders isolados a encher na perfeição, o resultado é o mesmo. Nestes jogos, um
+enchimento melhor do que 2 jogadas à frente não muda nenhuma classificação.</p>
+
+<h2>6. Limites</h2>
 <ul>
-  <li><b>O erro é desta heurística, não do solver.</b> Uma regra de 1 jogada falhou numa passagem;
-  olhar 2 jogadas à frente corrige-o, e este tabuleiro passa a ser um teste. Um solver falha de forma
-  visível (abaixo do limite) e corrige-se com código.</li>
-  <li><b>Uma rede também pode falhar aqui, e não se sabe quando.</b> Encher uma região é um puzzle
-  combinatório (o caminho mais longo em grelhas com buracos é NP-difícil); uma rede aprende padrões
-  aproximados, vê só uma janela de 31×31, e no self-play vê poucos enchimentos.</li>
-  <li><b>Não é uma escolha exclusiva.</b> O solver pode gerar os exemplos de treino de uma rede, ou
-  verificar o que ela propõe. E há uma régua comum: o limite das cores. Se uma rede encher estas
-  {n_regions} regiões melhor do que o solver, usa-se a rede.</li>
-</ul>
-
-<h2>5. Para cada tipo de agente</h2>
-<ul>
-  <li><b>Todos</b>: depois da separação, o solver joga e o modelo deixa de ser consultado.</li>
-  <li><b>Procura (minimax, MCTS)</b>: posições com todos isolados são finais, com valor exato pela ordem
-  dos enchimentos; o espaço utilizável (salas + cores) é melhor avaliação do que o espaço alcançável.</li>
-  <li><b>Redes (AlphaZero, RL)</b>: a rede só aprende a parte interativa; o self-play pára na separação
-  com valores exatos; o espaço utilizável e o mapa de salas (canal "alcançável") servem de entrada.</li>
-</ul>
-
-<h2>6. Próximos passos</h2>
-<ol>
-  <li>Um agente <code>greedy_space</code> + solver, comparado com o <code>greedy_space</code> em
-  <code>tron.evaluate</code>: a medida que conta é a classificação em muitos jogos, não as células.</li>
-  <li>Um solver melhor nas salas grandes, sempre medido contra o limite das cores.</li>
-  <li>O espaço utilizável como feature partilhada, se a diferença para o alcançável for grande antes da separação.</li>
-</ol>
-
-<h2>7. Limites</h2>
-<ul>
-  <li>Tabuleiros de agentes simples: agentes fortes cortam regiões de propósito e as formas mudam.</li>
-  <li>{n_regions} regiões de 10 jogos; riders ainda vivos no fim do jogo ficam fora das contas do agente.</li>
-  <li>O limite das cores pode não ser atingível em salas com buracos: aí "abaixo do limite" não quer dizer
-  "abaixo do ótimo".</li>
+  <li>Agentes fracos e 10 jogos: tamanhos, formas e efeitos podem ser outros com agentes melhores.</li>
+  <li>Riders vivos no fim do jogo ficam fora das contas do agente e da classificação.</li>
+  <li>Abaixo do limite das cores não quer dizer abaixo do ótimo: o limite pode ser inatingível.</li>
   <li>A busca exaustiva só cobre regiões até 80 células.</li>
 </ul>
 
 <h2>Reproduzir</h2>
 <pre>cd experiments/2026-11-04-rooms-and-solver
-python harvest.py     # regiões isoladas de 10 jogos: results/regions.npz e results/&lt;máquina&gt;.json
-python fill.py        # a heurística em cada região
-python report.py      # esta página</pre>
+python harvest.py && python fill.py && python report.py
+python rank_effect.py   # a tabela da secção 5</pre>
 
 </main>
 </body>

@@ -54,20 +54,15 @@ custo de chamar a partir do Python: 0,11 µs no Numba, 0,31 µs no Rust via `cty
 
 ## Conclusões
 
-- **Bitboards: não compensam, nem em Numba nem em Rust.** Só ganham no tabuleiro quase vazio (turno
-  10) e perdem a partir do turno 100 (0,5–0,8× do BFS na mesma linguagem). Uma inundação em bits faz
-  uma onda por cada passo de distância, e depois das primeiras dezenas de turnos as regiões são
-  corredores longos: muitas ondas com poucas células cada. A versão que visita as 128 linhas em todas
-  as ondas chega a ser 17× mais lenta.
-- **O ganho certo é tirar o `%` do BFS atual: 2× no `space` e 1,4–1,8× no `territory`**, com o mesmo
-  algoritmo e o mesmo resultado. O `%` é uma divisão inteira, feita duas vezes por vizinho. Aplicado
-  em `tron/optimized/features.py` (`_neighbour`), com `tests/test_kernel_speed.py` a impedir que volte;
-  as linhas "atual" acima são o código antes dessa mudança.
-- **Rust contra Numba, o mesmo BFS: 1,3–1,6× no `space`, 1,0–1,4× no `territory`** (a vantagem
-  encolhe no fim do jogo). Perto da medição anterior com C no `territory` (≤ 1,4×). O Rust não corre no
-  `play.py` do torneio, por isso cada função passaria a existir em duas linguagens.
-- **Sem Numba, o bitboard em Python ganha ao BFS em Python: 11× no tabuleiro vazio, 1,6–6× depois.**
-  Isto conta se o torneio correr o `play.py` sem Numba (o fallback). Empacotar o tabuleiro custa 3 µs.
-- Limites: os tabuleiros vêm de agentes simples (`greedy_space` enche o tabuleiro de forma diferente de
-  um agente forte); o bitboard tem 128 colunas fixas; é um microbenchmark de kernels, não uma medição
-  de jogos.
+- **Bitboards: rejeitados.** Em Numba e em Rust só ganham no turno 10; a partir do turno 100 ficam a
+  0,5–0,8× do BFS na mesma linguagem. Uma inundação em bits faz uma onda por passo de distância, e
+  nestes tabuleiros as regiões a partir do turno 100 são longas e estreitas.
+- **Tirar o `%` do BFS: 2× no `space`, 1,4–1,8× no `territory`**, com o mesmo resultado. Aplicado em
+  `tron/optimized/features.py` (`_neighbour`); `tests/test_kernel_speed.py` impede que volte. As linhas
+  "atual" acima são o código antes dessa mudança.
+- **Rust contra Numba, o mesmo BFS: 1,3–1,6× no `space`, 1,0–1,4× no `territory`.** O Rust não corre no
+  `play.py`, por isso cada função existiria em duas linguagens.
+- **Sem Numba, o bitboard em Python ganha ao BFS em Python: 11× no turno 10, 1,6–6× depois.**
+  Empacotar o tabuleiro custa 3 µs.
+- Limites: tabuleiros de agentes fracos; bitboard com 128 colunas fixas; microbenchmark de kernels, não
+  medição de jogos.

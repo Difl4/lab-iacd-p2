@@ -45,14 +45,10 @@ que as células se aplicam uma a uma.)
 
 ## Conclusões
 
-- **Num agente de procura vale a pena:** 99,4% das atualizações de `space` passam de um flood fill a
-  uma subtração. A recontagem é rara e cai ao longo do jogo, porque um rider quase sempre prolonga o
-  próprio rasto (a célula atrás da cabeça já está ocupada).
-- Para saber se a célula tomada é da *nossa* região, o agente guarda um mapa com o número da região de
-  cada célula e o tamanho de cada região; depois de uma divisão, renumera a parte mais pequena.
-- **Não cobre `territory`**: cada jogada muda quem chega primeiro a cada célula em todo o tabuleiro.
-- Pouco ganho para redes neuronais que leem a janela (não usam `space`) e nenhum para o `greedy_space`
-  atual (3 chamadas por jogada, ~0,1 ms).
-- Limites: tabuleiros de agentes simples; agentes fortes cortam regiões de propósito, por isso a taxa
-  de recontagem deve ser mais alta. A taxa conta todas as células tomadas, não só as da nossa região, e
-  é um limite superior (alguns alarmes não são divisões reais).
+- 99,4% das células tomadas nestes jogos dispensam o flood fill; a recontagem desce de 1,5% (turnos
+  1–99) para 0,2% (a partir do turno 300).
+- Para saber se a célula é da nossa região, guarda-se o número da região de cada célula e o tamanho de
+  cada região.
+- Não serve para `territory`.
+- Limites: agentes fracos; a taxa conta todas as células tomadas, não só as da nossa região, e é um
+  limite superior (alguns alarmes não são divisões reais).

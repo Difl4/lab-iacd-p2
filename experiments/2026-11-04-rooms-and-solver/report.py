@@ -323,11 +323,12 @@ def main():
 
     def proof_row(lo, hi):
         s = [x for x in regions if lo <= x["size"] <= hi and "proof_cells" in x]
+        done = [x for x in s if x["proof_proven"]]
+        cut = [x for x in s if not x["proof_proven"]]
         t = [x["proof_seconds"] for x in s]
         return (f'<tr><td>{lo}–{hi if hi < 20000 else "…"}</td><td>{len(s)}</td>'
-                f'<td>{sum(x["proof_proven"] for x in s)}</td>'
-                f'<td>{sum(x["proof_cells"] > x["fill_lookahead"] for x in s)}</td>'
-                f'<td>{sum(x["proof_cells"] < x["fill_lookahead"] for x in s)}</td>'
+                f'<td>{len(done)}</td><td>{sum(x["proof_cells"] > x["fill_lookahead"] for x in done)}</td>'
+                f'<td>{len(cut)}</td><td>{sum(x["proof_cells"] < x["fill_lookahead"] for x in cut)}</td>'
                 f'<td>{np.median(t):.2f} / {max(t):.2f} s</td></tr>'.replace(".", ","))
 
     def band(lo, hi):
@@ -601,13 +602,15 @@ estrangulamento.</p>
 
 <h3>Prova do ótimo (branch and bound)</h3>
 <p>Procura todos os caminhos, mas abandona um ramo quando as células já feitas mais o limite das cores do
-que ainda se alcança não chegam ao melhor caminho encontrado. Se termina, o caminho é o ótimo, provado.
-Com um orçamento de 5 milhões de nós (~0,5 s) por região:</p>
+que ainda se alcança não chegam ao melhor caminho encontrado. Se a procura termina, o caminho é o ótimo,
+provado: nunca é pior do que 2 jogadas à frente. Se o tempo acaba antes, fica só o melhor caminho
+encontrado até aí, que pode ser pior. Com ~0,5 s (5 milhões de nós) por região:</p>
 <div class="scroll"><table>
-  <tr><th>tamanho</th><th>regiões</th><th>ótimo provado</th><th>melhor que 2 jogadas à frente</th><th>pior</th><th>tempo (mediana / máx.)</th></tr>
+  <tr><th>tamanho</th><th>regiões</th><th>a prova termina</th><th>… e ganha a 2 jogadas à frente</th>
+      <th>o tempo acaba</th><th>… e o caminho encontrado é pior</th><th>tempo (mediana / máx.)</th></tr>
   {proof_rows}
 </table></div>
-<p>Regra que daqui resulta: seguir o caminho provado quando a prova termina; senão, 2 jogadas à frente.</p>
+<p>Regra: seguir o caminho provado quando a prova termina; senão, 2 jogadas à frente.</p>
 
 <h2>5. Efeito na classificação</h2>
 <p>Depois do isolamento cada rider morre no turno do isolamento + células cheias + 1, e a classificação é

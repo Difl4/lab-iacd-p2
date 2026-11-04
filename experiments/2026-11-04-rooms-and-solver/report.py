@@ -321,6 +321,15 @@ def main():
     small = [x for x in regions if "longest" in x]
     bound_exact = sum(x["longest"] >= x["bound"] for x in small)          # optimum (proven) = colour bound
 
+    def proof_row(lo, hi):
+        s = [x for x in regions if lo <= x["size"] <= hi and "proof_cells" in x]
+        t = [x["proof_seconds"] for x in s]
+        return (f'<tr><td>{lo}–{hi if hi < 20000 else "…"}</td><td>{len(s)}</td>'
+                f'<td>{sum(x["proof_proven"] for x in s)}</td>'
+                f'<td>{sum(x["proof_cells"] > x["fill_lookahead"] for x in s)}</td>'
+                f'<td>{sum(x["proof_cells"] < x["fill_lookahead"] for x in s)}</td>'
+                f'<td>{np.median(t):.2f} / {max(t):.2f} s</td></tr>'.replace(".", ","))
+
     def band(lo, hi):
         s = [x for x in regions if lo <= x["size"] <= hi]
         return (f'<tr><td>{lo}–{hi if hi < 20000 else "…"}</td><td>{len(s)}</td>'
@@ -400,6 +409,7 @@ def main():
         bad_error=worst_trace["error"], bad_ahead=bad_x["fill_lookahead"], bad_bound=bad_x["bound"],
         optimal2=optimal2, short1=f"{short1:,}".replace(",", " "), short2=f"{short2:,}".replace(",", " "),
         n_worse2=len(worse2), worse2_max=max((x["fill"] - x["fill_lookahead"] for x in worse2), default=0),
+        proof_rows="".join(proof_row(lo, hi) for lo, hi in ((1, 80), (81, 500), (501, 2000), (2001, 20000))),
         bands="".join(band(lo, hi) for lo, hi in ((1, 80), (81, 500), (501, 2000), (2001, 20000))),
         machine=machine)
     (HERE / "report.html").write_text(html)
@@ -588,6 +598,16 @@ estrangulamento.</p>
 ~1 ms por jogada): {bad_ahead} de {bad_bound} nesta região. Em todas, a falta até ao limite desce de
 {short1} para {short2} células e o ótimo provado sobe para {optimal2}; em {n_worse2} regiões fica até
 {worse2_max} células pior.</p>
+
+<h3>Prova do ótimo (branch and bound)</h3>
+<p>Procura todos os caminhos, mas abandona um ramo quando as células já feitas mais o limite das cores do
+que ainda se alcança não chegam ao melhor caminho encontrado. Se termina, o caminho é o ótimo, provado.
+Com um orçamento de 5 milhões de nós (~0,5 s) por região:</p>
+<div class="scroll"><table>
+  <tr><th>tamanho</th><th>regiões</th><th>ótimo provado</th><th>melhor que 2 jogadas à frente</th><th>pior</th><th>tempo (mediana / máx.)</th></tr>
+  {proof_rows}
+</table></div>
+<p>Regra que daqui resulta: seguir o caminho provado quando a prova termina; senão, 2 jogadas à frente.</p>
 
 <h2>5. Efeito na classificação</h2>
 <p>Depois do isolamento cada rider morre no turno do isolamento + células cheias + 1, e a classificação é

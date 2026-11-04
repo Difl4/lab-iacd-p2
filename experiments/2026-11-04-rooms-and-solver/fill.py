@@ -4,13 +4,15 @@ At each step the rider takes the free neighbour whose remaining region (after ta
 best colour bound; ties go to the neighbour with the fewest free neighbours of its own (hugging the
 wall, Warnsdorff's rule). A path that reaches the bound is provably the longest. Adds a "fill" entry
 to every region in results/<host>.json and records the paths in results/fills.npz for the report.
-The same with a look-ahead of LOOKAHEAD_DEPTH moves (lookahead.py) gives "fill_lookahead".
+The same with a look-ahead of LOOKAHEAD_DEPTH moves (lookahead.py) gives "fill_lookahead"; branch and bound
+with a node budget (PROOF_BUDGET) gives "proof_cells", "proof_proven" and "proof_seconds".
 
     python fill.py
 """
 
 import json
 import socket
+import time
 import sys
 from pathlib import Path
 
@@ -20,10 +22,30 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1]))
 
-from harvest import N, STEPS, colour_bound, region_of  # noqa: E402
+from harvest import N, STEPS, colour_bound, longest_path, region_of  # noqa: E402
 from lookahead import fill_lookahead  # noqa: E402
 
 LOOKAHEAD_DEPTH = 2
+PROOF_BUDGET = 5_000_000       # branch-and-bound nodes, about 0.5 s on the reference laptop
+
+
+def proof(board, head):
+    """Branch and bound with a node budget: (path length, proven optimal, seconds)."""
+    mask = region_of(board, head[0], head[1])
+    cells = [tuple(map(int, rc)) for rc in zip(*np.nonzero(mask))]
+    if not cells:
+        return 0, True, 0.0
+    index = {cell: i for i, cell in enumerate(cells)}
+    nbr = np.full((len(cells), 4), -1, np.int64)
+    for (r, c), i in index.items():
+        for k, (dr, dc) in enumerate(STEPS):
+            nbr[i, k] = index.get(((r + dr) % N, (c + dc) % N), -1)
+    colour = np.array([(r + c) % 2 for r, c in cells], np.int64)
+    starts = np.array([index[((head[0] + dr) % N, (head[1] + dc) % N)] for dr, dc in STEPS
+                       if ((head[0] + dr) % N, (head[1] + dc) % N) in index], np.int64)
+    t = time.perf_counter()
+    path, proven = longest_path(nbr, colour, starts, PROOF_BUDGET)
+    return len(path), bool(proven), time.perf_counter() - t
 
 
 def fill(board, head):
@@ -64,6 +86,7 @@ def main():
         q = fill_lookahead(z["boards"][rec["index"]], tuple(rec["head"]), LOOKAHEAD_DEPTH)
         rec["fill_lookahead"] = len(q)
         ahead[k, :len(q)] = q
+        rec["proof_cells"], rec["proof_proven"], rec["proof_seconds"] = proof(z["boards"][rec["index"]], tuple(rec["head"]))
     np.savez_compressed(HERE / "results" / "fills.npz", paths=fills, lookahead=ahead)
     path.write_text(json.dumps(data, indent=1))
     r = data["regions"]
@@ -85,8 +108,8 @@ def main():
     worse = [x for x in r if x["fill_lookahead"] < x["fill"]]
     print(f"regions where the look-ahead does worse than the simple fill: {len(worse)}", [(x['size'], x['fill'], x['fill_lookahead']) for x in worse])
     small = [x for x in r if "longest" in x]
-    print(f"small regions: heuristic equals the exhaustive search in {sum(x['fill'] == x['longest'] for x in small)}/{len(small)}, "
-          f"beats it (search ran out of budget) in {sum(x['fill'] > x['longest'] for x in small)}")
+    print(f"small regions: heuristic equals the proven optimum in {sum(x['fill'] == x['longest'] for x in small)}/{len(small)}, "
+          f"beats it in {sum(x['fill'] > x['longest'] for x in small)}")
 
 
 if __name__ == "__main__":

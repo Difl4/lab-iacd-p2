@@ -27,6 +27,9 @@ python harvest.py 10 17 greedy   # variante: 17 greedy_space
 - A olhar 2 jogadas à frente (~1 ms por jogada): ótima provada em 73 de 96; falta até ao limite de 1414
   células, contra 3241. O pior caso da heurística simples (perde 683 de 1376 células ao entrar numa
   passagem no passo 1) passa a 1373.
+- Branch and bound com ~0,5 s por região (`fill.py`): ótimo provado em 37 de 38 regiões até 80 células,
+  15 de 16 até 500, 20 de 32 até 2000, 0 de 10 acima; sem prova, o melhor caminho encontrado é muitas vezes
+  pior que a antevisão. Regra: seguir a prova quando termina, senão a antevisão.
 - **Classificação** (69 riders `greedy_space` isolados que morreram, outros iguais): +0,18 lugares em
   média com a antevisão (IC 95% +0,05 a +0,33; 9% ganham ≥ 1 lugar, nenhum perde). Um enchimento perfeito
   dá exatamente o mesmo.

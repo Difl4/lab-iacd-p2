@@ -255,6 +255,16 @@ estrangulamento.</p>
 3 241 para 1 414 células e o ótimo provado sobe para 73; em 9 regiões fica até
 95 células pior.</p>
 
+<h3>Prova do ótimo (branch and bound)</h3>
+<p>Procura todos os caminhos, mas abandona um ramo quando as células já feitas mais o limite das cores do
+que ainda se alcança não chegam ao melhor caminho encontrado. Se termina, o caminho é o ótimo, provado.
+Com um orçamento de 5 milhões de nós (~0,5 s) por região:</p>
+<div class="scroll"><table>
+  <tr><th>tamanho</th><th>regiões</th><th>ótimo provado</th><th>melhor que 2 jogadas à frente</th><th>pior</th><th>tempo (mediana / máx.)</th></tr>
+  <tr><td>1–80</td><td>38</td><td>37</td><td>1</td><td>0</td><td>0,00 / 0,28 s</td></tr><tr><td>81–500</td><td>16</td><td>15</td><td>0</td><td>1</td><td>0,00 / 0,24 s</td></tr><tr><td>501–2000</td><td>32</td><td>20</td><td>6</td><td>7</td><td>0,01 / 1,45 s</td></tr><tr><td>2001–…</td><td>10</td><td>0</td><td>1</td><td>9</td><td>0,52 / 1,79 s</td></tr>
+</table></div>
+<p>Regra que daqui resulta: seguir o caminho provado quando a prova termina; senão, 2 jogadas à frente.</p>
+
 <h2>5. Efeito na classificação</h2>
 <p>Depois do isolamento cada rider morre no turno do isolamento + células cheias + 1, e a classificação é
 a ordem desses turnos. Para os 69 riders <code>greedy_space</code> isolados que morreram, com os

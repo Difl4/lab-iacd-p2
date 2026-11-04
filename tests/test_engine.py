@@ -1,5 +1,6 @@
 """Rule tests for tron.engine. Run with `python -m unittest`."""
 
+import time
 import unittest
 
 import numpy as np
@@ -148,6 +149,24 @@ class AgentTests(unittest.TestCase):
         game = play_game([crash, illegal], size=16, max_turns=50, seed=5)
         self.assertTrue(game.over)
         self.assertTrue(all(r.incidents == game.turn or not r.alive for r in game.riders))
+
+    def test_ask_agent_reports_the_time_and_applies_the_rules(self):
+        from tron.engine import ask_agent
+
+        def legal(board, position, opponent_heads):
+            return "left"
+
+        def slow(board, position, opponent_heads):
+            time.sleep(0.03)
+            return "left"
+
+        game = TronGame(n_riders=2, size=16, seed=1)
+        move, elapsed = ask_agent(legal, game, 0, timeout=1.0)
+        self.assertEqual((move, game.riders[0].incidents), ("left", 0))
+        self.assertLess(elapsed, 0.03)
+        move, elapsed = ask_agent(slow, game, 1, timeout=0.01)
+        self.assertEqual((move, game.riders[1].incidents), ("forward", 1))   # late: forward + incident
+        self.assertGreaterEqual(elapsed, 0.03)
 
     def test_full_game_on_default_board(self):
         def straight(board, position, opponent_heads):

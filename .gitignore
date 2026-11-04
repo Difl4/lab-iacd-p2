@@ -51,3 +51,6 @@ wandb/
 *.synctex.gz
 *.fdb_latexmk
 *.fls
+
+# Numba compiled-code cache (tron/optimized/_jit.py)
+.numba_cache/

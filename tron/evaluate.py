@@ -23,13 +23,12 @@ incidents. Ranks of one agent seated several times in a game are pooled.
 import argparse
 import importlib
 import os
-import time
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import dataclass, field
 
 import numpy as np
 
-from tron.engine import MOVES, TronGame
+from tron.engine import TronGame, ask_agent
 
 
 def load(agent):
@@ -48,17 +47,8 @@ def play_one(agents, size, max_turns, seed, timeout):
     while not game.over:
         moves = {}
         for rider in game.alive:
-            start = time.perf_counter()
-            try:
-                move = plays[rider.index](*game.observation(rider.index))
-            except Exception:
-                move = None
-            elapsed = time.perf_counter() - start
+            moves[rider.index], elapsed = ask_agent(plays[rider.index], game, rider.index, timeout)
             times[rider.index].append(elapsed)
-            if move not in MOVES or elapsed > timeout:
-                rider.incidents += 1
-                move = "forward"
-            moves[rider.index] = move
         game.step(moves)
     ranks = dict((r.index, rank) for r, rank in game.ranking())
     return [{"rank": ranks[r.index], "survived": r.death_turn or game.turn, "times": times[r.index],

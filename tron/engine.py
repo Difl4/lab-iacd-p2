@@ -211,7 +211,7 @@ class TronGame:
 
 
 def ask_agent(play, game, index, timeout=1.0):
-    """Call an agent's play(board, position, opponent_heads) for one rider.
+    """Call an agent's play(board, position, opponent_heads) for one rider: (move, seconds taken).
 
     Like the tournament engine, a timeout, exception or illegal result counts as
     an incident and the rider plays "forward".
@@ -219,17 +219,18 @@ def ask_agent(play, game, index, timeout=1.0):
     start = time.perf_counter()
     try:
         move = play(*game.observation(index))
-    except Exception:
+    except Exception:   # any failure of the agent's code is an incident, as in the tournament
         move = None
-    if move not in MOVES or time.perf_counter() - start > timeout:
+    elapsed = time.perf_counter() - start
+    if move not in MOVES or elapsed > timeout:
         game.riders[index].incidents += 1
         move = "forward"
-    return move
+    return move, elapsed
 
 
 def play_game(agents, size=128, max_turns=2000, seed=None, timeout=1.0):
     """Play a headless game between play() functions; returns the finished game."""
     game = TronGame(n_riders=len(agents), size=size, max_turns=max_turns, seed=seed)
     while not game.over:
-        game.step({r.index: ask_agent(agents[r.index], game, r.index, timeout) for r in game.alive})
+        game.step({r.index: ask_agent(agents[r.index], game, r.index, timeout)[0] for r in game.alive})
     return game

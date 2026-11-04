@@ -31,6 +31,8 @@ python harvest.py 10 17 greedy   # variante: 17 greedy_space
 - **Antevisão avaliada pelo limite da árvore de salas** (`tree_bound.py`, `tree_lookahead.py`): nas 86
   regiões até 2000 células, a falta até ao limite desce de 749 para 63 células; melhor em 15, pior em 0;
   ~1,2 ms por jogada. A antevisão com o limite das cores recusava sacrificar becos que já estavam perdidos.
+- Perda face ao limite em regiões simples / irregulares (estrangulamentos, várias salas ou buracos):
+  `greedy_space` 5,1% / 26,8%; antevisão pelo limite das cores 0% / 3,1%; pela árvore de salas 0% / 0,2%.
 - Branch and bound com ~0,5 s por região (`fill.py`): a prova termina em 37 de 38 regiões até 80 células,
   15 de 16 até 500, 20 de 32 até 2000, 0 de 10 acima. Quando termina, nunca fica atrás da antevisão;
   quando o tempo acaba, o caminho encontrado é pior em 17 de 24. Regra: seguir a prova quando termina,

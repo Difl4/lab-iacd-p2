@@ -278,7 +278,7 @@ def optimal(x, key):
 
 
 def pct(x):
-    return f"{100 * x:.0f}%".replace(".", ",")
+    return (f"{100 * x:.1f}%" if 0 < x < 0.1 else f"{100 * x:.0f}%").replace(".", ",")
 
 
 def main():
@@ -327,6 +327,21 @@ def main():
     tree_better = sum(x["fill_tree"] > x["fill_lookahead"] for x in tree_rows)
     tree_worse = sum(x["fill_tree"] < x["fill_lookahead"] for x in tree_rows)
     tree_ms = np.median([x["fill_tree_ms_per_move"] for x in tree_rows])
+
+    def shape_loss():
+        """Cells lost against the colour bound, simple regions (no choke cell, one room, no holes) vs the rest."""
+        rows = [x for x in regions if "fill_tree" in x and x["size"] >= 20]
+        simple = [x for x in rows if x["chokes"] == 0 and x["rooms"] <= 1 and x["rooms_with_holes"] == 0]
+        other = [x for x in rows if x not in simple]
+        out = ""
+        for name, key in (("<code>greedy_space</code> (enche sozinho)", "agent_used"), ("2 jogadas à frente, limite das cores", "fill_lookahead"),
+                          ("2 jogadas à frente, árvore de salas", "fill_tree")):
+            cells = []
+            for g in (simple, other):
+                g = [x for x in g if key != "agent_used" or not x["agent_censored"]]
+                cells.append(pct(sum(x["bound"] - min(x[key], x["bound"]) for x in g) / sum(x["bound"] for x in g)))
+            out += f"<tr><td>{name}</td><td>{cells[0]}</td><td>{cells[1]}</td></tr>"
+        return out
 
     def proof_bars():
         """One bar per size range: regions where the proof finished (green) and where time ran out (grey)."""
@@ -422,7 +437,7 @@ def main():
         bad_error=worst_trace["error"], bad_ahead=bad_x["fill_lookahead"], bad_bound=bad_x["bound"],
         optimal2=optimal2, short1=f"{short1:,}".replace(",", " "), short2=f"{short2:,}".replace(",", " "),
         n_worse2=len(worse2), worse2_max=max((x["fill"] - x["fill_lookahead"] for x in worse2), default=0),
-        proof_bars=proof_bars(),
+        proof_bars=proof_bars(), shape_rows=shape_loss(),
         tree_n=len(tree_rows), tree_short_colour=tree_short_colour, tree_short_tree=tree_short_tree,
         tree_better=tree_better, tree_worse=tree_worse, tree_ms=f"{tree_ms:.1f}".replace(".", ","),
         proof_done=sum(x["proof_proven"] for x in regions if x["size"] <= 500),
@@ -627,6 +642,13 @@ cada bloco no máximo o seu limite das cores) corrige isso.</p>
 <p>Nas {tree_n} regiões até 2000 células: a falta até ao limite desce de {tree_short_colour} para
 <b>{tree_short_tree}</b> células; melhor em {tree_better} regiões, pior em {tree_worse}; ~{tree_ms} ms por
 jogada. Na região de 73 células chega ao ótimo provado (68).</p>
+
+<p>A perda depende da forma da região. Células perdidas face ao limite das cores, em regiões simples (sem
+estrangulamentos, uma sala, sem buracos) e nas outras, regiões com 20+ células:</p>
+<div class="scroll"><table>
+  <tr><th>enchimento</th><th>regiões simples</th><th>regiões irregulares</th></tr>
+  {shape_rows}
+</table></div>
 
 <h3>Prova do ótimo (branch and bound)</h3>
 <p>Procura todos os caminhos, mas abandona um ramo assim que se vê que não pode bater o melhor caminho já

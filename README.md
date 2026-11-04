@@ -51,10 +51,11 @@ devolver uma jogada inválida, joga `forward` e o incidente fica registado.
 ## Como correr
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements.txt    # ou: conda env create -f environment.yml && conda activate tron
 python -m tron.gui                 # 2 humanos (WASD vs setas)
 python -m tron.gui human human human --size 64 --speed 10
-python -m tron.gui human play      # humano contra o play.py (quando existir)
+python -m tron.gui human play      # humano contra o play.py (o agente submetido)
+python -m tron.gui human agents.greedy_space.play   # ou contra qualquer agente de agents/
 python -m unittest                 # testes das regras
 ```
 
@@ -82,6 +83,91 @@ game = play_game([bot_a, bot_b, bot_c], seed=0)
 print([(r.name, rank) for r, rank in game.ranking()])
 ```
 
+## Ambiente de simulação partilhado (para treinar e avaliar)
+
+A base que todos usamos antes de qualquer modelo: simular muitos jogos depressa, com as regras
+exatamente iguais às do `tron/engine.py`, e avaliar agentes com números comparáveis.
+
+**Duas versões de tudo, iguais por construção.** Cada função existe duas vezes:
+
+- `tron/standard/` — versão legível em Python/NumPy. É a referência, e é o que o `play.py` usa se o
+  torneio não tiver Numba.
+- `tron/optimized/` — a mesma função compilada com Numba, com o prefixo `nb_`, os mesmos argumentos e
+  o mesmo resultado (`space` ↔ `nb_space`). 87–205× mais rápida (medido com `python -m tron.bench`).
+
+Uma função nova escreve-se primeiro em `standard/`, testa-se, e só depois se passa para `optimized/`.
+Os testes não se duplicam: cada teste corre contra as duas versões (`tests/test_twins.py`, dicionário
+`IMPLS`) e ainda contra uma referência independente (as regras contra o `engine.py`, jogo a jogo).
+O mesmo vale para os agentes (secção seguinte): versão legível + versão `nb_`. Modelos treinados
+(redes) não precisam de gémeo: são pesos + um forward em NumPy.
+
+**Codificação** (`tron/encoding.py`): direções 0 norte, 1 este, 2 sul, 3 oeste; jogadas 0 forward,
+1 left, 2 right; tabuleiro uint8 (0 livre, 1 rasto).
+
+| ficheiro | o que faz |
+|---|---|
+| `tron/standard/rules.py` · `tron/optimized/rules.py` | um turno do jogo em arrays (`step` / `nb_step`), classificação |
+| `tron/standard/features.py` · `tron/optimized/features.py` | espaço alcançável, território (quem chega primeiro), janela rodada, células disputadas, features por jogada |
+| `tron/optimized/batch.py` | os mesmos kernels sobre muitos jogos em paralelo (todos os cores) |
+| `tron/env.py` | `VecTron`: ambiente vetorizado para treino |
+| `tron/evaluate.py` | torneios com seeds no motor de referência: rank médio com IC 95%, vitórias, tempos, incidentes |
+| `tron/agent.py` | transforma uma pasta de `agents/` numa função `play()` (escolhe a versão Numba se existir) |
+| `tron/bench.py` | medições de velocidade |
+
+**Treinar** — uma rede pode jogar todos os riders ao mesmo tempo; os outros slots jogam um baseline
+compilado dentro do passo:
+
+```python
+from tron.env import VecTron
+env = VecTron(games=256, riders=6, size=32, seed=0,
+              learner="all",             # ou um número de slots por jogo; os restantes jogam `opponents`
+              opponents="safe_random",   # qualquer agente com optimized.py: "greedy_space", "agents.<nome>"
+              obs=("window", "moves"),   # janela 31×31 rodada (3 canais) e features por jogada
+              reward="rank")             # (n - rank)/(n - 1) no fim do jogo, ou "survival"
+obs = env.reset()
+obs, reward, info = env.step(actions)    # actions: (games, riders); jogos acabados recomeçam sozinhos
+```
+
+`riders=(2, 6)` sorteia o número de riders por jogo. Um jogo com seed s começa exatamente como
+`TronGame(n, size, seed=s)`. A observação `"moves"` é cara (território 3× por rider): medir antes de a usar.
+
+**Avaliar** — sempre no motor de referência, como no torneio:
+
+```bash
+python -m tron.evaluate agents.<nome>.play:play agents.greedy_space.play:play agents.greedy_space.play:play --games 200
+python -m tron.bench               # velocidade nesta máquina
+python -m unittest                 # todos os testes (ou pytest)
+```
+
+## Agentes: uma pasta por agente
+
+Cada agente vive na sua pasta em `agents/`, com tudo o que é dele; o código comum fica em `tron/`.
+
+```
+agents/
+  _template/        # copiar para começar: cp -r agents/_template agents/<nome>
+  greedy_space/     # baseline do enunciado (espaço alcançável)
+  safe_random/      # baseline aleatório que não bate
+  forward/          # sempre em frente: limite inferior, e exemplo de agente sem gémeos
+  <nome>/
+    play.py         # play(board, position, opponent_heads) — normalmente: play = make_play(__package__)
+    standard.py     # policy(board, heads, heading, alive, me, u) — versão legível
+    optimized.py    # nb_policy(...) — gémeo Numba (opcional)
+    weights/        # modelos treinados: .npz, forward em NumPy
+    train/          # código de treino: o único sítio onde se importa torch/TF
+    README.md       # a ideia, como foi avaliado, resultados
+```
+
+Regras (verificadas pelos testes e pelo archguard): um agente usa `tron/` à vontade mas **nunca importa
+outro agente** — o que vale a pena partilhar vai para `tron/` por merge request; `standard.py` nunca
+importa `optimized.py`; tudo o que é pesado (imports, pesos, compilação) acontece no import, nunca
+dentro de `play()`. O `tests/test_agent_contract.py` encontra cada pasta sozinho e verifica o protocolo,
+jogadas legais num 128×128, o tempo (< 0,9 s) e que os dois gémeos escolhem a mesma jogada.
+
+Qualquer agente com `optimized.py` pode ser adversário no treino: `VecTron(..., opponents="agents.<nome>")`.
+O `play.py` da raiz é uma linha que importa o agente vencedor da competição interna (por agora,
+`greedy_space`).
+
 ## Requisitos (secção 3 do enunciado) e onde estão
 
 | # | Requisito | Implementação |
@@ -104,3 +190,7 @@ print([(r.name, rank) for r, rank in game.ranking()])
 - `tron/engine.py` — modelo do jogo (regras, sem dependências gráficas).
 - `tron/gui.py` — janela pygame para humanos e/ou bots.
 - `tests/test_engine.py` — testes de cada regra.
+- `play.py` — o ponto de entrada do torneio: importa o agente escolhido de `agents/` (por agora, `greedy_space`).
+- `agents/` — um agente por pasta; ver "Agentes: uma pasta por agente".
+- `tron/standard/`, `tron/optimized/`, `tron/env.py`, `tron/evaluate.py` — ver "Ambiente de simulação partilhado".
+- `tests/test_twins.py`, `tests/test_vectron.py`, `tests/test_evaluate_play.py`, `tests/test_agent_contract.py` — as duas versões contra o motor, o ambiente, a avaliação, o protocolo, e o contrato de cada agente.

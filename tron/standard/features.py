@@ -1,0 +1,126 @@
+"""Board analysis for one game: reachable space, territory, egocentric windows, move features."""
+
+from collections import deque
+
+import numpy as np
+
+from tron.encoding import DC, DR, TURN
+
+
+def _neighbours(r, c, n):
+    return ((r - 1) % n, c), (r, (c + 1) % n), ((r + 1) % n, c), (r, (c - 1) % n)
+
+
+def space(board, r, c):
+    """Free cells a head at (r, c) can still reach; (r, c) itself is not counted, free or not."""
+    n = board.shape[0]
+    seen = np.zeros(board.shape, dtype=np.bool_)
+    seen[r, c] = True
+    queue = deque([(r, c)])
+    count = 0
+    while queue:
+        cr, cc = queue.popleft()
+        for nr, nc in _neighbours(cr, cc, n):
+            if not seen[nr, nc] and board[nr, nc] == 0:
+                seen[nr, nc] = True
+                count += 1
+                queue.append((nr, nc))
+    return count
+
+
+def territory(board, heads, alive):
+    """Free cells each living rider reaches strictly before every other rider.
+
+    One breadth-first search from all living heads at once. A cell reached first by two riders at
+    the same distance belongs to nobody, and so does every cell reached first through it.
+    """
+    n = board.shape[0]
+    dist = np.full(board.shape, -1, dtype=np.int32)
+    owner = np.full(board.shape, -1, dtype=np.int32)    # rider index, or -2 for a tie
+    queue = deque()
+    for i in range(len(alive)):
+        if alive[i]:
+            r, c = heads[i]
+            dist[r, c] = 0
+            owner[r, c] = i if owner[r, c] == -1 else -2
+            queue.append((r, c))
+    counts = np.zeros(len(alive), dtype=np.int32)
+    while queue:
+        r, c = queue.popleft()
+        for nr, nc in _neighbours(r, c, n):
+            if board[nr, nc]:
+                continue
+            if dist[nr, nc] == -1:
+                dist[nr, nc] = dist[r, c] + 1
+                owner[nr, nc] = owner[r, c]
+                queue.append((nr, nc))
+            elif dist[nr, nc] == dist[r, c] + 1 and owner[nr, nc] != owner[r, c]:
+                owner[nr, nc] = -2
+    for r in range(n):
+        for c in range(n):
+            if dist[r, c] > 0 and owner[r, c] >= 0:
+                counts[owner[r, c]] += 1
+    return counts
+
+
+def window(board, r, c, heading, k):
+    """The k x k cells around (r, c), rotated so `heading` points up (row 0 is straight ahead).
+
+    Cell [i, j] lies (k//2 - i) steps forward and (j - k//2) steps to the right of the head.
+    """
+    n = board.shape[0]
+    half = k // 2
+    right = (heading + 1) % 4
+    out = np.empty((k, k), dtype=np.uint8)
+    for i in range(k):
+        f = half - i
+        for j in range(k):
+            s = j - half
+            out[i, j] = board[(r + f * DR[heading] + s * DR[right]) % n,
+                              (c + f * DC[heading] + s * DC[right]) % n]
+    return out
+
+
+def next_cells(board, heads, heading, alive, me):
+    """Mask of the free cells some living opponent of `me` can enter on the next turn."""
+    n = board.shape[0]
+    mask = np.zeros(board.shape, dtype=np.uint8)
+    for i in range(len(alive)):
+        if i == me or not alive[i]:
+            continue
+        for move in range(3):
+            h = (heading[i] + TURN[move]) % 4
+            r, c = (heads[i, 0] + DR[h]) % n, (heads[i, 1] + DC[h]) % n
+            if board[r, c] == 0:
+                mask[r, c] = 1
+    return mask
+
+
+#: columns of `move_features`
+CRASH, CONTESTED, SPACE, TERRITORY = 0, 1, 2, 3
+
+
+def move_features(board, heads, heading, alive, me):
+    """For each of rider `me`'s moves (forward, left, right): what the board looks like after it.
+
+    Columns: crash (the target is a trail), contested (an opponent can also enter it next turn),
+    space (free cells reachable from it) and territory (cells reached first from it, opponents
+    unmoved). A crashing move has zeros after its crash flag.
+    """
+    n = board.shape[0]
+    out = np.zeros((3, 4), dtype=np.float32)
+    contested = next_cells(board, heads, heading, alive, me)
+    for move in range(3):
+        h = (heading[me] + TURN[move]) % 4
+        r, c = (heads[me, 0] + DR[h]) % n, (heads[me, 1] + DC[h]) % n
+        if board[r, c]:
+            out[move, CRASH] = 1
+            continue
+        out[move, CONTESTED] = contested[r, c]
+        after = board.copy()
+        after[r, c] = 1
+        moved = heads.copy()
+        moved[me] = (r, c)
+        out[move, SPACE] = space(after, r, c)
+        out[move, TERRITORY] = territory(after, moved, alive)[me]
+    return out

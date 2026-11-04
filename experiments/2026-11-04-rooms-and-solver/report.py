@@ -278,7 +278,7 @@ def optimal(x, key):
 
 
 def pct(x):
-    return (f"{100 * x:.1f}%" if 0 < x < 0.1 else f"{100 * x:.0f}%").replace(".", ",")
+    return f"{100 * x:.0f}%".replace(".", ",")
 
 
 def main():
@@ -339,7 +339,8 @@ def main():
             cells = []
             for g in (simple, other):
                 g = [x for x in g if key != "agent_used" or not x["agent_censored"]]
-                cells.append(pct(sum(x["bound"] - min(x[key], x["bound"]) for x in g) / sum(x["bound"] for x in g)))
+                loss = sum(x["bound"] - min(x[key], x["bound"]) for x in g) / sum(x["bound"] for x in g)
+                cells.append(f"{100 * loss:.1f}%".replace(".", ","))
             out += f"<tr><td>{name}</td><td>{cells[0]}</td><td>{cells[1]}</td></tr>"
         return out
 

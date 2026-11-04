@@ -56,10 +56,11 @@ def centre(mask):
 ROOM_COLOURS = ((124, 195, 141), (233, 163, 91), (143, 141, 224))
 
 
-def picture(board, mask, head, path=None, chokes=(), room_cells=(), margin=2, max_px=520):
+def picture(board, mask, head, path=None, chokes=(), room_cells=(), margin=2, max_px=520, window=None):
     """The region and its surroundings, cropped; the path coloured from green (first) to orange (last),
     or the rooms in colours (`room_cells`: one list of cells per room) and the choke cells in magenta."""
-    dr, dc = centre(mask)
+    # centre on the window when there is one, so none of its edges wraps around the torus
+    dr, dc = (N // 2 - window[0], N // 2 - window[1]) if window is not None else centre(mask)
     roll = lambda a: np.roll(np.roll(a, dr, 0), dc, 1)  # noqa: E731
     b, m = roll(board), roll(mask)
     rgb = np.empty((N, N, 3), np.uint8)
@@ -81,9 +82,19 @@ def picture(board, mask, head, path=None, chokes=(), room_cells=(), margin=2, ma
     for cell in chokes:
         rgb[moved(cell)] = CHOKE
     rgb[moved(head)] = HEAD
+    if window is not None:                       # (row, col, k): the k x k view around a cell, outlined
+        wr, wc = moved(window[:2])
+        half = window[2] // 2
+        for i in range(-half, half + 1):
+            for cell in ((wr - half, wc + i), (wr + half, wc + i), (wr + i, wc - half), (wr + i, wc + half)):
+                y, x = cell[0] % N, cell[1] % N
+                rgb[y, x] = (rgb[y, x] // 3 + np.array((240, 180, 0)) * 2 // 3).astype(np.uint8)
     rows, cols = np.nonzero(m)
     r0, r1 = max(rows.min() - margin, 0), min(rows.max() + margin + 1, N)
     c0, c1 = max(cols.min() - margin, 0), min(cols.max() + margin + 1, N)
+    if window is not None:                       # keep the whole window in view
+        r0, r1 = max(min(r0, wr - half - 1), 0), min(max(r1, wr + half + 2), N)
+        c0, c1 = max(min(c0, wc - half - 1), 0), min(max(c1, wc + half + 2), N)
     crop = rgb[r0:r1, c0:c1]
     scale = max(2, min(12, max_px // max(crop.shape[:2])))
     return png(crop, scale), crop.shape[1] * scale
@@ -513,6 +524,7 @@ def main():
     import lookahead
     from tree_bound import usable_after
     from fill import fill as weak_fill
+    from harvest import region_of as reach
 
     def tree_fill(board, head):
         saved, lookahead.bound_after = lookahead.bound_after, usable_after
@@ -547,6 +559,20 @@ def main():
                            lambda k: "uma região real isolada; o limite das cores diz "
                                      f"{xs['bound']} células" if k == 0 else f"passo {k}", trail=True),
                       450, "limite contra enchimento real")
+    import window_proof as wp
+    proof_imgs = []
+    for big_left in (True, False):
+        board = wp.region(big_left)
+        path, _, _ = wp.optimum(board)
+        img, w = picture(board, reach(board, *wp.HEAD), wp.HEAD, path, max_px=760, window=(*wp.HEAD, wp.K))
+        proof_imgs.append((f'<img src="{img}" width="{w}" alt="região" class="board">', wp.first_move(path), len(path)))
+    wa, wb = wp.region(True), wp.region(False)
+    windows_equal = np.array_equal(wp.nb_window(wa, *wp.HEAD, wp.SOUTH, wp.K), wp.nb_window(wb, *wp.HEAD, wp.SOUTH, wp.K))
+    wrong_a, _, _ = wp.optimum(wa, "direita")
+    window_fig = "".join(
+        f'<figure>{im}<figcaption>{name}: o ótimo começa para a <b>{move}</b> ({n} células); a amarelo, a janela '
+        f'31×31; verde a laranja, o caminho; vermelho, o que fica de fora</figcaption></figure>'
+        for name, (im, move, n) in zip(("A", "B"), proof_imgs))
     corr_img, corr = pics["corr"]
     machine = f'commit <code>{data["commit"][:7]}</code>{" (+ esta pasta)" if data["dirty"] else ""}, Python {data["python"]}, NumPy {data["numpy"]}'
 
@@ -571,6 +597,7 @@ def main():
                         f"ótimo provado {corr['longest']}; 2 jogadas à frente {corr['fill_lookahead']}; heurística "
                         f"{corr['fill']}. No leitor da secção 4."),
         sep_lo=min(g['separation_turn'] for g in games), sep_hi=max(g['separation_turn'] for g in games),
+        rank_look_abs=f"{look[0]:.2f}".replace(".", ","),
         rank_look=signed(look[0]), rank_lo=signed(look[1]), rank_hi=signed(look[2]),
         rank_gain1=pct(look[3]), rank_lose=pct(look[4]), rank_n=look[5],
         rank_perf=signed(perf[0]), rank_plo=signed(perf[1]), rank_phi=signed(perf[2]),
@@ -580,6 +607,8 @@ def main():
         optimal2=optimal2, short1=f"{short1:,}".replace(",", " "), short2=f"{short2:,}".replace(",", " "),
         n_worse2=len(worse2), worse2_max=max((x["fill"] - x["fill_lookahead"] for x in worse2), default=0),
         proof_bars=proof_bars(), shape_rows=shape_loss(),
+        window_fig=window_fig, windows_equal="sim" if windows_equal else "NÃO", wrong_a=len(wrong_a),
+        best_a=proof_imgs[0][2],
         bias_chart=bias_chart(regions), bias_player=bias_player, bound_anim=bound_anim,
         a_size=size_a, a_weak=len(weak_a), a_good=len(path_a),
         b_size=size_b, b_weak=len(weak_b), b_good=len(path_b),
@@ -862,7 +891,46 @@ precisamente nas formas irregulares:</p>
 <p>Para confirmar: treinar a mesma rede com um enchimento fraco e com o bom, e comparar as formas que
 prefere e a classificação.</p>
 
-<h2>7. Limites</h2>
+<h2>7. Porquê um solver no fim do jogo</h2>
+<p>Separado em três: o que está provado (vale sempre), o que está medido (vale nestes jogos) e o que está
+por testar (não se sabe).</p>
+
+<h3>Provado</h3>
+<ul>
+  <li><b>Nenhum método rápido acerta em todas as regiões.</b> Encontrar o caminho mais longo numa grelha com
+  buracos é NP-difícil: vale para redes e para solvers. A diferença é que o solver sabe quando acertou
+  (chegou ao limite das cores, ou a prova terminou); uma rede não sabe.</li>
+  <li><b>Uma rede que só vê a janela 31×31 à volta da cabeça não consegue encher bem todas as regiões.</b>
+  Nas duas regiões abaixo, a janela (a amarelo) é exatamente igual (verificado com a janela do motor:
+  {windows_equal}), mas o melhor caminho começa em sentidos opostos. Uma política que só vê a janela faz a
+  mesma jogada nas duas e erra numa: começar para o lado errado dá no máximo {wrong_a} células, contra
+  {best_a}.</li>
+</ul>
+{window_fig}
+<p class="note">Construídas para a prova: a cabeça chega pelo próprio rasto, de cima, a um corredor que
+atravessa a janela; fora dela, o corredor acaba numa sala grande de um lado e num bolso do outro.</p>
+
+<h3>Medido nestes jogos</h3>
+<ul>
+  <li>{share} de cada jogo (mediana) acontece depois de todos os riders estarem isolados.</li>
+  <li>O solver (2 jogadas à frente, árvore de salas) perde 0,2% em regiões irregulares, a ~{tree_ms} ms por
+  jogada; a prova do ótimo termina em {proof_done} de {proof_small} regiões até 500 células.</li>
+  <li>Na classificação: +{rank_look_abs} lugares com a antevisão; um enchimento perfeito não ganha mais.</li>
+  <li>Um enchimento fraco penaliza as formas irregulares (secção 6).</li>
+</ul>
+
+<h3>Por testar</h3>
+<ul>
+  <li><b>Se uma rede com informação de todo o tabuleiro (mapa reduzido, espaço utilizável) aprende a encher
+  tão bem como o solver.</b> Não se sabe. Teste: treinar uma rede só para encher (a imitar o solver ou por
+  reforço), corrê-la nestas regiões e comparar com o limite das cores e com o solver.</li>
+  <li><b>Se o efeito na classificação cresce entre agentes bons.</b> Teste: <code>rank_effect.py</code> com
+  regiões de jogos de agentes melhores.</li>
+  <li><b>Se treinar com o solver no ambiente muda as formas que a rede prefere.</b> Teste: a mesma rede
+  treinada com o enchimento fraco e com o bom.</li>
+</ul>
+
+<h2>8. Limites</h2>
 <ul>
   <li>Agentes fracos e 10 jogos: tamanhos, formas e efeitos podem ser outros com agentes melhores.</li>
   <li>Riders vivos no fim do jogo ficam fora das contas do agente e da classificação.</li>

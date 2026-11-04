@@ -16,6 +16,7 @@ python rank_effect.py            # efeito na classificação
 python depth_sweep.py            # profundidade da antevisão
 python harvest.py 10 17 greedy   # variante: 17 greedy_space
 python harvest.py 10 14 wander   # variante: metade a vaguear (wander.py), para o exemplo da secção 6
+python window_proof.py           # a janela 31×31 não chega (secção 7)
 ```
 
 ## Resultados
@@ -45,6 +46,16 @@ python harvest.py 10 14 wander   # variante: metade a vaguear (wander.py), para 
   células), 1861 na 5; em 12 de 24 regiões mais fundo chegou a piorar.
 - 17 `greedy_space`: 116 regiões, mediana 422 células; as de 100+ células ficam em mediana a 0,95 da parte
   igual (células livres ÷ riders vivos), 80% entre 0,32 e 2,41.
+
+## Porquê um solver no fim do jogo
+
+- **Provado:** nenhum método rápido acerta em todas as regiões (caminho mais longo em grelhas: NP-difícil),
+  mas o solver sabe quando acertou. Uma rede que só vê a janela 31×31 não consegue encher bem todas as
+  regiões: `window_proof.py` constrói duas regiões com a mesma janela (verificado) e o melhor caminho em
+  sentidos opostos (534 células; o lado errado dá no máximo 38).
+- **Por testar:** se uma rede com informação global enche tão bem como o solver (treiná-la e correr nestas
+  regiões); se o efeito na classificação cresce entre agentes bons; se o enchimento no treino muda as
+  formas que a rede prefere.
 
 ## Consequências para o treino
 

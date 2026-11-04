@@ -270,8 +270,8 @@ PLAYER = """<div class="player">
 </script>"""
 
 
-def compare_player(left, right):
-    return COMPARE.replace("__DATA__", json.dumps([left, right], separators=(",", ":")))
+def compare_player(examples):
+    return COMPARE.replace("__DATA__", json.dumps(examples, separators=(",", ":")))
 
 
 COMPARE = """<div class="player">
@@ -281,21 +281,20 @@ COMPARE = """<div class="player">
     <button id="cp-fwd" type="button" aria-label="passo à frente">▶|</button>
   </div>
   <input id="cp-step" type="range" min="0" max="1" value="0" aria-label="passo">
-  <div class="stack">
-    <div><canvas id="cp-a"></canvas><div id="cp-ia" class="info"></div></div>
-    <div><canvas id="cp-b"></canvas><div id="cp-ib" class="info"></div></div>
-  </div>
+  <div id="cp-grid" class="cgrid"></div>
 </div>
 <script>
 (() => {
   const EX = __DATA__, $ = id => document.getElementById(id);
-  const n = Math.max(EX[0].path.length, EX[1].path.length);
+  const n = Math.max(...EX.map(e => e.path.length));
   const slider = $("cp-step"); slider.max = n;
+  const grid = $("cp-grid");
+  const cells = EX.map(() => { const d = document.createElement("div"); d.innerHTML = '<canvas></canvas><div class="info"></div>'; grid.appendChild(d); return d; });
   const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
   let step = 0, timer = null;
-  function drawOne(ex, canvas, info) {
-    const ctx = canvas.getContext("2d");
-    const cell = Math.max(2, Math.floor(Math.min(canvas.parentElement.clientWidth - 4, 760) / ex.w));
+  function drawOne(ex, box) {
+    const canvas = box.querySelector("canvas"), info = box.querySelector(".info"), ctx = canvas.getContext("2d");
+    const cell = Math.max(2, Math.floor(Math.min(box.clientWidth - 4, 380) / Math.max(ex.w, ex.h)));
     canvas.width = ex.w * cell; canvas.height = ex.h * cell;
     const k = Math.min(step, ex.path.length);
     for (let i = 0; i < ex.w * ex.h; i++) {
@@ -308,10 +307,10 @@ COMPARE = """<div class="player">
     const at = k ? ex.path[k - 1] : ex.head;
     ctx.fillStyle = css("--fg"); ctx.fillRect((at % ex.w) * cell, Math.floor(at / ex.w) * cell, cell, cell);
     const lost = k ? ex.lostSeries[k - 1] : 0;
-    info.innerHTML = `<b>${ex.label}</b><br>células usadas <b>${k}</b> · perdidas <b>${lost}</b>` +
-      (k >= ex.path.length ? ` · <b>fim: ${ex.path.length} de ${ex.size}</b>` : "");
+    info.innerHTML = `<b>${ex.label}</b><br>usadas <b>${k}</b> · perdidas <b>${lost}</b>` +
+      (k >= ex.path.length ? ` · <b>fim: ${ex.path.length}</b>` : "");
   }
-  function draw() { drawOne(EX[0], $("cp-a"), $("cp-ia")); drawOne(EX[1], $("cp-b"), $("cp-ib")); slider.value = step; }
+  function draw() { EX.forEach((ex, i) => drawOne(ex, cells[i])); slider.value = step; }
   function stop() { clearInterval(timer); timer = null; $("cp-play").textContent = "▶ jogar"; }
   $("cp-play").onclick = () => {
     if (timer) return stop();
@@ -507,18 +506,37 @@ def main():
     look, perf = eff["lookahead"], eff["perfect"]
     import lookahead
     from tree_bound import usable_after
-    k_bias = max((k for k, x in enumerate(regions) if "fill_tree" in x and 80 <= x["size"] <= 1200
-                  and (x["chokes"] or x["rooms"] > 1 or x["rooms_with_holes"])),
-                 key=lambda k: (regions[k]["fill_tree"] - regions[k]["fill"]) / regions[k]["bound"])
-    xb = regions[k_bias]
-    saved, lookahead.bound_after = lookahead.bound_after, usable_after
-    tree_path = lookahead.fill_lookahead(z["boards"][xb["index"]], tuple(xb["head"]), 2)
-    lookahead.bound_after = saved
-    bias_player = compare_player(
-        trace(z["boards"][xb["index"]], z["masks"][xb["index"]], tuple(xb["head"]), path_of(k_bias),
-              f"enchimento fraco (heurística simples)"),
-        trace(z["boards"][xb["index"]], z["masks"][xb["index"]], tuple(xb["head"]), tree_path,
-              f"enchimento bom (2 jogadas à frente, árvore de salas)"))
+    def irregular(x):
+        return x["chokes"] >= 3 or x["rooms"] >= 2 or x["rooms_with_holes"]
+
+    def regular(x):
+        return x["chokes"] == 0 and x["rooms"] <= 1 and x["rooms_with_holes"] == 0 and x["size"] >= 50
+
+    pairs = [(a, b) for a in range(len(regions)) for b in range(len(regions))
+             if "fill_tree" in regions[a] and "fill_tree" in regions[b] and irregular(regions[a]) and regular(regions[b])
+             and regions[a]["size"] > regions[b]["size"] and regions[a]["fill"] < regions[b]["fill"]
+             and regions[a]["fill_tree"] > regions[b]["fill_tree"]]
+    # A: the irregular region where the two fills differ most; B: the largest regular region that reverses the verdict
+    k_a, k_b = max(pairs, key=lambda p: ((regions[p[0]]["fill_tree"] - regions[p[0]]["fill"]) / regions[p[0]]["size"],
+                                        regions[p[1]]["size"]))
+    xa, xb = regions[k_a], regions[k_b]
+
+    def tree_fill(x):
+        saved, lookahead.bound_after = lookahead.bound_after, usable_after
+        try:
+            return lookahead.fill_lookahead(z["boards"][x["index"]], tuple(x["head"]), 2)
+        finally:
+            lookahead.bound_after = saved
+
+    def tr(k, x, path, label):
+        return trace(z["boards"][x["index"]], z["masks"][x["index"]], tuple(x["head"]), path, label)
+
+    path_a, path_b = tree_fill(xa), tree_fill(xb)
+    bias_player = compare_player([
+        tr(k_a, xa, path_of(k_a), f"irregular, {xa['size']} células: enchimento fraco"),
+        tr(k_a, xa, path_a, f"irregular, {xa['size']} células: enchimento bom"),
+        tr(k_b, xb, path_of(k_b), f"regular, {xb['size']} células: enchimento fraco"),
+        tr(k_b, xb, path_b, f"regular, {xb['size']} células: enchimento bom")])
     xs = next(x for x in regions if "longest" in x and x["proven"] and x["longest"] < x["bound"] and x["size"] <= 30)
     rows16, moved16 = crop_rows(z["boards"][xs["index"]], z["masks"][xs["index"]], tuple(xs["head"]))
     head16 = moved16(tuple(xs["head"]))
@@ -563,7 +581,8 @@ def main():
         n_worse2=len(worse2), worse2_max=max((x["fill"] - x["fill_lookahead"] for x in worse2), default=0),
         proof_bars=proof_bars(), shape_rows=shape_loss(),
         bias_chart=bias_chart(regions), bias_player=bias_player, bound_anim=bound_anim,
-        bias_size=xb["size"], bias_weak=xb["fill"], bias_good=len(tree_path),
+        a_size=xa["size"], a_chokes=xa["chokes"], a_weak=xa["fill"], a_good=len(path_a),
+        b_size=xb["size"], b_weak=xb["fill"], b_good=len(path_b),
         tree_n=len(tree_rows), tree_short_colour=tree_short_colour, tree_short_tree=tree_short_tree,
         tree_better=tree_better, tree_worse=tree_worse, tree_ms=f"{tree_ms:.1f}".replace(".", ","),
         proof_done=sum(x["proof_proven"] for x in regions if x["size"] <= 500),
@@ -644,8 +663,10 @@ TEMPLATE = """<!doctype html>
   .bar-simple {{ fill: var(--do); }}
   .bar-irregular {{ fill: var(--agent); }}
   #cp-step {{ width: 100%; margin: 4px 0 10px; }}
-  .player .stack > div {{ margin: 8px 0 14px; text-align: center; }}
-  .player .stack canvas {{ display: block; margin: 0 auto; max-width: 100%; image-rendering: pixelated; border-radius: 4px; }}
+  .cgrid {{ display: grid; grid-template-columns: 1fr 1fr; gap: 14px 12px; }}
+  .cgrid > div {{ text-align: center; font-size: .85rem; }}
+  .cgrid canvas {{ display: block; margin: 0 auto 4px; max-width: 100%; image-rendering: pixelated; border-radius: 4px; }}
+  @media (max-width: 560px) {{ .cgrid {{ grid-template-columns: 1fr; }} }}
   .player {{ margin: 16px 0; padding: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }}
   .player .controls {{ display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; font-size: .9rem; }}
   .player select, .player button {{ font: inherit; font-size: .9rem; padding: 4px 10px; border-radius: 6px;
@@ -816,10 +837,15 @@ o que o enchimento faz depois.</p>
 <p>Parte do limite das cores usada, em regiões simples e irregulares (regiões com 20+ células):</p>
 <figure>{bias_chart}<figcaption><span class="key" style="background:var(--do)"></span>regiões simples
 <span class="key" style="background:var(--agent)"></span>regiões irregulares (estrangulamentos, várias salas ou buracos)</figcaption></figure>
-<p>A mesma região irregular real ({bias_size} células), com os dois enchimentos ao mesmo tempo: com o fraco vale
-{bias_weak} células, com o bom {bias_good}. Uma rede treinada com o fraco aprenderia que esta forma vale
-menos do que vale.</p>
+<p>Duas regiões reais: uma irregular e maior ({a_size} células: duas salas separadas por uma parede comprida,
+a região do pior caso da secção 4) e uma regular e mais pequena ({b_size} células). À esquerda o enchimento fraco (heurística simples), à direita o bom
+(2 jogadas à frente, árvore de salas); em cima a região irregular, em baixo a regular:</p>
 {bias_player}
+<ul>
+  <li>Enchimento fraco: irregular {a_weak}, regular {b_weak}. A região maior parece <b>pior</b>.</li>
+  <li>Enchimento bom: irregular {a_good}, regular {b_good}. A região maior é <b>melhor</b>.</li>
+</ul>
+<p>Uma rede treinada com o enchimento fraco aprenderia a preferir a região mais pequena.</p>
 <p class="note"><span class="key" style="background:var(--free)"></span>ainda alcançável
 <span class="key" style="background:var(--path)"></span>percorrida
 <span class="key" style="background:var(--lost)"></span>perdida

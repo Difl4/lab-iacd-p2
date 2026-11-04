@@ -898,14 +898,15 @@ por testar (não se sabe).</p>
 
 <h3>Provado</h3>
 <ul>
-  <li><b>Nenhum método rápido acerta em todas as regiões.</b> Encontrar o caminho mais longo numa grelha com
-  buracos é NP-difícil: vale para redes e para solvers. A diferença é que o solver sabe quando acertou
-  (chegou ao limite das cores, ou a prova terminou); uma rede não sabe.</li>
-  <li><b>Uma rede que só vê uma janela à volta da cabeça não consegue encher bem todas as regiões</b>, seja
-  qual for o tamanho da janela, desde que não mostre a região inteira. Constrói-se um par de regiões iguais
-  dentro da janela e diferentes fora, em que o melhor caminho começa em sentidos opostos: uma política que só
-  vê a janela faz a mesma jogada nas duas e erra numa. Verificado com a janela do próprio motor e com o
-  ótimo provado:</li>
+  <li><b>O solver sabe quando acertou; uma rede não.</b> Quando o enchimento chega ao limite das cores, ou a
+  prova termina, o resultado está certificado. A resposta de uma rede só se pode verificar correndo esse mesmo
+  limite ou essa prova. Isto vale seja qual for a entrada da rede.</li>
+  <li><b>Se a rede vir só uma janela à volta da cabeça</b> (de qualquer tamanho que não mostre a região
+  inteira), não consegue encher bem todas as regiões. Constrói-se um par de regiões iguais dentro da janela e
+  diferentes fora, em que o melhor caminho começa em sentidos opostos: uma política que só vê a janela faz a
+  mesma jogada nas duas e erra numa. Verificado com a janela do próprio motor e com o ótimo provado. Ainda
+  não está decidido se usamos uma janela, o tabuleiro inteiro ou outra coisa; isto só se aplica no primeiro
+  caso.</li>
 </ul>
 <div class="scroll"><table>
   <tr><th>janela</th><th>iguais em A e B, ótimos provados</th><th>ótimo</th><th>1.ª jogada A / B</th><th>com a 1.ª jogada errada</th></tr>
@@ -927,12 +928,12 @@ vamos usar ainda não está decidido; o par constrói-se para qualquer tamanho q
 
 <h3>Por testar</h3>
 <ul>
-  <li><b>Se uma rede com informação de todo o tabuleiro (mapa reduzido, espaço utilizável) aprende a encher
-  tão bem como o solver.</b> Não se sabe. Teste: treinar uma rede só para encher (a imitar o solver ou por
-  reforço), corrê-la nestas regiões e comparar com o limite das cores e com o solver.</li>
-  <li><b>Se entradas que veem o tabuleiro todo escapam a isto.</b> Uma janela do tamanho do tabuleiro já não
-  deixa construir o par acima. Um mapa reduzido do tabuleiro inteiro perde pormenores (uma abertura de uma
-  célula numa parede), e provavelmente pode ser enganado da mesma forma, mas não construí esse exemplo.</li>
+  <li><b>Se uma rede que vê o tabuleiro inteiro aprende a encher tão bem como o solver.</b> Nada do que está
+  provado aqui o exclui. Encontrar o caminho mais longo é NP-difícil em grelhas de tamanho arbitrário, mas o
+  tabuleiro tem tamanho fixo, por isso isso não diz nada sobre uma rede concreta. Teste: treinar uma rede só
+  para encher (a imitar o solver ou por reforço), com a entrada que escolhermos, corrê-la nestas regiões e
+  comparar com o limite das cores e com o solver. Um mapa reduzido do tabuleiro perde pormenores (uma abertura
+  de uma célula numa parede) e provavelmente pode ser enganado como a janela, mas não construí esse exemplo.</li>
   <li><b>Se o efeito na classificação cresce entre agentes bons.</b> Teste: <code>rank_effect.py</code> com
   regiões de jogos de agentes melhores.</li>
   <li><b>Se treinar com o solver no ambiente muda as formas que a rede prefere.</b> Teste: a mesma rede

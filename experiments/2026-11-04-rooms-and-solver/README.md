@@ -49,14 +49,14 @@ python window_proof.py           # uma janela à volta da cabeça não chega (se
 
 ## Porquê um solver no fim do jogo
 
-- **Provado:** nenhum método rápido acerta em todas as regiões (caminho mais longo em grelhas: NP-difícil),
-  mas o solver sabe quando acertou. Uma rede que só vê uma janela à volta da cabeça (de qualquer tamanho que
-  não mostre a região inteira) não consegue encher bem todas as regiões: `window_proof.py` constrói, para
-  janelas de 15, 31 e 63, duas regiões com a mesma janela (verificado) e o melhor caminho em sentidos opostos
-  (514–538 células; o lado errado dá no máximo 18–42).
-- **Por testar:** se uma rede com informação global enche tão bem como o solver (treiná-la e correr nestas
-  regiões); se entradas com o tabuleiro todo (janela enorme, mapa reduzido) escapam ao argumento da janela; se o efeito na classificação cresce entre agentes bons; se o enchimento no treino muda as
-  formas que a rede prefere.
+- **Provado:** o solver sabe quando acertou (limite das cores atingido ou prova terminada); uma rede não.
+  Se a rede vir só uma janela à volta da cabeça (de qualquer tamanho que não mostre a região inteira), não
+  consegue encher bem todas as regiões: `window_proof.py` constrói, para janelas de 15, 31 e 63, duas regiões
+  com a mesma janela (verificado) e o melhor caminho em sentidos opostos (514–538 células; o lado errado dá no
+  máximo 18–42). Ainda não está decidido que entrada a rede usa.
+- **Por testar:** se uma rede que vê o tabuleiro inteiro enche tão bem como o solver (nada aqui o exclui;
+  treiná-la e correr nestas regiões); se o efeito na classificação cresce entre agentes bons; se o enchimento
+  no treino muda as formas que a rede prefere.
 
 ## Consequências para o treino
 

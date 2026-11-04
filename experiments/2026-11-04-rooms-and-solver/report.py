@@ -369,6 +369,11 @@ def bias_chart(regions):
     return "".join(out)
 
 
+# The pair shown in section 6, from `python harvest.py 10 14 wander` (indices into regions-14-wander.npz):
+# an irregular region and the largest regular smaller region whose order the weak fill reverses.
+WANDER_IRREGULAR, WANDER_REGULAR = 125, 105
+
+
 # --- the page -------------------------------------------------------------------------------------
 
 def optimal(x, key):
@@ -507,9 +512,7 @@ def main():
     look, perf = eff["lookahead"], eff["perfect"]
     import lookahead
     from tree_bound import usable_after
-    import designed
     from fill import fill as weak_fill
-    from harvest import region_of as reach
 
     def tree_fill(board, head):
         saved, lookahead.bound_after = lookahead.bound_after, usable_after
@@ -518,8 +521,14 @@ def main():
         finally:
             lookahead.bound_after = saved
 
-    (board_a, head_a), (board_b, head_b) = designed.irregular(), designed.regular()
-    mask_a, mask_b = reach(board_a, *head_a), reach(board_b, *head_b)
+    # the training example comes from games where half the riders wander (wander.py): their trails leave
+    # irregular regions, which the greedy-only games barely do
+    wdata = json.loads((HERE / "results" / f"{socket.gethostname()}-14-wander.json").read_text())
+    wz = np.load(HERE / "results" / "regions-14-wander.npz")
+    wreg = {x["index"]: x for x in wdata["regions"]}
+    a_rec, b_rec = wreg[WANDER_IRREGULAR], wreg[WANDER_REGULAR]
+    board_a, head_a, mask_a = wz["boards"][a_rec["index"]], tuple(a_rec["head"]), wz["masks"][a_rec["index"]]
+    board_b, head_b, mask_b = wz["boards"][b_rec["index"]], tuple(b_rec["head"]), wz["masks"][b_rec["index"]]
     weak_a, weak_b = weak_fill(board_a, head_a), weak_fill(board_b, head_b)
     path_a, path_b = tree_fill(board_a, head_a), tree_fill(board_b, head_b)
     size_a, size_b = int(mask_a.sum()), int(mask_b.sum())
@@ -828,11 +837,11 @@ o que o enchimento faz depois.</p>
 <p>Parte do limite das cores usada, em regiões simples e irregulares (regiões com 20+ células):</p>
 <figure>{bias_chart}<figcaption><span class="key" style="background:var(--do)"></span>regiões simples
 <span class="key" style="background:var(--agent)"></span>regiões irregulares (estrangulamentos, várias salas ou buracos)</figcaption></figure>
-<p>Duas regiões <b>construídas à mão</b> (não vêm dos jogos, onde as regiões grandes são quase todas
-retângulos): uma irregular e maior ({a_size} células: salas de vários tamanhos, uma passagem, uma sala com
-um pilar, uma escada, um beco e uma sala lateral) e uma regular e mais pequena ({b_size} células). Os
-enchimentos são os mesmos das regiões reais. À esquerda o fraco (heurística simples), à direita o bom
-(2 jogadas à frente, árvore de salas); a mesma escala nas quatro:</p>
+<p>Duas regiões de jogos simulados em que metade dos riders vagueia (segue em frente e vira ao acaso,
+<code>wander.py</code>) e a outra metade é <code>greedy_space</code>: as paredes são rastos e a cabeça está na
+ponta do próprio rasto. Uma irregular e maior ({a_size} células, com braços e recantos à volta de rastos) e
+uma regular e mais pequena ({b_size} células). À esquerda o enchimento fraco (heurística simples), à direita
+o bom (2 jogadas à frente, árvore de salas); a mesma escala nas quatro:</p>
 {bias_player}
 <ul>
   <li>Enchimento fraco: irregular {a_weak}, regular {b_weak}. A região maior parece <b>pior</b>.</li>

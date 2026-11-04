@@ -6,7 +6,7 @@ reach): from then on nothing anyone else does changes how long it can live. Each
 once, on the first turn it is isolated, with the number of turns it then survived ("agent_used"). Games: the 10 seeded 14-rider games of
 experiments/2026-11-04-bitboards (10 greedy_space + 4 safe_random).
 
-    python harvest.py [games] [riders] [lineup]   # lineup: mixed (default, 10 greedy + rest random) or greedy
+    python harvest.py [games] [riders] [lineup]   # lineup: mixed (default, 10 greedy + rest random), greedy, wander
 """
 
 import json
@@ -264,7 +264,13 @@ def game(seed, records, masks, boards, R=R, lineup="mixed"):
         board[r, c] = 1
     alive = np.ones(R, np.bool_)
     death = np.full(R, -1, np.int32)
-    policies = [greedy] * R if lineup == "greedy" else [greedy] * 10 + [rnd] * (R - 10)
+    if lineup == "greedy":
+        policies = [greedy] * R
+    elif lineup == "wander":                         # half greedy_space, half wandering riders (wander.py)
+        from wander import nb_policy as wander
+        policies = [greedy] * (R // 2) + [wander] * (R - R // 2)
+    else:
+        policies = [greedy] * 10 + [rnd] * (R - 10)
     done = set()
     turn, separation = 0, None
     while alive.sum() > 1 and turn < 2000:
@@ -289,7 +295,8 @@ def game(seed, records, masks, boards, R=R, lineup="mixed"):
                 continue
             stats, mask = result
             stats.update({"game": seed, "rider": i, "turn": turn,
-                          "agent": "greedy_space" if lineup == "greedy" or i < 10 else "safe_random",
+                          "agent": ("greedy_space" if i < R // 2 else "wander") if lineup == "wander" else
+                                   "greedy_space" if lineup == "greedy" or i < 10 else "safe_random",
                           "head": [int(heads[i, 0]), int(heads[i, 1])], "index": len(masks)})
             records.append(stats)
             masks.append(mask)

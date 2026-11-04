@@ -15,6 +15,7 @@ python tree_lookahead.py         # antevisão avaliada pela árvore de salas (~m
 python rank_effect.py            # efeito na classificação
 python depth_sweep.py            # profundidade da antevisão
 python harvest.py 10 17 greedy   # variante: 17 greedy_space
+python harvest.py 10 14 wander   # variante: metade a vaguear (wander.py), para o exemplo da secção 6
 ```
 
 ## Resultados

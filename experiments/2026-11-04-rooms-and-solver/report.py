@@ -18,7 +18,9 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1]))
 
 from harvest import N, rooms  # noqa: E402
-from rank_effect import effects  # noqa: E402
+from anims import (ANIM_JS, anim, check_frames, parity_frames, parity_short_frames, ring_frames,  # noqa: E402
+                   timeline_frames, tree_frames)
+from rank_effect import INF, effects, rank  # noqa: E402
 
 # --- images --------------------------------------------------------------------------------------
 
@@ -329,7 +331,27 @@ def main():
     examples = [example(k_bad, fills, f"Pior caso, heurística simples ({bad_x['fill']} de {bad_x['bound']})"),
                 example(k_bad, ahead, f"Pior caso, a olhar 2 jogadas à frente ({bad_x['fill_lookahead']} de {bad_x['bound']})"),
                 example(k_good, fills, f"Uma sala cheia até ao limite ({good_x['fill']} de {good_x['bound']})")]
+    examples.append(example(k_corr, ahead, f"Região de {regions[k_corr]['size']} células com duas salas, 2 jogadas à frente "
+                                           f"({regions[k_corr]['fill_lookahead']} de {regions[k_corr]['bound']})"))
     worst_trace = examples[0]
+
+    def rank_example():
+        """The isolated greedy_space rider whose look-ahead fill passes the most riders (scenario A)."""
+        best = None
+        for g in games:
+            deaths = [INF if d is None else d for d in g["deaths"]]
+            for x in (r for r in regions if r["game"] == g["game"]):
+                if x["agent"] != "greedy_space" or x["agent_censored"] or x["bound"] == 0:
+                    continue
+                i = x["rider"]
+                others = [deaths[j] for j in range(len(deaths)) if j != i]
+                better = x["turn"] + x["fill_lookahead"] + 1
+                passed = sum(deaths[i] < o < better for o in others)
+                if best is None or passed > best["passed"]:
+                    best = {"game": g["game"], "actual": deaths[i], "better": better, "passed": passed,
+                            "others": [o for o in others if o != INF],
+                            "rank_actual": rank(deaths[i], others), "rank_better": rank(better, others)}
+        return best
     optimal2 = sum(x["fill_lookahead"] >= x["bound"] for x in regions)
     short1 = sum(x["bound"] - x["fill"] for x in regions)
     short2 = sum(x["bound"] - x["fill_lookahead"] for x in regions)
@@ -347,16 +369,14 @@ def main():
         recovered=pct(1 - waste_heur / max(waste_agent, 1)),
         bound_exact=bound_exact, n_small=len(small), holed=sum(x["rooms_with_holes"] > 0 for x in regions),
         bars=bars(games), scatter=scatter(regions),
-        parity_fig=figure(grid(["#######", "Hababa#", "#babab#", "#ababa#", "#######"]),
-                          "Sala 3×5 ao lado da cabeça (preto); a primeira jogada entra numa célula amarela. "
-                          "8 amarelas e 7 azuis: 2 · 7 + 1 = 15, todas as células."),
-        check_ok=grid(["...", "#X.", "##."]), check_split=grid(["#.#", "#X#", "#.#"]),
-        ring=grid(["......", ".####.", ".####.", "......"]),
-        ring_cut=grid(["*.X.**", "*####*", "*####*", "******"]),
-        tree_fig=figure(grid(["#########", "#111#222#", "H111*222#", "#111#222#", "##*######", "##3######",
-                              "##3######", "#########"]),
-                        "A cabeça entra na sala verde; os estrangulamentos (magenta) levam à sala laranja e ao "
-                        "corredor roxo, dois becos: só se acaba num deles."),
+        parity_fig='<div class="pair">' + anim(parity_frames(), 450, "limite das cores, sala 3×5") +
+                   anim(parity_short_frames(), 600, "limite das cores, sala 3×3") + "</div>",
+        check_fig='<div class="pair">' + anim(check_frames(False), 1300, "atualização sem divisão") +
+                  anim(check_frames(True), 1300, "atualização com divisão") + "</div>",
+        ring_fig=anim(ring_frames(), 1400, "anel cortado"),
+        tree_fig=anim(tree_frames(), 500, "árvore de salas"),
+        timeline=anim(timeline_frames(rank_example()), 1600, "efeito na classificação"),
+        anim_js=ANIM_JS,
         corr_fig=figure(corr_img, f"Região real de {corr['size']} células: duas salas (verde, "
                         f"{corr['room_sizes'][0]} células; laranja, {corr['room_sizes'][1]}), corredores (azul) e "
                         f"{corr['chokes']} estrangulamentos (magenta); preto é a cabeça. Limite {corr['bound']}; "
@@ -450,6 +470,17 @@ TEMPLATE = """<!doctype html>
   #pl-canvas {{ display: block; margin: 0 auto; max-width: 100%; image-rendering: pixelated; border-radius: 4px; }}
   .player .info {{ font-size: .9rem; margin-top: 8px; font-variant-numeric: tabular-nums; }}
   .bad {{ color: var(--no); font-weight: 600; }}
+  .anim {{ margin: 12px 0; padding: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px;
+           flex: 1 1 280px; }}
+  .anim-view svg {{ display: block; max-width: 100%; height: auto; margin: 0 auto; }}
+  .anim-controls {{ display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; font-size: .88rem; }}
+  .anim-controls button {{ font: inherit; padding: 2px 9px; border-radius: 6px; border: 1px solid var(--line);
+           background: var(--bg); color: var(--fg); cursor: pointer; }}
+  .anim-controls .a-step {{ flex: 1 1 100px; accent-color: var(--accent); }}
+  .anim-text {{ flex: 1 1 100%; color: var(--muted); min-height: 2.6em; }}
+  .tl-other {{ stroke: var(--muted); stroke-width: 2; }}
+  .tl-passed {{ stroke: var(--do); stroke-width: 4; }}
+  .tl-arrow {{ stroke: var(--heur); stroke-width: 2; stroke-dasharray: 4 3; }}
   .key {{ display: inline-block; width: 11px; height: 11px; border-radius: 3px; vertical-align: -1px; margin: 0 4px 0 10px; }}
 </style>
 </head>
@@ -488,25 +519,27 @@ depois dela:</p>
 <code>a</code> células da cor em que se entra primeiro e <code>b</code> da outra permite no máximo</p>
 <pre>2 · min(a, b) + (1 se a &gt; b, senão 0)</pre>
 <p>células. Um enchimento que chegue a este número é ótimo. O limite pode ser inatingível em certas formas.</p>
+<p class="note">Amarelo: a cor em que se entra primeiro; azul: a outra; preto (H): a cabeça; vermelho:
+células perdidas.</p>
 {parity_fig}
 
 <h3>Estrangulamentos e salas</h3>
 <p>Um <b>estrangulamento</b> é uma célula que, ocupada, desliga a região; entre estrangulamentos ficam as
 <b>salas</b>. Encontram-se todas numa passagem linear (Tarjan). Ocupar uma célula pode mudar a estrutura
 longe dela:</p>
-<div class="pair"><div>{ring}<br>anel: nenhum estrangulamento</div>
-<div>{ring_cut}<br>cortado em X: todas são estrangulamentos</div></div>
+{ring_fig}
 
 <h3>Árvore de salas</h3>
 <p>Um estrangulamento só se atravessa uma vez. Uma sala com uma porta é um beco e fica para o fim; o
 melhor caminho passa por algumas salas e acaba num beco.</p>
+<p class="note">Verde, laranja: salas; roxo: corredor; magenta: estrangulamentos; números: a ordem do
+caminho; vermelho: células perdidas.</p>
 {tree_fig}
 
 <h3>Atualizar em vez de recalcular</h3>
 <p>Se as células livres à volta da célula tomada formam um só grupo, a região não se parte e o espaço
 passa de S a S − 1, sem flood fill:</p>
-<div class="pair"><div>{check_ok}<br>um grupo: S − 1</div>
-<div>{check_split}<br>dois grupos: recontar</div></div>
+{check_fig}
 <p class="note">Medido em <code>experiments/2026-11-04-incremental-space</code>.</p>
 
 <h2>3. Regiões medidas</h2>
@@ -551,6 +584,7 @@ outros iguais:</p>
   <tr><td>2 jogadas à frente</td><td>{rank_look}</td><td>{rank_lo} a {rank_hi}</td><td>{rank_gain1}</td><td>{rank_lose}</td></tr>
   <tr><td>perfeito (até ao limite)</td><td>{rank_perf}</td><td>{rank_plo} a {rank_phi}</td><td>{rank_pgain1}</td><td>{rank_plose}</td></tr>
 </table></div>
+{timeline}
 <p>Com os outros riders isolados a encher na perfeição, o resultado é o mesmo. Nestes jogos, um
 enchimento melhor do que 2 jogadas à frente não muda nenhuma classificação.</p>
 
@@ -568,6 +602,7 @@ python harvest.py && python fill.py && python report.py
 python rank_effect.py   # a tabela da secção 5</pre>
 
 </main>
+{anim_js}
 </body>
 </html>
 """

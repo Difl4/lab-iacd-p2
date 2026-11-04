@@ -34,8 +34,37 @@ python harvest.py && python fill.py && python report.py
   falta até ao limite desce de 3 241 para 1 414 células (ótimo provado em 72), mas em 9 regiões grandes
   acaba umas células pior (no máximo 95). Corrige a passagem; não é o solver final.
 
+### Profundidade da antevisão (`depth_sweep.py`)
+
+As 24 regiões que a profundidade 2 deixa abaixo do limite, a profundidades 1–5 (e 6–8 até 600 células):
+
+| profundidade | no limite | células em falta (total) | melhor das profundidades em | ms por jogada (mediana) |
+|---|---|---|---|---|
+| 1 | 0 | 3 231 | 6 | 0,3 |
+| 2 | 0 | 1 414 | 6 | 0,8 |
+| 3 | 0 | 1 450 | 13 | 1,9 |
+| 4 | 1 | 1 423 | 17 | 4,8 |
+| 5 | 1 | 1 861 | 16 | 11,9 |
+
+- Nenhuma profundidade resolve tudo, e mais fundo **não é sempre melhor**: só em 12 de 24 regiões a
+  profundidade nunca piorou (numa região de 3008 células: 2955 a profundidade 4, 2511 a 5). O ganho
+  acaba na profundidade 3–4.
+- Às vezes o limite é inatingível: na região de 16 células, todas as profundidades e a busca exaustiva
+  dão 10.
+- Fechar o resto pede outro método (branch and bound ou beam search com o limite, a refinar um plano
+  ao longo das jogadas depois do isolamento) e um limite mais apertado.
+
+### Jogos mais cheios (`python harvest.py 10 17 greedy`)
+
+17 `greedy_space` iguais: 116 regiões, tamanho mediano 422 (90% abaixo de 1654), 64% de cada jogo depois
+da separação, 14 112 células desperdiçadas. Dividindo cada região pela parte igual (células livres ÷
+riders vivos no turno do isolamento, mediana 849): as regiões com 100+ células têm mediana 0,95 da parte
+igual, 80% entre 0,32 e 2,41; 43 dos 116 riders ficam presos em menos de 100 células.
+
 ## Limites
 
-Tabuleiros de agentes simples; 10 jogos; riders vivos no fim ficam fora das contas do agente; o
+**Todas as regiões vêm de agentes fracos** (`greedy_space`, `safe_random`): as formas e os tamanhos que
+os agentes bons vão criar ainda não se conhecem, e os números acima descrevem este campo, não o da
+competição final. 10 jogos; riders vivos no fim ficam fora das contas do agente; o
 limite das cores pode não ser atingível em salas com buracos. O que conta no fim é a classificação:
 o próximo passo é um agente `greedy_space` + solver medido com `tron.evaluate`.

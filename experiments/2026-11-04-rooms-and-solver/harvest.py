@@ -6,7 +6,7 @@ reach): from then on nothing anyone else does changes how long it can live. Each
 once, on the first turn it is isolated, with the number of turns it then survived ("agent_used"). Games: the 10 seeded 14-rider games of
 experiments/2026-11-04-bitboards (10 greedy_space + 4 safe_random).
 
-    python harvest.py [games]
+    python harvest.py [games] [riders] [lineup]   # lineup: mixed (default, 10 greedy + rest random) or greedy
 """
 
 import json
@@ -225,7 +225,7 @@ def analyse(board, head):
     return out, mask
 
 
-def game(seed, records, masks, boards):
+def game(seed, records, masks, boards, R=R, lineup="mixed"):
     rng = np.random.default_rng(seed)
     board = np.zeros((N, N), np.uint8)
     heads = np.zeros((R, 2), np.int32)
@@ -236,7 +236,7 @@ def game(seed, records, masks, boards):
         board[r, c] = 1
     alive = np.ones(R, np.bool_)
     death = np.full(R, -1, np.int32)
-    policies = [greedy] * 10 + [rnd] * 4
+    policies = [greedy] * R if lineup == "greedy" else [greedy] * 10 + [rnd] * (R - 10)
     done = set()
     turn, separation = 0, None
     while alive.sum() > 1 and turn < 2000:
@@ -260,7 +260,8 @@ def game(seed, records, masks, boards):
             if result is None:
                 continue
             stats, mask = result
-            stats.update({"game": seed, "rider": i, "turn": turn, "agent": "greedy_space" if i < 10 else "safe_random",
+            stats.update({"game": seed, "rider": i, "turn": turn,
+                          "agent": "greedy_space" if lineup == "greedy" or i < 10 else "safe_random",
                           "head": [int(heads[i, 0]), int(heads[i, 1])], "index": len(masks)})
             records.append(stats)
             masks.append(mask)
@@ -278,16 +279,19 @@ def game(seed, records, masks, boards):
 
 def main():
     games = int(sys.argv[1]) if len(sys.argv) > 1 else 10
+    riders = int(sys.argv[2]) if len(sys.argv) > 2 else R
+    lineup = sys.argv[3] if len(sys.argv) > 3 else "mixed"
+    tag = "" if (riders, lineup) == (R, "mixed") else f"-{riders}-{lineup}"
     records, masks, boards, games_info = [], [], [], []
     for seed in range(games):
-        separation, end = game(seed, records, masks, boards)
+        separation, end = game(seed, records, masks, boards, riders, lineup)
         games_info.append({"game": seed, "separation_turn": separation, "end_turn": end})
         print(f"game {seed}: full separation at turn {separation}, game over at {end}")
-    np.savez_compressed(HERE / "results" / "regions.npz", masks=np.array(masks, np.uint8),
+    np.savez_compressed(HERE / "results" / f"regions{tag}.npz", masks=np.array(masks, np.uint8),
                         boards=np.array(boards, np.uint8))
     sh = lambda *cmd: subprocess.run(cmd, capture_output=True, text=True, cwd=ROOT).stdout.strip()  # noqa: E731
-    out = HERE / "results" / f"{socket.gethostname()}.json"
-    out.write_text(json.dumps({"games": games_info, "regions": records, "python": platform.python_version(),
+    out = HERE / "results" / f"{socket.gethostname()}{tag}.json"
+    out.write_text(json.dumps({"riders": riders, "lineup": lineup, "games": games_info, "regions": records, "python": platform.python_version(),
                                "numpy": np.__version__, "commit": sh("git", "rev-parse", "HEAD"),
                                "dirty": bool(sh("git", "status", "--porcelain"))}, indent=1))
     print(f"{len(records)} isolated regions; wrote {out}")

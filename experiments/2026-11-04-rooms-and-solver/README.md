@@ -45,6 +45,12 @@ python harvest.py 10 17 greedy   # variante: 17 greedy_space
 - 17 `greedy_space`: 116 regiões, mediana 422 células; as de 100+ células ficam em mediana a 0,95 da parte
   igual (células livres ÷ riders vivos), 80% entre 0,32 e 2,41.
 
+## Consequências para o treino
+
+O enchimento faz parte do ambiente do treino. Treinar com o melhor enchimento disponível e com o mesmo com
+que o agente joga; ao parar o self-play na separação, calcular o resultado com o enchimento real, não com o
+limite das cores. Para confirmar: a mesma rede treinada com um enchimento fraco e com o bom.
+
 ## Limites
 
 Agentes fracos e 10 jogos. Riders vivos no fim do jogo ficam fora das contas do agente. Abaixo do limite

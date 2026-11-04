@@ -678,7 +678,20 @@ outros iguais:</p>
 <p>Com os outros riders isolados a encher na perfeição, o resultado é o mesmo. Nestes jogos, um
 enchimento melhor do que 2 jogadas à frente não muda nenhuma classificação.</p>
 
-<h2>6. Limites</h2>
+<h2>6. Consequências para o treino</h2>
+<p>O enchimento faz parte do ambiente em que uma rede treina: o valor que ela aprende para uma forma inclui
+o que o enchimento faz depois. Da tabela da secção 4:</p>
+<ul>
+  <li>Com um enchimento fraco, uma região irregular vale menos do que o seu tamanho (−26,8% com o
+  <code>greedy_space</code>); a rede aprenderia a evitá-las. Treinar com o melhor enchimento disponível.</li>
+  <li>Treinar com o mesmo enchimento com que o agente joga.</li>
+  <li>Ao parar o self-play na separação, calcular o resultado com o enchimento real, não com o limite das
+  cores: o limite é otimista precisamente nas formas irregulares.</li>
+</ul>
+<p>Para confirmar: treinar a mesma rede com um enchimento fraco e com o bom, e comparar as formas que
+prefere e a classificação.</p>
+
+<h2>7. Limites</h2>
 <ul>
   <li>Agentes fracos e 10 jogos: tamanhos, formas e efeitos podem ser outros com agentes melhores.</li>
   <li>Riders vivos no fim do jogo ficam fora das contas do agente e da classificação.</li>

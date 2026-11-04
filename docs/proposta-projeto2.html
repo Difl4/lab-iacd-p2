@@ -125,7 +125,7 @@ ideias falhadas discutidas — não para a técnica escolhida.</p>
 dedicado enche-a com o mínimo de células desperdiçadas, e o modelo deixa de ser consultado.</p>
 
 <h2>Ideias avaliadas</h2>
-<p>Seis valem a pena já, três ficam como experiências para o relatório, quatro rejeitámos com números.</p>
+<p>Sete valem a pena já, duas ficam como experiências para o relatório, cinco rejeitámos com números.</p>
 <div class="scroll"><table>
   <tr><th>ideia</th><th>veredicto</th><th>porquê</th></tr>
   <tr><td>Resolver o jogo na separação: quando todos os riders ficam isolados, calcular a classificação final em vez de jogar o enchimento</td><td><span class="tag do">fazer</span></td><td>o resto do jogo já está decidido: poupa os turnos mais inúteis do treino e dá rótulos de valor exatos (como as tabelas de finais no xadrez)</td></tr>
@@ -133,11 +133,12 @@ dedicado enche-a com o mínimo de células desperdiçadas, e o modelo deixa de s
   <tr><td>Máscara das jogadas comprovadamente fatais</td><td><span class="tag do">fazer</span></td><td>a rede nunca gasta amostras a aprender a não se suicidar</td></tr>
   <tr><td>Vista global reduzida (tabuleiro inteiro centrado no rider, 128×128 → 16×16) + canal “alcançável” na janela</td><td><span class="tag do">fazer</span></td><td>informação de longe por ~250 entradas a mais; células inalcançáveis marcadas como irrelevantes</td></tr>
   <tr><td>Confirmar o ambiente do torneio com o professor</td><td><span class="tag do">fazer</span></td><td>Numba via <code>packages.txt</code>, se o import conta para o 1 s, se o módulo fica carregado entre jogadas</td></tr>
+  <tr><td><code>space</code> incremental num agente de procura: guardar o tamanho da região e fazer S − 1, recontando só quando a célula tomada pode partir a região (verificação nas 8 células à volta)</td><td><span class="tag do">fazer</span></td><td>medido (<code>experiments/2026-11-04-incremental-space</code>): 99,4% das células tomadas dispensam o flood fill; não serve para <code>territory</code> nem para redes que leem a janela; dentro do agente de procura, quando existir</td></tr>
   <tr><td>Treinar em tabuleiros pequenos com nº de riders variável</td><td><span class="tag do">fazer</span></td><td>jogos curtos e densos; uma rede baseada na janela transfere para 128×128 (o enunciado recomenda)</td></tr>
   <tr><td>Janela com zoom adaptativo (sempre 31×31, cada célula cobre 1, 2×2 ou 4×4 conforme a distância ao oponente)</td><td><span class="tag exp">experiência</span></td><td>interessante contra a vista global; depois de haver um primeiro modelo</td></tr>
   <tr><td>Tamanho da janela (15, 31, 63, 127) com o mesmo tempo de CPU</td><td><span class="tag exp">experiência</span></td><td>ablação limpa: no CPU, 127×127 custa 1,8 ms contra 0,3 ms para 31×31</td></tr>
-  <tr><td>Bitboards</td><td><span class="tag exp">experiência</span></td><td>só se o perfil mostrar o tabuleiro como gargalo; hoje não é</td></tr>
-  <tr><td>Rust ou C para o simulador</td><td><span class="tag no">rejeitada</span></td><td>medido: no máximo 1,4× mais rápido que Numba num kernel e nada em tabuleiros pequenos; obriga a outra toolchain em quatro máquinas</td></tr>
+  <tr><td>Bitboards</td><td><span class="tag no">rejeitada</span></td><td>medido (<code>experiments/2026-11-04-bitboards</code>): só ganham no tabuleiro quase vazio; a partir do turno 100 ficam a 0,5–0,8× do BFS, em Numba e em Rust (regiões em corredor: muitas ondas com poucas células). O ganho real era tirar o <code>%</code> do BFS: 2× no <code>space</code></td></tr>
+  <tr><td>Rust ou C para o simulador</td><td><span class="tag no">rejeitada</span></td><td>medido (<code>experiments/2026-11-04-bitboards</code>): o mesmo BFS em Rust é 1,3–1,6× mais rápido que em Numba no <code>space</code> e 1,0–1,4× no <code>territory</code>; não corre no <code>play.py</code>, por isso cada função existiria em duas linguagens</td></tr>
   <tr><td>Janela que muda de tamanho a cada jogada</td><td><span class="tag no">rejeitada</span></td><td>poupa ~0,1 ms em 1000 e complica o treino; o zoom dá o mesmo benefício</td></tr>
   <tr><td>Tabuleiro inteiro como entrada por omissão</td><td><span class="tag no">rejeitada</span></td><td>~6× mais computação e 17× mais memória por amostra; fica como ablação</td></tr>
   <tr><td>PyTorch no <code>play.py</code></td><td><span class="tag no">rejeitada</span></td><td>import pesado e desnecessário: o forward em NumPy chega</td></tr>

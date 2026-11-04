@@ -562,17 +562,19 @@ def main():
     import window_proof as wp
     proof_imgs = []
     for big_left in (True, False):
-        board = wp.region(big_left)
+        board = wp.region(big_left, wp.K)
         path, _, _ = wp.optimum(board)
         img, w = picture(board, reach(board, *wp.HEAD), wp.HEAD, path, max_px=760, window=(*wp.HEAD, wp.K))
         proof_imgs.append((f'<img src="{img}" width="{w}" alt="região" class="board">', wp.first_move(path), len(path)))
-    wa, wb = wp.region(True), wp.region(False)
-    windows_equal = np.array_equal(wp.nb_window(wa, *wp.HEAD, wp.SOUTH, wp.K), wp.nb_window(wb, *wp.HEAD, wp.SOUTH, wp.K))
-    wrong_a, _, _ = wp.optimum(wa, "direita")
     window_fig = "".join(
-        f'<figure>{im}<figcaption>{name}: o ótimo começa para a <b>{move}</b> ({n} células); a amarelo, a janela '
-        f'31×31; verde a laranja, o caminho; vermelho, o que fica de fora</figcaption></figure>'
+        f'<figure>{im}<figcaption>{name}: o ótimo começa para a <b>{move}</b> ({n} células); a amarelo, uma janela de '
+        f'{wp.K}×{wp.K}; verde a laranja, o caminho; vermelho, o que fica de fora</figcaption></figure>'
         for name, (im, move, n) in zip(("A", "B"), proof_imgs))
+    window_rows = ""
+    for k in wp.SIZES:
+        ok, best, move_a, move_b, wrong = wp.check(k)
+        window_rows += (f"<tr><td>{k}×{k}</td><td>{'sim' if ok else 'NÃO'}</td><td>{best}</td>"
+                        f"<td>{move_a} / {move_b}</td><td>{wrong}</td></tr>")
     corr_img, corr = pics["corr"]
     machine = f'commit <code>{data["commit"][:7]}</code>{" (+ esta pasta)" if data["dirty"] else ""}, Python {data["python"]}, NumPy {data["numpy"]}'
 
@@ -607,8 +609,7 @@ def main():
         optimal2=optimal2, short1=f"{short1:,}".replace(",", " "), short2=f"{short2:,}".replace(",", " "),
         n_worse2=len(worse2), worse2_max=max((x["fill"] - x["fill_lookahead"] for x in worse2), default=0),
         proof_bars=proof_bars(), shape_rows=shape_loss(),
-        window_fig=window_fig, windows_equal="sim" if windows_equal else "NÃO", wrong_a=len(wrong_a),
-        best_a=proof_imgs[0][2],
+        window_fig=window_fig, window_rows=window_rows, window_sizes=", ".join(f"{k}×{k}" for k in wp.SIZES),
         bias_chart=bias_chart(regions), bias_player=bias_player, bound_anim=bound_anim,
         a_size=size_a, a_weak=len(weak_a), a_good=len(path_a),
         b_size=size_b, b_weak=len(weak_b), b_good=len(path_b),
@@ -900,15 +901,20 @@ por testar (não se sabe).</p>
   <li><b>Nenhum método rápido acerta em todas as regiões.</b> Encontrar o caminho mais longo numa grelha com
   buracos é NP-difícil: vale para redes e para solvers. A diferença é que o solver sabe quando acertou
   (chegou ao limite das cores, ou a prova terminou); uma rede não sabe.</li>
-  <li><b>Uma rede que só vê a janela 31×31 à volta da cabeça não consegue encher bem todas as regiões.</b>
-  Nas duas regiões abaixo, a janela (a amarelo) é exatamente igual (verificado com a janela do motor:
-  {windows_equal}), mas o melhor caminho começa em sentidos opostos. Uma política que só vê a janela faz a
-  mesma jogada nas duas e erra numa: começar para o lado errado dá no máximo {wrong_a} células, contra
-  {best_a}.</li>
+  <li><b>Uma rede que só vê uma janela à volta da cabeça não consegue encher bem todas as regiões</b>, seja
+  qual for o tamanho da janela, desde que não mostre a região inteira. Constrói-se um par de regiões iguais
+  dentro da janela e diferentes fora, em que o melhor caminho começa em sentidos opostos: uma política que só
+  vê a janela faz a mesma jogada nas duas e erra numa. Verificado com a janela do próprio motor e com o
+  ótimo provado:</li>
 </ul>
+<div class="scroll"><table>
+  <tr><th>janela</th><th>iguais em A e B, ótimos provados</th><th>ótimo</th><th>1.ª jogada A / B</th><th>com a 1.ª jogada errada</th></tr>
+  {window_rows}
+</table></div>
 {window_fig}
-<p class="note">Construídas para a prova: a cabeça chega pelo próprio rasto, de cima, a um corredor que
-atravessa a janela; fora dela, o corredor acaba numa sala grande de um lado e num bolso do outro.</p>
+<p class="note">Construídas para a prova: a cabeça chega pelo próprio rasto, de cima, a um corredor que atravessa a
+janela; fora dela, o corredor acaba numa sala grande de um lado e num bolso do outro. O tamanho da janela que
+vamos usar ainda não está decidido; o par constrói-se para qualquer tamanho que caiba no tabuleiro.</p>
 
 <h3>Medido nestes jogos</h3>
 <ul>
@@ -924,6 +930,9 @@ atravessa a janela; fora dela, o corredor acaba numa sala grande de um lado e nu
   <li><b>Se uma rede com informação de todo o tabuleiro (mapa reduzido, espaço utilizável) aprende a encher
   tão bem como o solver.</b> Não se sabe. Teste: treinar uma rede só para encher (a imitar o solver ou por
   reforço), corrê-la nestas regiões e comparar com o limite das cores e com o solver.</li>
+  <li><b>Se entradas que veem o tabuleiro todo escapam a isto.</b> Uma janela do tamanho do tabuleiro já não
+  deixa construir o par acima. Um mapa reduzido do tabuleiro inteiro perde pormenores (uma abertura de uma
+  célula numa parede), e provavelmente pode ser enganado da mesma forma, mas não construí esse exemplo.</li>
   <li><b>Se o efeito na classificação cresce entre agentes bons.</b> Teste: <code>rank_effect.py</code> com
   regiões de jogos de agentes melhores.</li>
   <li><b>Se treinar com o solver no ambiente muda as formas que a rede prefere.</b> Teste: a mesma rede

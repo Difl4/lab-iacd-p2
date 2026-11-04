@@ -18,7 +18,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1]))
 
 from harvest import N, rooms  # noqa: E402
-from anims import (ANIM_JS, anim, check_frames, parity_frames, parity_short_frames, ring_frames,  # noqa: E402
+from anims import (ANIM_JS, anim, check_frames, choke_frames, parity_frames, rider_frames, parity_short_frames, ring_frames,  # noqa: E402
                    timeline_frames, tree_frames)
 from rank_effect import INF, effects, rank  # noqa: E402
 
@@ -373,7 +373,10 @@ def main():
                    anim(parity_short_frames(), 600, "limite das cores, sala 3×3") + "</div>",
         check_fig='<div class="pair">' + anim(check_frames(False), 1300, "atualização sem divisão") +
                   anim(check_frames(True), 1300, "atualização com divisão") + "</div>",
-        ring_fig=anim(ring_frames(), 1400, "anel cortado"),
+        choke_fig=anim(choke_frames(), 1800, "estrangulamento"),
+        rider_fig='<div class="pair">' + anim(rider_frames(True), 450, "atravessar logo") +
+                  anim(rider_frames(False), 450, "encher primeiro") + "</div>",
+        ring_fig=anim(ring_frames(), 2200, "anel cortado"),
         tree_fig=anim(tree_frames(), 500, "árvore de salas"),
         timeline=anim(timeline_frames(rank_example()), 1600, "efeito na classificação"),
         anim_js=ANIM_JS,
@@ -408,19 +411,19 @@ TEMPLATE = """<!doctype html>
     --do: #1f7a3d; --do-bg: #e5f4e4; --no: #a2322b; --no-bg: #fbebeb; --code-bg: #f0efec;
     --trail: #3c3c40; --free: #e6e3dc; --cola: #f2c14e; --colb: #5b8def; --choke: #c828a0;
     --room1: #7cc38d; --room2: #e9a35b; --room3: #8f8de0; --agent: #e07b39; --heur: #2f6fd6;
-    --lost: #e25448; --path: #5fb878;
+    --lost: #e25448; --path: #5fb878; --region: #b0cdf0;
   }}
   @media (prefers-color-scheme: dark) {{
     :root:not([data-theme="light"]) {{
       --bg: #1b1b1a; --fg: #ecebe7; --muted: #a9a7a1; --line: #353431; --card: #232321; --accent: #7aa7f0;
       --do: #8fd19e; --do-bg: #1f3324; --no: #f0a39d; --no-bg: #3d2220; --code-bg: #2d2c2a;
-      --trail: #8a8a90; --free: #34332f; --agent: #f0a06a; --heur: #7aa7f0;
+      --trail: #8a8a90; --free: #34332f; --agent: #f0a06a; --heur: #7aa7f0; --region: #3b5a80;
     }}
   }}
   :root[data-theme="dark"] {{
     --bg: #1b1b1a; --fg: #ecebe7; --muted: #a9a7a1; --line: #353431; --card: #232321; --accent: #7aa7f0;
     --do: #8fd19e; --do-bg: #1f3324; --no: #f0a39d; --no-bg: #3d2220; --code-bg: #2d2c2a;
-    --trail: #8a8a90; --free: #34332f; --agent: #f0a06a; --heur: #7aa7f0;
+    --trail: #8a8a90; --free: #34332f; --agent: #f0a06a; --heur: #7aa7f0; --region: #3b5a80;
   }}
   * {{ box-sizing: border-box; }}
   body {{ margin: 0; background: var(--bg); color: var(--fg);
@@ -524,9 +527,15 @@ células perdidas.</p>
 {parity_fig}
 
 <h3>Estrangulamentos e salas</h3>
-<p>Um <b>estrangulamento</b> é uma célula que, ocupada, desliga a região; entre estrangulamentos ficam as
-<b>salas</b>. Encontram-se todas numa passagem linear (Tarjan). Ocupar uma célula pode mudar a estrutura
-longe dela:</p>
+<p>Um <b>estrangulamento</b> é uma célula que, ocupada, parte a região em pedaços. Os estrangulamentos
+separam as <b>salas</b>. Encontram-se todos numa passagem linear (Tarjan).</p>
+<p class="note">Azul: a região; X: a célula ocupada; ?: a célula a testar; verde e laranja: os pedaços
+ou as salas; magenta: estrangulamentos.</p>
+{choke_fig}
+<p>Um estrangulamento só se atravessa uma vez: o rasto fecha-o. O rider (H) a percorrer as duas salas,
+a atravessar logo ou a encher primeiro (verde: o rasto, numerado pela ordem; vermelho: células perdidas):</p>
+{rider_fig}
+<p>Ocupar uma célula pode criar estrangulamentos longe dela:</p>
 {ring_fig}
 
 <h3>Árvore de salas</h3>

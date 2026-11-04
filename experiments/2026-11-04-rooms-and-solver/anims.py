@@ -11,15 +11,19 @@ def colour(r, c, first):
     return "a" if (r + c) % 2 == first else "b"
 
 
-def walk(rows, path, head, done_text, step_text, lost_ch="l"):
+def walk(rows, path, head, done_text, step_text, lost_ch="l", trail=False):
     """Frames of a path through `rows`: visited cells numbered, the head moving, unvisited room cells lost at the end."""
     grid = [list(r) for r in rows]
     frames = [{"rows": ["".join(r) for r in grid], "labels": [[head[0], head[1], "H"]], "text": step_text(0)}]
     labels = []
     for k, (r, c) in enumerate(path, start=1):
+        if trail:                       # the game's view: the trail behind, H where the rider is now
+            grid[r][c] = PATH_CH
+            shown = [*labels, [r, c, "H"]]
+        else:
+            shown = [[head[0], head[1], "H"], *labels, [r, c, str(k)]]
         labels.append([r, c, str(k)])
-        frames.append({"rows": ["".join(row) for row in grid], "labels": [[head[0], head[1], "H"], *labels],
-                       "text": step_text(k), "mark": [r, c]})
+        frames.append({"rows": ["".join(row) for row in grid], "labels": shown, "text": step_text(k), "mark": [r, c]})
     final = [list(r) for r in frames[-1]["rows"]]
     lost = 0
     for y, row in enumerate(final):
@@ -87,11 +91,57 @@ def parity_short_frames():
     return walk(rows, path, (2, 0), lambda lost: f"8 de 9: a célula a vermelho fica sempre perdida", step)
 
 
+def choke_frames():
+    room = ["#########", "#rrr#rrr#", "#rrrrrrr#", "#rrr#rrr#", "#########"]
+    return [{"rows": room, "labels": [], "text": "uma região (azul): duas salas ligadas por uma só célula"},
+            {"rows": ["#########", "#rrr#rrr#", "#rXrrrrr#", "#rrr#rrr#", "#########"], "labels": [[2, 2, "X"]],
+             "text": "ocupar uma célula dentro da sala: o resto continua ligado, não é um estrangulamento"},
+            {"rows": room, "labels": [], "text": "e a célula da ligação?"},
+            {"rows": ["#########", "#111#222#", "#111X222#", "#111#222#", "#########"], "labels": [[2, 4, "X"]],
+             "text": "ocupada, a região parte-se em dois pedaços (verde, laranja): é um estrangulamento"},
+            {"rows": ["#########", "#111#222#", "#111*222#", "#111#222#", "#########"], "labels": [],
+             "text": "o estrangulamento (magenta) separa as duas salas (verde, laranja)"}]
+
+
 def ring_frames():
-    return [{"rows": ["......", ".####.", ".####.", "......"], "labels": [], "text": "anel: dois caminhos à volta, nenhum estrangulamento"},
-            {"rows": ["..X...", ".####.", ".####.", "......"], "labels": [[0, 2, "X"]], "text": "a célula X é ocupada"},
-            {"rows": ["*.X.**", "*####*", "*####*", "******"], "labels": [[0, 2, "X"]],
-             "text": "agora só há um caminho: cada célula a magenta, ocupada, partiria a região"}]
+    ring = ["rrrrrr", "r####r", "r####r", "rrrrrr"]
+    return [{"rows": ring, "labels": [], "text": "uma região em anel (azul) à volta de um bloco: entre duas células há "
+                                                 "sempre dois caminhos, por isso nenhuma é um estrangulamento"},
+            {"rows": ["rrXrrr", "r####r", "r####r", "rrrrrr"], "labels": [[0, 2, "X"]],
+             "text": "ocupar X não desliga nada (o anel tem dois lados), mas o anel passa a ser uma linha"},
+            {"rows": ["rrXrrr", "r####r", "r####r", "rr?rrr"], "labels": [[0, 2, "X"], [3, 2, "?"]],
+             "text": "e agora, ocupar uma célula da linha, longe de X?"},
+            {"rows": ["11X222", "1####2", "1####2", "11X222"], "labels": [[0, 2, "X"], [3, 2, "?"]],
+             "text": "a linha parte-se em dois pedaços: esta célula passou a ser um estrangulamento"},
+            {"rows": ["*rXr**", "*####*", "*####*", "******"], "labels": [[0, 2, "X"]],
+             "text": "o mesmo para todas as células da linha (magenta), mesmo longe de X; só as duas pontas "
+                     "ao lado de X não, porque tirá-las não parte nada"}]
+
+
+TWO_ROOMS = ["#########", "#rrr#rrr#", "Hrrrrrrr#", "#rrr#rrr#", "#########"]
+
+
+def rider_frames(cross_early):
+    """The rider filling two rooms joined by one cell: crossing it at once, or after filling the first room."""
+    if cross_early:
+        prefix = [(2, 1), (2, 2), (2, 3), (2, 4)]
+        rest = [list(r) for r in TWO_ROOMS]
+        for y in range(1, 4):
+            for x in range(0, 4):
+                if rest[y][x] != "#":
+                    rest[y][x] = "#"
+        rest[2][4] = "H"
+        path = prefix + longest_path(["".join(r) for r in rest], (2, 4))
+        intro = "atravessa logo a ligação"
+    else:
+        path = longest_path(TWO_ROOMS, (2, 0))
+        intro = "enche a primeira sala e só depois atravessa"
+    total = sum(ch == "r" for row in TWO_ROOMS for ch in row)
+
+    def step(k):
+        return intro if k == 0 else f"passo {k}" + (": atravessa a ligação" if path[k - 1] == (2, 4) else "")
+    return walk(TWO_ROOMS, path, (2, 0), lambda lost: f"{len(path)} de {total} células; {lost} perdidas", step,
+                trail=True)
 
 
 TREE = ["#########", "#111#222#", "H111*222#", "#111#222#", "##*######", "##3######", "##3######", "#########"]
@@ -163,7 +213,7 @@ def anim(frames, ms=700, label="animação"):
 
 ANIM_JS = """<script>
 (() => {
-  const FILL = {"#": "--trail", ".": "--free", "a": "--cola", "b": "--colb", "H": "--fg", "X": "--no", "*": "--choke",
+  const FILL = {"#": "--trail", ".": "--free", "r": "--region", "?": "--region", "a": "--cola", "b": "--colb", "H": "--fg", "X": "--no", "*": "--choke",
                 "1": "--room1", "2": "--room2", "3": "--room3", "p": "--path", "l": "--lost"};
   const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   function gridSvg(f, cell) {
@@ -175,7 +225,7 @@ ANIM_JS = """<script>
            (mark ? ` stroke="${css("--fg")}" stroke-width="3"` : "") + "/>";
     }));
     (f.labels || []).forEach(([y, x, t]) => {
-      const dark = "#Hb1".includes(f.rows[y][x]) || f.rows[y][x] === "X";
+      const dark = "#Hb1*p".includes(f.rows[y][x]) || f.rows[y][x] === "X";
       s += `<text x="${x * cell + cell / 2}" y="${y * cell + cell * .66}" text-anchor="middle" font-size="${cell * .42}" ` +
            `font-weight="600" fill="${dark ? "#fff" : "#1d1d1b"}">${t}</text>`;
     });

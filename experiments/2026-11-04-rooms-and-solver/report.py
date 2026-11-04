@@ -18,8 +18,8 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1]))
 
 from harvest import N, rooms  # noqa: E402
-from anims import (ANIM_JS, anim, check_frames, choke_frames, parity_frames, rider_frames, parity_short_frames, ring_frames,  # noqa: E402
-                   timeline_frames, tree_frames)
+from anims import (ANIM_JS, anim, choke_frames, parity_frames, rider_frames, parity_short_frames, ring_frames,  # noqa: E402
+                   timeline_frames)
 from rank_effect import INF, effects, rank  # noqa: E402
 
 # --- images --------------------------------------------------------------------------------------
@@ -206,7 +206,7 @@ PLAYER = """<div class="player">
   <canvas id="pl-canvas"></canvas>
   <div id="pl-info" class="info"></div>
   <p class="note"><span class="key" style="background:var(--free)"></span>ainda alcançável
-  <span class="key" style="background:var(--path)"></span>já percorrida (mais clara = mais recente)
+  <span class="key" style="background:hsl(110, 60%, 50%)"></span>já percorrida (mais clara = mais recente)
   <span class="key" style="background:var(--lost)"></span>perdida: deixou de ser alcançável sem ser usada
   <span class="key" style="background:var(--trail)"></span>rasto</p>
 </div>
@@ -371,13 +371,10 @@ def main():
         bars=bars(games), scatter=scatter(regions),
         parity_fig='<div class="pair">' + anim(parity_frames(), 450, "limite das cores, sala 3×5") +
                    anim(parity_short_frames(), 600, "limite das cores, sala 3×3") + "</div>",
-        check_fig='<div class="pair">' + anim(check_frames(False), 1300, "atualização sem divisão") +
-                  anim(check_frames(True), 1300, "atualização com divisão") + "</div>",
-        choke_fig=anim(choke_frames(), 1800, "estrangulamento"),
-        rider_fig='<div class="pair">' + anim(rider_frames(True), 450, "atravessar logo") +
-                  anim(rider_frames(False), 450, "encher primeiro") + "</div>",
+        choke_fig=anim(choke_frames(), 2200, "estrangulamento"),
+        rider_fig='<div class="pair">' + anim(rider_frames(True), 500, "atravessar logo") +
+                  anim(rider_frames(False), 500, "caminho mais longo") + "</div>",
         ring_fig=anim(ring_frames(), 2200, "anel cortado"),
-        tree_fig=anim(tree_frames(), 500, "árvore de salas"),
         timeline=anim(timeline_frames(rank_example()), 1600, "efeito na classificação"),
         anim_js=ANIM_JS,
         corr_fig=figure(corr_img, f"Região real de {corr['size']} células: duas salas (verde, "
@@ -411,7 +408,7 @@ TEMPLATE = """<!doctype html>
     --do: #1f7a3d; --do-bg: #e5f4e4; --no: #a2322b; --no-bg: #fbebeb; --code-bg: #f0efec;
     --trail: #3c3c40; --free: #e6e3dc; --cola: #f2c14e; --colb: #5b8def; --choke: #c828a0;
     --room1: #7cc38d; --room2: #e9a35b; --room3: #8f8de0; --agent: #e07b39; --heur: #2f6fd6;
-    --lost: #e25448; --path: #5fb878; --region: #b0cdf0;
+    --lost: #e25448; --path: #2f6fd6; --region: #b0cdf0;
   }}
   @media (prefers-color-scheme: dark) {{
     :root:not([data-theme="light"]) {{
@@ -532,24 +529,20 @@ separam as <b>salas</b>. Encontram-se todos numa passagem linear (Tarjan).</p>
 <p class="note">Azul: a região; X: a célula ocupada; ?: a célula a testar; verde e laranja: os pedaços
 ou as salas; magenta: estrangulamentos.</p>
 {choke_fig}
-<p>Um estrangulamento só se atravessa uma vez: o rasto fecha-o. O rider (H) a percorrer as duas salas,
-a atravessar logo ou a encher primeiro (verde: o rasto, numerado pela ordem; vermelho: células perdidas):</p>
-{rider_fig}
 <p>Ocupar uma célula pode criar estrangulamentos longe dela:</p>
 {ring_fig}
 
 <h3>Árvore de salas</h3>
-<p>Um estrangulamento só se atravessa uma vez. Uma sala com uma porta é um beco e fica para o fim; o
-melhor caminho passa por algumas salas e acaba num beco.</p>
-<p class="note">Verde, laranja: salas; roxo: corredor; magenta: estrangulamentos; números: a ordem do
-caminho; vermelho: células perdidas.</p>
-{tree_fig}
+<p>Um estrangulamento só se atravessa uma vez: o rasto fecha-o. Uma sala com uma só porta é um beco: entra-se
+e acaba-se lá. O melhor caminho passa por algumas salas e acaba num beco.</p>
+<p class="note">H: o rider; verde, laranja: salas; roxo: corredor; magenta: estrangulamentos; azul
+numerado: o rasto; vermelho: células perdidas.</p>
+{rider_fig}
 
 <h3>Atualizar em vez de recalcular</h3>
-<p>Se as células livres à volta da célula tomada formam um só grupo, a região não se parte e o espaço
-passa de S a S − 1, sem flood fill:</p>
-{check_fig}
-<p class="note">Medido em <code>experiments/2026-11-04-incremental-space</code>.</p>
+<p>A regra está na primeira animação de estrangulamentos: se as células livres à volta da célula ocupada formam um só grupo,
+a região não se parte e o espaço passa de S a S − 1 sem flood fill; com dois ou mais grupos, reconta-se.
+Medido em <code>experiments/2026-11-04-incremental-space</code>.</p>
 
 <h2>3. Regiões medidas</h2>
 <div class="scroll"><table>

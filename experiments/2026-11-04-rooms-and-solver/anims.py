@@ -93,12 +93,14 @@ def parity_short_frames():
 
 def choke_frames():
     room = ["#########", "#rrr#rrr#", "#rrrrrrr#", "#rrr#rrr#", "#########"]
-    return [{"rows": room, "labels": [], "text": "uma região (azul): duas salas ligadas por uma só célula"},
+    return [{"rows": room, "labels": [], "text": "uma região de 19 células (azul): duas salas ligadas por uma só célula"},
             {"rows": ["#########", "#rrr#rrr#", "#rXrrrrr#", "#rrr#rrr#", "#########"], "labels": [[2, 2, "X"]],
-             "text": "ocupar uma célula dentro da sala: o resto continua ligado, não é um estrangulamento"},
-            {"rows": room, "labels": [], "text": "e a célula da ligação?"},
+             "text": "X dentro de uma sala: as células livres à volta de X formam um só grupo, por isso a região não "
+                     "se parte: S = 19 − 1 = 18, sem flood fill"},
+            {"rows": room, "labels": [], "text": "e se X for a célula da ligação?"},
             {"rows": ["#########", "#111#222#", "#111X222#", "#111#222#", "#########"], "labels": [[2, 4, "X"]],
-             "text": "ocupada, a região parte-se em dois pedaços (verde, laranja): é um estrangulamento"},
+             "text": "as células livres à volta de X formam dois grupos: pode partir, e o flood fill confirma: "
+                     "dois pedaços de 9 (verde, laranja). É um estrangulamento"},
             {"rows": ["#########", "#111#222#", "#111*222#", "#111#222#", "#########"], "labels": [],
              "text": "o estrangulamento (magenta) separa as duas salas (verde, laranja)"}]
 
@@ -118,61 +120,31 @@ def ring_frames():
                      "ao lado de X não, porque tirá-las não parte nada"}]
 
 
-TWO_ROOMS = ["#########", "#rrr#rrr#", "Hrrrrrrr#", "#rrr#rrr#", "#########"]
-
-
-def rider_frames(cross_early):
-    """The rider filling two rooms joined by one cell: crossing it at once, or after filling the first room."""
-    if cross_early:
-        prefix = [(2, 1), (2, 2), (2, 3), (2, 4)]
-        rest = [list(r) for r in TWO_ROOMS]
-        for y in range(1, 4):
-            for x in range(0, 4):
-                if rest[y][x] != "#":
-                    rest[y][x] = "#"
-        rest[2][4] = "H"
-        path = prefix + longest_path(["".join(r) for r in rest], (2, 4))
-        intro = "atravessa logo a ligação"
-    else:
-        path = longest_path(TWO_ROOMS, (2, 0))
-        intro = "enche a primeira sala e só depois atravessa"
-    total = sum(ch == "r" for row in TWO_ROOMS for ch in row)
-
-    def step(k):
-        return intro if k == 0 else f"passo {k}" + (": atravessa a ligação" if path[k - 1] == (2, 4) else "")
-    return walk(TWO_ROOMS, path, (2, 0), lambda lost: f"{len(path)} de {total} células; {lost} perdidas", step,
-                trail=True)
-
-
 TREE = ["#########", "#111#222#", "H111*222#", "#111#222#", "##*######", "##3######", "##3######", "#########"]
 
 
-def tree_frames():
-    path = longest_path(TREE, (2, 0))
-    rooms = {"1": "sala verde", "2": "sala laranja", "3": "corredor roxo", "*": "estrangulamento"}
+def rider_frames(cross_early):
+    """The rider on the room-tree map: crossing into the orange room at once, or the longest path."""
+    if cross_early:
+        prefix = [(2, 1), (2, 2), (2, 3), (2, 4)]
+        rest = [list(r) for r in TREE]
+        for y, row in enumerate(rest):
+            for x, ch in enumerate(row):
+                if ch in "13" or (ch == "*" and (y, x) != (2, 4)):
+                    rest[y][x] = "#"
+        rest[2][4] = "H"
+        path = prefix + longest_path(["".join(r) for r in rest], (2, 4))
+        intro = "atravessa logo para a sala laranja"
+    else:
+        path = longest_path(TREE, (2, 0))
+        intro = "o caminho mais longo (busca exaustiva)"
+    total = sum(ch not in "#H" for row in TREE for ch in row)
 
     def step(k):
         if k == 0:
-            return "duas saídas a partir da sala verde, as duas são becos"
-        r, c = path[k - 1]
-        return f"passo {k}: {rooms.get(TREE[r][c], '')}"
-    return walk(TREE, path, (2, 0), lambda lost: f"{len(path)} células, o máximo (busca exaustiva); {lost} a vermelho "
-                                                  f"ficam perdidas, entre elas o corredor roxo", step)
-
-
-def check_frames(split):
-    if not split:
-        rows = ["#######", "#.....#", "#.....#", "#######"]
-        return [{"rows": rows, "labels": [], "text": "S = 10"},
-                {"rows": ["#######", "#X....#", "#.....#", "#######"], "labels": [[1, 1, "X"]],
-                 "text": "X ocupada; vizinhas livres: um só grupo"},
-                {"rows": ["#######", "#X....#", "#.....#", "#######"], "labels": [[1, 1, "X"]], "text": "S = 10 − 1 = 9, sem flood fill"}]
-    rows = ["#########", "#...#...#", "#.......#", "#...#...#", "#########"]
-    return [{"rows": rows, "labels": [], "text": "S = 19"},
-            {"rows": ["#########", "#...#...#", "#...X...#", "#...#...#", "#########"], "labels": [[2, 4, "X"]],
-             "text": "X ocupada; vizinhas livres: dois grupos separados"},
-            {"rows": ["#########", "#111#222#", "#111X222#", "#111#222#", "#########"], "labels": [[2, 4, "X"]],
-             "text": "flood fill: duas regiões, 9 e 9"}]
+            return intro
+        return f"passo {k}" + (": atravessa um estrangulamento" if TREE[path[k - 1][0]][path[k - 1][1]] == "*" else "")
+    return walk(TREE, path, (2, 0), lambda lost: f"{len(path)} de {total} células; {lost} perdidas", step, trail=True)
 
 
 def timeline_frames(example):

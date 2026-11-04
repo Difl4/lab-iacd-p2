@@ -11,6 +11,7 @@ no primeiro turno em que fica isolado. São agentes fracos; os números descreve
 
 ```bash
 python harvest.py && python fill.py && python report.py
+python tree_lookahead.py         # antevisão avaliada pela árvore de salas (~minutos)
 python rank_effect.py            # efeito na classificação
 python depth_sweep.py            # profundidade da antevisão
 python harvest.py 10 17 greedy   # variante: 17 greedy_space
@@ -27,6 +28,9 @@ python harvest.py 10 17 greedy   # variante: 17 greedy_space
 - A olhar 2 jogadas à frente (~1 ms por jogada): ótima provada em 73 de 96; falta até ao limite de 1414
   células, contra 3241. O pior caso da heurística simples (perde 683 de 1376 células ao entrar numa
   passagem no passo 1) passa a 1373.
+- **Antevisão avaliada pelo limite da árvore de salas** (`tree_bound.py`, `tree_lookahead.py`): nas 86
+  regiões até 2000 células, a falta até ao limite desce de 749 para 63 células; melhor em 15, pior em 0;
+  ~1,2 ms por jogada. A antevisão com o limite das cores recusava sacrificar becos que já estavam perdidos.
 - Branch and bound com ~0,5 s por região (`fill.py`): a prova termina em 37 de 38 regiões até 80 células,
   15 de 16 até 500, 20 de 32 até 2000, 0 de 10 acima. Quando termina, nunca fica atrás da antevisão;
   quando o tempo acaba, o caminho encontrado é pior em 17 de 24. Regra: seguir a prova quando termina,

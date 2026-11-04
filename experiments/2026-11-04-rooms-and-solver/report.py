@@ -321,6 +321,13 @@ def main():
     small = [x for x in regions if "longest" in x]
     bound_exact = sum(x["longest"] >= x["bound"] for x in small)          # optimum (proven) = colour bound
 
+    tree_rows = [x for x in regions if "fill_tree" in x]
+    tree_short_colour = sum(x["bound"] - x["fill_lookahead"] for x in tree_rows)
+    tree_short_tree = sum(x["bound"] - x["fill_tree"] for x in tree_rows)
+    tree_better = sum(x["fill_tree"] > x["fill_lookahead"] for x in tree_rows)
+    tree_worse = sum(x["fill_tree"] < x["fill_lookahead"] for x in tree_rows)
+    tree_ms = np.median([x["fill_tree_ms_per_move"] for x in tree_rows])
+
     def proof_bars():
         """One bar per size range: regions where the proof finished (green) and where time ran out (grey)."""
         bands = ((1, 80, "até 80 células"), (81, 500, "81–500"), (501, 2000, "501–2000"), (2001, 20000, "mais de 2000"))
@@ -416,6 +423,8 @@ def main():
         optimal2=optimal2, short1=f"{short1:,}".replace(",", " "), short2=f"{short2:,}".replace(",", " "),
         n_worse2=len(worse2), worse2_max=max((x["fill"] - x["fill_lookahead"] for x in worse2), default=0),
         proof_bars=proof_bars(),
+        tree_n=len(tree_rows), tree_short_colour=tree_short_colour, tree_short_tree=tree_short_tree,
+        tree_better=tree_better, tree_worse=tree_worse, tree_ms=f"{tree_ms:.1f}".replace(".", ","),
         proof_done=sum(x["proof_proven"] for x in regions if x["size"] <= 500),
         proof_small=sum(1 for x in regions if x["size"] <= 500),
         proof_cut=sum(not x["proof_proven"] for x in regions),
@@ -609,6 +618,15 @@ estrangulamento.</p>
 ~1 ms por jogada): {bad_ahead} de {bad_bound} nesta região. Em todas, a falta até ao limite desce de
 {short1} para {short2} células e o ótimo provado sobe para {optimal2}; em {n_worse2} regiões fica até
 {worse2_max} células pior.</p>
+
+<h3>Avaliar pelo espaço utilizável</h3>
+<p>As 2 jogadas à frente avaliam cada jogada por "jogadas feitas + limite das cores do que resta". O limite
+das cores conta todos os becos como utilizáveis, mas um caminho só acaba num: a antevisão recusa sacrificar
+células que já estavam perdidas. Avaliar com o <b>limite da árvore de salas</b> (a melhor cadeia de blocos,
+cada bloco no máximo o seu limite das cores) corrige isso.</p>
+<p>Nas {tree_n} regiões até 2000 células: a falta até ao limite desce de {tree_short_colour} para
+<b>{tree_short_tree}</b> células; melhor em {tree_better} regiões, pior em {tree_worse}; ~{tree_ms} ms por
+jogada. Na região de 73 células chega ao ótimo provado (68).</p>
 
 <h3>Prova do ótimo (branch and bound)</h3>
 <p>Procura todos os caminhos, mas abandona um ramo assim que se vê que não pode bater o melhor caminho já

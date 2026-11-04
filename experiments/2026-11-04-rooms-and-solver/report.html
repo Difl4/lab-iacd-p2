@@ -256,6 +256,15 @@ estrangulamento.</p>
 3 241 para 1 414 células e o ótimo provado sobe para 73; em 9 regiões fica até
 95 células pior.</p>
 
+<h3>Avaliar pelo espaço utilizável</h3>
+<p>As 2 jogadas à frente avaliam cada jogada por "jogadas feitas + limite das cores do que resta". O limite
+das cores conta todos os becos como utilizáveis, mas um caminho só acaba num: a antevisão recusa sacrificar
+células que já estavam perdidas. Avaliar com o <b>limite da árvore de salas</b> (a melhor cadeia de blocos,
+cada bloco no máximo o seu limite das cores) corrige isso.</p>
+<p>Nas 86 regiões até 2000 células: a falta até ao limite desce de 749 para
+<b>63</b> células; melhor em 15 regiões, pior em 0; ~1,2 ms por
+jogada. Na região de 73 células chega ao ótimo provado (68).</p>
+
 <h3>Prova do ótimo (branch and bound)</h3>
 <p>Procura todos os caminhos, mas abandona um ramo assim que se vê que não pode bater o melhor caminho já
 encontrado. Se a procura chega ao fim, o caminho é o melhor possível, provado. Com ~0,5 s por região, as

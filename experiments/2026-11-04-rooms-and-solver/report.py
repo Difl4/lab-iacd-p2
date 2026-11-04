@@ -18,7 +18,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE.parents[1]))
 
 from harvest import N, rooms  # noqa: E402
-from anims import (ANIM_JS, anim, choke_frames, parity_frames, rider_frames, parity_short_frames, ring_frames,  # noqa: E402
+from anims import (ANIM_JS, anim, choke_frames, parity_frames, rider_frames, walk, parity_short_frames, ring_frames,  # noqa: E402
                    timeline_frames)
 from rank_effect import INF, effects, rank  # noqa: E402
 
@@ -270,6 +270,105 @@ PLAYER = """<div class="player">
 </script>"""
 
 
+def compare_player(left, right):
+    return COMPARE.replace("__DATA__", json.dumps([left, right], separators=(",", ":")))
+
+
+COMPARE = """<div class="player">
+  <div class="controls">
+    <button id="cp-play" type="button">▶ jogar</button>
+    <button id="cp-back" type="button" aria-label="passo atrás">◀</button>
+    <button id="cp-fwd" type="button" aria-label="passo à frente">▶|</button>
+  </div>
+  <input id="cp-step" type="range" min="0" max="1" value="0" aria-label="passo">
+  <div class="stack">
+    <div><canvas id="cp-a"></canvas><div id="cp-ia" class="info"></div></div>
+    <div><canvas id="cp-b"></canvas><div id="cp-ib" class="info"></div></div>
+  </div>
+</div>
+<script>
+(() => {
+  const EX = __DATA__, $ = id => document.getElementById(id);
+  const n = Math.max(EX[0].path.length, EX[1].path.length);
+  const slider = $("cp-step"); slider.max = n;
+  const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+  let step = 0, timer = null;
+  function drawOne(ex, canvas, info) {
+    const ctx = canvas.getContext("2d");
+    const cell = Math.max(2, Math.floor(Math.min(canvas.parentElement.clientWidth - 4, 760) / ex.w));
+    canvas.width = ex.w * cell; canvas.height = ex.h * cell;
+    const k = Math.min(step, ex.path.length);
+    for (let i = 0; i < ex.w * ex.h; i++) {
+      const b = ex.base[i], u = ex.used[i], l = ex.lost[i];
+      let c = b === "1" ? css("--trail") : b === "0" ? css("--card") : css("--free");
+      if (b === "2" && u && u <= k) c = css("--path");
+      else if (b === "2" && l && l <= k) c = css("--lost");
+      ctx.fillStyle = c; ctx.fillRect((i % ex.w) * cell, Math.floor(i / ex.w) * cell, cell, cell);
+    }
+    const at = k ? ex.path[k - 1] : ex.head;
+    ctx.fillStyle = css("--fg"); ctx.fillRect((at % ex.w) * cell, Math.floor(at / ex.w) * cell, cell, cell);
+    const lost = k ? ex.lostSeries[k - 1] : 0;
+    info.innerHTML = `<b>${ex.label}</b><br>células usadas <b>${k}</b> · perdidas <b>${lost}</b>` +
+      (k >= ex.path.length ? ` · <b>fim: ${ex.path.length} de ${ex.size}</b>` : "");
+  }
+  function draw() { drawOne(EX[0], $("cp-a"), $("cp-ia")); drawOne(EX[1], $("cp-b"), $("cp-ib")); slider.value = step; }
+  function stop() { clearInterval(timer); timer = null; $("cp-play").textContent = "▶ jogar"; }
+  $("cp-play").onclick = () => {
+    if (timer) return stop();
+    if (step >= n) step = 0;
+    $("cp-play").textContent = "❚❚ pausa";
+    timer = setInterval(() => { step = Math.min(n, step + Math.max(1, Math.round(n / 300))); draw(); if (step >= n) stop(); }, 40);
+  };
+  slider.oninput = () => { stop(); step = Number(slider.value); draw(); };
+  $("cp-back").onclick = () => { stop(); step = Math.max(0, step - 1); draw(); };
+  $("cp-fwd").onclick = () => { stop(); step = Math.min(n, step + 1); draw(); };
+  window.addEventListener("resize", draw);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+  draw();
+})();
+</script>"""
+
+
+def crop_rows(board, mask, head, margin=1):
+    """The region as diagram rows: '#' trail, 'r' region, 'H' head, '.' outside; with the shift and offset used."""
+    dr, dc = centre(mask)
+    b, m = np.roll(np.roll(board, dr, 0), dc, 1), np.roll(np.roll(mask, dr, 0), dc, 1)
+    rows, cols = np.nonzero(m)
+    r0, r1 = max(rows.min() - margin, 0), min(rows.max() + margin + 1, N)
+    c0, c1 = max(cols.min() - margin, 0), min(cols.max() + margin + 1, N)
+    hr, hc = (head[0] + dr) % N, (head[1] + dc) % N
+    out = []
+    for r in range(r0, r1):
+        out.append("".join("H" if (r, c) == (hr, hc) else "r" if m[r, c] else "#" if b[r, c] else "."
+                           for c in range(c0, c1)))
+    return out, (lambda rc: (((rc[0] + dr) % N) - r0, ((rc[1] + dc) % N) - c0))
+
+
+def bias_chart(regions):
+    """Share of the colour bound used, simple vs irregular regions, for each fill (grouped bars)."""
+    rows = [x for x in regions if "fill_tree" in x and x["size"] >= 20]
+    simple = [x for x in rows if x["chokes"] == 0 and x["rooms"] <= 1 and x["rooms_with_holes"] == 0]
+    other = [x for x in rows if x not in simple]
+    fills = (("greedy_space (enche sozinho)", "agent_used"), ("2 jogadas à frente, limite das cores", "fill_lookahead"),
+             ("2 jogadas à frente, árvore de salas", "fill_tree"))
+    W, L, R, BAR = 640, 250, 70, 16
+    out = [f'<svg viewBox="0 0 {W} {30 + 3 * (2 * BAR + 22)}" width="100%" role="img" class="chart">']
+    y = 10
+    for name, key in fills:
+        out.append(f'<text x="{L - 10}" y="{y + BAR + 4}" text-anchor="end" class="axis">{name}</text>')
+        for g, cls, tag in ((simple, "bar-simple", "simples"), (other, "bar-irregular", "irregulares")):
+            g = [x for x in g if key != "agent_used" or not x["agent_censored"]]
+            used = sum(min(x[key], x["bound"]) for x in g) / sum(x["bound"] for x in g)
+            w = (W - L - R) * used
+            label = f"{100 * used:.1f}%".replace(".", ",")      # the decimal comma only in the label, not in SVG numbers
+            out.append(f'<rect x="{L}" y="{y}" width="{w:.1f}" height="{BAR - 2}" rx="3" class="{cls}"/>'
+                       f'<text x="{L + w + 6:.1f}" y="{y + BAR - 4}" class="axis">{label}</text>')
+            y += BAR
+        y += 22
+    out.append("</svg>")
+    return "".join(out)
+
+
 # --- the page -------------------------------------------------------------------------------------
 
 def optimal(x, key):
@@ -406,6 +505,30 @@ def main():
     eff = effects(data)["A"]
     signed = lambda v: f"{v:+.2f}".replace(".", ",")  # noqa: E731
     look, perf = eff["lookahead"], eff["perfect"]
+    import lookahead
+    from tree_bound import usable_after
+    k_bias = max((k for k, x in enumerate(regions) if "fill_tree" in x and 80 <= x["size"] <= 1200
+                  and (x["chokes"] or x["rooms"] > 1 or x["rooms_with_holes"])),
+                 key=lambda k: (regions[k]["fill_tree"] - regions[k]["fill"]) / regions[k]["bound"])
+    xb = regions[k_bias]
+    saved, lookahead.bound_after = lookahead.bound_after, usable_after
+    tree_path = lookahead.fill_lookahead(z["boards"][xb["index"]], tuple(xb["head"]), 2)
+    lookahead.bound_after = saved
+    bias_player = compare_player(
+        trace(z["boards"][xb["index"]], z["masks"][xb["index"]], tuple(xb["head"]), path_of(k_bias),
+              f"enchimento fraco (heurística simples)"),
+        trace(z["boards"][xb["index"]], z["masks"][xb["index"]], tuple(xb["head"]), tree_path,
+              f"enchimento bom (2 jogadas à frente, árvore de salas)"))
+    xs = next(x for x in regions if "longest" in x and x["proven"] and x["longest"] < x["bound"] and x["size"] <= 30)
+    rows16, moved16 = crop_rows(z["boards"][xs["index"]], z["masks"][xs["index"]], tuple(xs["head"]))
+    head16 = moved16(tuple(xs["head"]))
+    path16 = [moved16(tuple(p)) for p in xs["longest_path"]]
+    bound_anim = anim(walk(rows16, path16, head16,
+                           lambda lost: f"{len(path16)} células: o melhor possível (provado); o limite das cores dizia "
+                                        f"{xs['bound']}. As {lost} a vermelho nenhum enchimento usa.",
+                           lambda k: "uma região real isolada; o limite das cores diz "
+                                     f"{xs['bound']} células" if k == 0 else f"passo {k}", trail=True),
+                      450, "limite contra enchimento real")
     corr_img, corr = pics["corr"]
     machine = f'commit <code>{data["commit"][:7]}</code>{" (+ esta pasta)" if data["dirty"] else ""}, Python {data["python"]}, NumPy {data["numpy"]}'
 
@@ -439,6 +562,8 @@ def main():
         optimal2=optimal2, short1=f"{short1:,}".replace(",", " "), short2=f"{short2:,}".replace(",", " "),
         n_worse2=len(worse2), worse2_max=max((x["fill"] - x["fill_lookahead"] for x in worse2), default=0),
         proof_bars=proof_bars(), shape_rows=shape_loss(),
+        bias_chart=bias_chart(regions), bias_player=bias_player, bound_anim=bound_anim,
+        bias_size=xb["size"], bias_weak=xb["fill"], bias_good=len(tree_path),
         tree_n=len(tree_rows), tree_short_colour=tree_short_colour, tree_short_tree=tree_short_tree,
         tree_better=tree_better, tree_worse=tree_worse, tree_ms=f"{tree_ms:.1f}".replace(".", ","),
         proof_done=sum(x["proof_proven"] for x in regions if x["size"] <= 500),
@@ -516,6 +641,11 @@ TEMPLATE = """<!doctype html>
   .bar-play {{ fill: var(--line); }}
   .bar-fill {{ fill: var(--accent); }}
   .bar-proof {{ fill: var(--do); }}
+  .bar-simple {{ fill: var(--do); }}
+  .bar-irregular {{ fill: var(--agent); }}
+  #cp-step {{ width: 100%; margin: 4px 0 10px; }}
+  .player .stack > div {{ margin: 8px 0 14px; text-align: center; }}
+  .player .stack canvas {{ display: block; margin: 0 auto; max-width: 100%; image-rendering: pixelated; border-radius: 4px; }}
   .player {{ margin: 16px 0; padding: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 8px; }}
   .player .controls {{ display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; font-size: .9rem; }}
   .player select, .player button {{ font: inherit; font-size: .9rem; padding: 4px 10px; border-radius: 6px;
@@ -680,14 +810,27 @@ enchimento melhor do que 2 jogadas à frente não muda nenhuma classificação.<
 
 <h2>6. Consequências para o treino</h2>
 <p>O enchimento faz parte do ambiente em que uma rede treina: o valor que ela aprende para uma forma inclui
-o que o enchimento faz depois. Da tabela da secção 4:</p>
-<ul>
-  <li>Com um enchimento fraco, uma região irregular vale menos do que o seu tamanho (−26,8% com o
-  <code>greedy_space</code>); a rede aprenderia a evitá-las. Treinar com o melhor enchimento disponível.</li>
-  <li>Treinar com o mesmo enchimento com que o agente joga.</li>
-  <li>Ao parar o self-play na separação, calcular o resultado com o enchimento real, não com o limite das
-  cores: o limite é otimista precisamente nas formas irregulares.</li>
-</ul>
+o que o enchimento faz depois.</p>
+
+<h3>Um enchimento fraco penaliza as formas irregulares</h3>
+<p>Parte do limite das cores usada, em regiões simples e irregulares (regiões com 20+ células):</p>
+<figure>{bias_chart}<figcaption><span class="key" style="background:var(--do)"></span>regiões simples
+<span class="key" style="background:var(--agent)"></span>regiões irregulares (estrangulamentos, várias salas ou buracos)</figcaption></figure>
+<p>A mesma região irregular real ({bias_size} células), com os dois enchimentos ao mesmo tempo: com o fraco vale
+{bias_weak} células, com o bom {bias_good}. Uma rede treinada com o fraco aprenderia que esta forma vale
+menos do que vale.</p>
+{bias_player}
+<p class="note"><span class="key" style="background:var(--free)"></span>ainda alcançável
+<span class="key" style="background:var(--path)"></span>percorrida
+<span class="key" style="background:var(--lost)"></span>perdida
+<span class="key" style="background:var(--trail)"></span>rasto</p>
+<p>Por isso: treinar com o melhor enchimento disponível, e com o mesmo com que o agente joga.</p>
+
+<h3>O limite das cores não é o resultado</h3>
+<p>Ao parar o self-play na separação, o resultado tem de vir do enchimento real. O limite é otimista
+precisamente nas formas irregulares:</p>
+{bound_anim}
+
 <p>Para confirmar: treinar a mesma rede com um enchimento fraco e com o bom, e comparar as formas que
 prefere e a classificação.</p>
 

@@ -156,11 +156,13 @@ class FeaturesAgree(unittest.TestCase):
     def test_territory_ties_belong_to_nobody(self):
         for impl, f in IMPLS.items():
             with self.subTest(impl=impl):
-                board = np.ones((1, 7), np.uint8)
-                board = np.vstack([board, np.zeros((1, 7), np.uint8), np.ones((1, 7), np.uint8)])
-                board[1, 0] = board[1, 4] = 1         # two heads on a ring of 7 free cells
+                board = np.ones((7, 7), np.uint8)     # square, as every board is: the kernels wrap
+                board[1] = 0                          # both axes at board.shape[0]
+                board[1, 0] = board[1, 4] = 1         # two heads on a ring of 7 cells
                 heads = np.array([[1, 0], [1, 4]], np.int32)
                 counts = f["territory"](board, heads, np.ones(2, np.bool_))
+                # rider 0 owns 1 and 6, rider 1 owns 3 and 5; 2 is two steps from both: nobody's
+                np.testing.assert_array_equal(counts, [2, 2])
                 np.testing.assert_array_equal(counts, brute_territory(board, heads, np.ones(2, np.bool_)))
 
     def test_window_puts_the_heading_up(self):

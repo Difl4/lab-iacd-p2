@@ -42,8 +42,8 @@
  {
   "size": 73,
   "bound": 72,
-  "longest": 64,
-  "proven": false,
+  "longest": 68,
+  "proven": true,
   "depths": {
    "1": {
     "cells": 60,

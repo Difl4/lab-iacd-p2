@@ -1,5 +1,5 @@
 """The isolated regions of real games, measured: size, rooms, choke cells, holes, width, colour bound,
-and (for small regions) the exact longest path. Writes results/regions.npz and results/<host>.json.
+and (for small regions) the exact longest path, by branch and bound. Writes results/regions.npz and results/<host>.json.
 
 A rider is isolated when no living opponent's head touches its region (the free cells it can still
 reach): from then on nothing anyone else does changes how long it can live. Each rider is recorded
@@ -33,7 +33,7 @@ from tron.optimized.rules import nb_step  # noqa: E402
 R, N = 14, 128
 STEPS = ((-1, 0), (0, 1), (1, 0), (0, -1))
 ORACLE_MAX_CELLS = 80          # exhaustive search only below this size
-ORACLE_BUDGET = 20_000_000     # search nodes per region
+ORACLE_BUDGET = 2_000_000_000  # search nodes per region (branch and bound)
 
 
 @njit
@@ -64,31 +64,56 @@ def region_of(board, r, c):
 
 
 @njit
-def longest_path(nbr, starts, bound, budget):
-    """Longest simple path through the region graph from any start cell, by exhaustive DFS.
+def longest_path(nbr, colour, starts, budget):
+    """Longest simple path through the region graph from any start cell: branch and bound.
 
-    Stops early when a path reaches `bound` (it cannot be beaten) or after `budget` nodes.
-    Returns (best length, 1 if proven optimal else 0)."""
+    A branch is cut when the cells so far plus the colour bound of the cells still reachable from its
+    end cannot beat the best path found. Returns (path as cell indices, 1 if proven optimal else 0)."""
     n = nbr.shape[0]
     used = np.zeros(n, np.bool_)
     stack = np.empty(n, np.int64)
     nxt = np.empty(n, np.int64)
-    best, nodes = 0, 0
+    best_path = np.empty(n, np.int64)
+    seen = np.zeros(n, np.int64)
+    queue = np.empty(n, np.int64)
+    best, stamp, nodes = 0, 0, 0
     for s in starts:
-        depth = 0
         stack[0] = s
         nxt[0] = 0
         used[s] = True
         depth = 1
         if best < 1:
             best = 1
+            best_path[0] = s
         while depth > 0:
             nodes += 1
-            if best >= bound or nodes > budget:
+            if nodes > budget:
                 for i in range(depth):
                     used[stack[i]] = False
-                return best, 1 if best >= bound else 0
+                return best_path[:best].copy(), 0
             v = stack[depth - 1]
+            if nxt[depth - 1] == 0:
+                stamp += 1
+                seen[v] = stamp
+                queue[0] = v
+                head, tail, a, b = 0, 1, 0, 0
+                while head < tail:
+                    u = queue[head]
+                    head += 1
+                    for k in range(4):
+                        w = nbr[u, k]
+                        if w >= 0 and not used[w] and seen[w] != stamp:
+                            seen[w] = stamp
+                            queue[tail] = w
+                            tail += 1
+                            if colour[w] == colour[v]:
+                                b += 1
+                            else:
+                                a += 1
+                if depth + 2 * min(a, b) + (1 if a > b else 0) <= best:
+                    used[v] = False
+                    depth -= 1
+                    continue
             k = nxt[depth - 1]
             moved = False
             while k < 4:
@@ -102,12 +127,13 @@ def longest_path(nbr, starts, bound, budget):
                     depth += 1
                     if depth > best:
                         best = depth
+                        best_path[:depth] = stack[:depth]
                     moved = True
                     break
             if not moved:
                 used[v] = False
                 depth -= 1
-    return best, 1
+    return best_path[:best].copy(), 1
 
 
 def colour_bound(cells, head):
@@ -220,8 +246,10 @@ def analyse(board, head):
                 nbr[i, k] = index.get(((r + dr) % N, (c + dc) % N), -1)
         starts = np.array([index[((head[0] + dr) % N, (head[1] + dc) % N)] for dr, dc in STEPS
                            if ((head[0] + dr) % N, (head[1] + dc) % N) in index], np.int64)
-        best, proven = longest_path(nbr, starts, bound, ORACLE_BUDGET)
-        out["longest"], out["proven"] = int(best), bool(proven)
+        colour = np.array([(r + c) % 2 for r, c in cells], np.int64)
+        best, proven = longest_path(nbr, colour, starts, ORACLE_BUDGET)
+        out["longest"], out["proven"] = len(best), bool(proven)
+        out["longest_path"] = [list(cells[i]) for i in best]
     return out, mask
 
 

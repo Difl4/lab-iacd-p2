@@ -272,6 +272,11 @@ PLAYER = """<div class="player">
 
 # --- the page -------------------------------------------------------------------------------------
 
+def optimal(x, key):
+    """Proven optimal: at the colour bound, or equal to the optimum branch and bound proved."""
+    return x[key] >= x["bound"] or ("longest" in x and x["proven"] and x[key] >= x["longest"])
+
+
 def pct(x):
     return f"{100 * x:.0f}%".replace(".", ",")
 
@@ -312,16 +317,16 @@ def main():
     greedy = [x for x in dead if x["agent"] == "greedy_space"]
     waste_agent = sum(x["bound"] - x["agent_used"] for x in greedy)
     waste_heur = sum(x["bound"] - x["fill"] for x in greedy)
-    optimal = sum(x["fill"] >= x["bound"] for x in regions)
+    optimal_n = sum(optimal(x, "fill") for x in regions)
     small = [x for x in regions if "longest" in x]
-    bound_exact = sum(x["proven"] for x in small)
+    bound_exact = sum(x["longest"] >= x["bound"] for x in small)          # optimum (proven) = colour bound
 
     def band(lo, hi):
         s = [x for x in regions if lo <= x["size"] <= hi]
         return (f'<tr><td>{lo}–{hi if hi < 20000 else "…"}</td><td>{len(s)}</td>'
                 f'<td>{np.median([x["rooms"] for x in s]):.0f}</td><td>{np.median([x["chokes"] for x in s]):.0f}</td>'
                 f'<td>{np.median([x["max_room_width"] for x in s]):.0f}</td><td>{sum(x["rooms_with_holes"] > 0 for x in s)}</td>'
-                f'<td>{sum(x["fill"] >= x["bound"] for x in s)} de {len(s)}</td></tr>')
+                f'<td>{sum(optimal(x, "fill") for x in s)} de {len(s)}</td></tr>')
 
     def example(k, source, label):
         x = regions[k]
@@ -331,8 +336,12 @@ def main():
     examples = [example(k_bad, fills, f"Pior caso, heurística simples ({bad_x['fill']} de {bad_x['bound']})"),
                 example(k_bad, ahead, f"Pior caso, a olhar 2 jogadas à frente ({bad_x['fill_lookahead']} de {bad_x['bound']})"),
                 example(k_good, fills, f"Uma sala cheia até ao limite ({good_x['fill']} de {good_x['bound']})")]
-    examples.append(example(k_corr, ahead, f"Região de {regions[k_corr]['size']} células com duas salas, 2 jogadas à frente "
-                                           f"({regions[k_corr]['fill_lookahead']} de {regions[k_corr]['bound']})"))
+    c = regions[k_corr]
+    examples.append(example(k_corr, ahead, f"Região de {c['size']} células com duas salas, 2 jogadas à frente "
+                                           f"({c['fill_lookahead']} de {c['bound']})"))
+    examples.append(trace(z["boards"][c["index"]], z["masks"][c["index"]], tuple(c["head"]),
+                          [tuple(p) for p in c["longest_path"]],
+                          f"A mesma região, ótimo provado por branch and bound ({c['longest']} de {c['bound']})"))
     worst_trace = examples[0]
 
     def rank_example():
@@ -352,7 +361,7 @@ def main():
                             "others": [o for o in others if o != INF],
                             "rank_actual": rank(deaths[i], others), "rank_better": rank(better, others)}
         return best
-    optimal2 = sum(x["fill_lookahead"] >= x["bound"] for x in regions)
+    optimal2 = sum(optimal(x, "fill_lookahead") for x in regions)
     short1 = sum(x["bound"] - x["fill"] for x in regions)
     short2 = sum(x["bound"] - x["fill_lookahead"] for x in regions)
     worse2 = [x for x in regions if x["fill_lookahead"] < x["fill"]]
@@ -364,7 +373,7 @@ def main():
 
     html = TEMPLATE.format(
         share=pct(np.median(after)), share_lo=pct(min(after)), share_hi=pct(max(after)),
-        n_regions=len(regions), optimal=optimal, waste_agent=f"{waste_agent:,}".replace(",", " "),
+        n_regions=len(regions), optimal=optimal_n, waste_agent=f"{waste_agent:,}".replace(",", " "),
         waste_heur=f"{waste_heur:,}".replace(",", " "), n_greedy=len(greedy),
         recovered=pct(1 - waste_heur / max(waste_agent, 1)),
         bound_exact=bound_exact, n_small=len(small), holed=sum(x["rooms_with_holes"] > 0 for x in regions),
@@ -379,8 +388,9 @@ def main():
         anim_js=ANIM_JS,
         corr_fig=figure(corr_img, f"Região real de {corr['size']} células: duas salas (verde, "
                         f"{corr['room_sizes'][0]} células; laranja, {corr['room_sizes'][1]}), corredores (azul) e "
-                        f"{corr['chokes']} estrangulamentos (magenta); preto é a cabeça. Limite {corr['bound']}; "
-                        f"busca exaustiva {corr.get('longest', '?')} (não provado); heurística {corr['fill']}."),
+                        f"{corr['chokes']} estrangulamentos (magenta); preto é a cabeça. Limite das cores {corr['bound']}; "
+                        f"ótimo provado {corr['longest']}; 2 jogadas à frente {corr['fill_lookahead']}; heurística "
+                        f"{corr['fill']}. No leitor da secção 4."),
         sep_lo=min(g['separation_turn'] for g in games), sep_hi=max(g['separation_turn'] for g in games),
         rank_look=signed(look[0]), rank_lo=signed(look[1]), rank_hi=signed(look[2]),
         rank_gain1=pct(look[3]), rank_lose=pct(look[4]), rank_n=look[5],
@@ -500,7 +510,7 @@ jogos, não a competição.</p>
 
 <div class="facts">
   <div class="fact"><b>{share}</b><span>de cada jogo (mediana) depois de todos isolados</span></div>
-  <div class="fact"><b>{optimal2} de {n_regions}</b><span>regiões cheias até ao limite (ótimo provado), a olhar 2 jogadas à frente</span></div>
+  <div class="fact"><b>{optimal2} de {n_regions}</b><span>regiões cheias de forma ótima (provado), a olhar 2 jogadas à frente</span></div>
   <div class="fact"><b>{rank_look}</b><span>lugares por rider isolado com esse enchimento (IC 95% {rank_lo} a {rank_hi})</span></div>
   <div class="fact"><b>{rank_perf}</b><span>lugares com um enchimento perfeito: o mesmo</span></div>
 </div>
@@ -518,7 +528,8 @@ depois dela:</p>
 <p>Com o tabuleiro pintado como um tabuleiro de xadrez, cada jogada muda de cor. Uma região com
 <code>a</code> células da cor em que se entra primeiro e <code>b</code> da outra permite no máximo</p>
 <pre>2 · min(a, b) + (1 se a &gt; b, senão 0)</pre>
-<p>células. Um enchimento que chegue a este número é ótimo. O limite pode ser inatingível em certas formas.</p>
+<p>células. Um enchimento que chegue a este número é ótimo. O limite pode ser inatingível em certas formas;
+em regiões até 80 células o ótimo prova-se por branch and bound.</p>
 <p class="note">Amarelo: a cor em que se entra primeiro; azul: a outra; preto (H): a cabeça; vermelho:
 células perdidas.</p>
 {parity_fig}
@@ -550,7 +561,8 @@ Medido em <code>experiments/2026-11-04-incremental-space</code>.</p>
   {bands}
 </table></div>
 <ul>
-  <li>Até 80 células: corredores; o limite das cores é a resposta exata em {bound_exact} de {n_small} (busca exaustiva).</li>
+  <li>Até 80 células: corredores; o ótimo (provado por branch and bound) é igual ao limite das cores em
+  {bound_exact} de {n_small}.</li>
   <li>A partir de 81 células: em mediana uma só sala, sem estrangulamentos.</li>
   <li>Salas com buracos: {holed} de {n_regions} regiões.</li>
 </ul>
@@ -595,7 +607,7 @@ enchimento melhor do que 2 jogadas à frente não muda nenhuma classificação.<
   <li>Agentes fracos e 10 jogos: tamanhos, formas e efeitos podem ser outros com agentes melhores.</li>
   <li>Riders vivos no fim do jogo ficam fora das contas do agente e da classificação.</li>
   <li>Abaixo do limite das cores não quer dizer abaixo do ótimo: o limite pode ser inatingível.</li>
-  <li>A busca exaustiva só cobre regiões até 80 células.</li>
+  <li>O ótimo só está provado em regiões até 80 células (branch and bound).</li>
 </ul>
 
 <h2>Reproduzir</h2>

@@ -19,10 +19,12 @@ python harvest.py 10 17 greedy   # variante: 17 greedy_space
 ## Resultados
 
 - 57% de cada jogo (mediana; 1–75%) depois de todos isolados.
-- Até 80 células: o limite das cores é a resposta exata em 37 de 38 regiões (busca exaustiva).
+- Até 80 células: o ótimo, provado por branch and bound, é igual ao limite das cores em 36 de 38 regiões
+  (nas outras duas: 10 de 16 e 68 de 72).
 - A partir de 81 células: em mediana uma só sala, sem estrangulamentos. Salas com buracos em 12 de 96.
-- Heurística simples (melhor limite; em empate, encostar à parede): ótima provada em 71 de 96.
-- A olhar 2 jogadas à frente (~1 ms por jogada): ótima provada em 72 de 96; falta até ao limite de 1414
+- Heurística simples (melhor limite; em empate, encostar à parede): ótima provada em 72 de 96 (no limite
+  das cores, ou igual ao ótimo provado).
+- A olhar 2 jogadas à frente (~1 ms por jogada): ótima provada em 73 de 96; falta até ao limite de 1414
   células, contra 3241. O pior caso da heurística simples (perde 683 de 1376 células ao entrar numa
   passagem no passo 1) passa a 1373.
 - **Classificação** (69 riders `greedy_space` isolados que morreram, outros iguais): +0,18 lugares em
@@ -36,4 +38,4 @@ python harvest.py 10 17 greedy   # variante: 17 greedy_space
 ## Limites
 
 Agentes fracos e 10 jogos. Riders vivos no fim do jogo ficam fora das contas do agente. Abaixo do limite
-das cores não quer dizer abaixo do ótimo. A busca exaustiva só cobre regiões até 80 células.
+das cores não quer dizer abaixo do ótimo. O ótimo só está provado até 80 células.

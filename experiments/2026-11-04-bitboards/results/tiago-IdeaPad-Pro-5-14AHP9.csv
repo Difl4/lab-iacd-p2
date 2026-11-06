@@ -1,0 +1,91 @@
+kernel,turn,fill,impl,queries,median_us,q1_us,q3_us,speed_vs_baseline
+space,10,0.009,numba BFS (current),408,149.21,146.82,150.35,0.474
+space,10,0.009,"numba BFS, no modulo",408,70.73,70.54,77.05,1.000
+space,10,0.009,"numba bitboard, all rows",408,55.30,54.84,57.81,1.279
+space,10,0.009,"numba bitboard, frontier rows",408,61.50,59.03,63.51,1.150
+space,10,0.009,python BFS (current fallback),25,7378.54,7311.28,7464.65,0.010
+space,10,0.009,python big-int bitboard,25,671.18,664.20,677.48,0.105
+space,10,0.009,rust BFS,408,43.92,43.60,47.37,1.611
+space,10,0.009,rust bitboard,408,46.56,46.15,46.82,1.519
+space,100,0.077,numba BFS (current),253,132.33,130.22,132.90,0.490
+space,100,0.077,"numba BFS, no modulo",253,64.89,64.46,65.63,1.000
+space,100,0.077,"numba bitboard, all rows",253,84.57,84.02,85.14,0.767
+space,100,0.077,"numba bitboard, frontier rows",253,79.46,78.33,81.42,0.817
+space,100,0.077,python BFS (current fallback),25,6541.70,6504.02,6597.83,0.010
+space,100,0.077,python big-int bitboard,25,1049.51,1038.65,1052.40,0.062
+space,100,0.077,rust BFS,253,41.31,40.47,41.62,1.571
+space,100,0.077,rust bitboard,253,62.22,61.69,63.01,1.043
+space,300,0.192,numba BFS (current),168,17.27,17.14,17.35,0.502
+space,300,0.192,"numba BFS, no modulo",168,8.66,8.55,8.70,1.000
+space,300,0.192,"numba bitboard, all rows",168,26.03,25.84,26.20,0.333
+space,300,0.192,"numba bitboard, frontier rows",168,12.77,12.69,12.84,0.678
+space,300,0.192,python BFS (current fallback),25,851.07,845.85,881.30,0.010
+space,300,0.192,python big-int bitboard,25,367.65,366.41,369.40,0.024
+space,300,0.192,rust BFS,168,5.70,5.65,5.76,1.518
+space,300,0.192,rust bitboard,168,10.28,10.13,10.37,0.842
+space,600,0.326,numba BFS (current),122,10.12,10.08,10.17,0.508
+space,600,0.326,"numba BFS, no modulo",122,5.15,5.11,5.19,1.000
+space,600,0.326,"numba bitboard, all rows",122,18.29,18.14,18.39,0.281
+space,600,0.326,"numba bitboard, frontier rows",122,7.00,6.95,7.07,0.735
+space,600,0.326,python BFS (current fallback),25,507.80,503.95,511.09,0.010
+space,600,0.326,python big-int bitboard,25,242.68,240.94,244.24,0.021
+space,600,0.326,rust BFS,122,3.63,3.57,3.69,1.418
+space,600,0.326,rust bitboard,122,5.82,5.79,5.88,0.885
+space,1000,0.451,numba BFS (current),65,7.71,7.63,7.74,0.515
+space,1000,0.451,"numba BFS, no modulo",65,3.97,3.93,3.99,1.000
+space,1000,0.451,"numba bitboard, all rows",65,16.82,16.73,16.89,0.236
+space,1000,0.451,"numba bitboard, frontier rows",65,5.78,5.73,5.82,0.686
+space,1000,0.451,python BFS (current fallback),25,395.30,392.91,397.51,0.010
+space,1000,0.451,python big-int bitboard,25,245.81,244.40,247.12,0.016
+space,1000,0.451,rust BFS,65,2.89,2.88,2.94,1.374
+space,1000,0.451,rust bitboard,65,4.86,4.81,4.90,0.816
+space,1500,0.548,numba BFS (current),31,6.07,5.99,6.15,0.517
+space,1500,0.548,"numba BFS, no modulo",31,3.14,3.00,3.20,1.000
+space,1500,0.548,"numba bitboard, all rows",31,13.71,13.64,13.88,0.229
+space,1500,0.548,"numba bitboard, frontier rows",31,4.54,4.48,4.62,0.692
+space,1500,0.548,python BFS (current fallback),25,288.35,285.73,289.78,0.011
+space,1500,0.548,python big-int bitboard,25,176.54,175.23,177.77,0.018
+space,1500,0.548,rust BFS,31,2.40,2.34,2.42,1.307
+space,1500,0.548,rust bitboard,31,3.93,3.90,3.97,0.799
+territory,10,0.009,numba BFS (current),408,220.31,215.52,221.25,0.719
+territory,10,0.009,"numba BFS, no modulo",408,158.36,154.23,161.12,1.000
+territory,10,0.009,"numba bitboard, all rows",408,202.11,200.93,205.75,0.784
+territory,10,0.009,"numba bitboard, frontier rows",408,138.11,136.99,140.59,1.147
+territory,10,0.009,python BFS (current fallback),25,39111.27,38968.67,39233.63,0.004
+territory,10,0.009,rust BFS,408,115.35,113.49,117.91,1.373
+territory,10,0.009,rust bitboard,408,111.27,109.78,116.20,1.423
+territory,100,0.077,numba BFS (current),253,190.21,189.07,195.67,0.706
+territory,100,0.077,"numba BFS, no modulo",253,134.28,133.92,140.35,1.000
+territory,100,0.077,"numba bitboard, all rows",253,429.11,424.70,430.74,0.313
+territory,100,0.077,"numba bitboard, frontier rows",253,167.16,163.93,170.05,0.803
+territory,100,0.077,python BFS (current fallback),25,34656.20,34243.15,35230.25,0.004
+territory,100,0.077,rust BFS,253,102.44,99.64,108.13,1.311
+territory,100,0.077,rust bitboard,253,129.49,125.64,129.86,1.037
+territory,300,0.192,numba BFS (current),168,115.62,110.33,120.28,0.677
+territory,300,0.192,"numba BFS, no modulo",168,78.31,76.01,89.72,1.000
+territory,300,0.192,"numba bitboard, all rows",168,422.47,416.45,432.35,0.185
+territory,300,0.192,"numba bitboard, frontier rows",168,105.12,101.88,106.40,0.745
+territory,300,0.192,python BFS (current fallback),25,21454.27,21358.91,21620.94,0.004
+territory,300,0.192,rust BFS,168,61.39,55.61,65.63,1.276
+territory,300,0.192,rust bitboard,168,81.94,79.83,83.80,0.956
+territory,600,0.326,numba BFS (current),122,64.76,62.68,72.21,0.686
+territory,600,0.326,"numba BFS, no modulo",122,44.45,42.35,51.31,1.000
+territory,600,0.326,"numba bitboard, all rows",122,323.86,322.41,329.52,0.137
+territory,600,0.326,"numba bitboard, frontier rows",122,60.26,59.79,62.83,0.738
+territory,600,0.326,python BFS (current fallback),25,12825.27,12776.07,13002.22,0.003
+territory,600,0.326,rust BFS,122,32.95,31.81,35.16,1.349
+territory,600,0.326,rust bitboard,122,49.95,49.17,50.67,0.890
+territory,1000,0.451,numba BFS (current),65,35.72,35.32,36.91,0.618
+territory,1000,0.451,"numba BFS, no modulo",65,22.09,21.93,22.90,1.000
+territory,1000,0.451,"numba bitboard, all rows",65,259.53,259.02,264.98,0.085
+territory,1000,0.451,"numba bitboard, frontier rows",65,34.76,34.38,35.14,0.636
+territory,1000,0.451,python BFS (current fallback),25,6553.51,6483.00,6621.04,0.003
+territory,1000,0.451,rust BFS,65,18.60,18.35,19.69,1.188
+territory,1000,0.451,rust bitboard,65,32.63,32.32,33.25,0.677
+territory,1500,0.548,numba BFS (current),31,20.03,19.88,20.49,0.563
+territory,1500,0.548,"numba BFS, no modulo",31,11.27,11.14,11.55,1.000
+territory,1500,0.548,"numba bitboard, all rows",31,188.81,188.26,189.92,0.060
+territory,1500,0.548,"numba bitboard, frontier rows",31,19.46,19.24,20.04,0.579
+territory,1500,0.548,python BFS (current fallback),25,3679.53,3667.93,3788.91,0.003
+territory,1500,0.548,rust BFS,31,10.87,10.80,11.58,1.037
+territory,1500,0.548,rust bitboard,31,21.20,20.97,21.45,0.532

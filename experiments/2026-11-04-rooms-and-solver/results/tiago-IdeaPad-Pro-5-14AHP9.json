@@ -1,0 +1,6054 @@
+{
+ "riders": 14,
+ "lineup": "mixed",
+ "games": [
+  {
+   "game": 0,
+   "separation_turn": 681,
+   "end_turn": 1820,
+   "deaths": [
+    null,
+    1820,
+    359,
+    682,
+    288,
+    704,
+    267,
+    359,
+    992,
+    1352,
+    19,
+    80,
+    31,
+    44
+   ]
+  },
+  {
+   "game": 1,
+   "separation_turn": 400,
+   "end_turn": 1271,
+   "deaths": [
+    360,
+    951,
+    null,
+    141,
+    1212,
+    1271,
+    305,
+    149,
+    917,
+    287,
+    38,
+    111,
+    62,
+    64
+   ]
+  },
+  {
+   "game": 2,
+   "separation_turn": 760,
+   "end_turn": 954,
+   "deaths": [
+    741,
+    741,
+    507,
+    542,
+    954,
+    515,
+    880,
+    706,
+    98,
+    null,
+    107,
+    101,
+    99,
+    40
+   ]
+  },
+  {
+   "game": 3,
+   "separation_turn": 490,
+   "end_turn": 1888,
+   "deaths": [
+    280,
+    537,
+    280,
+    null,
+    1888,
+    1000,
+    435,
+    1199,
+    858,
+    402,
+    88,
+    14,
+    25,
+    133
+   ]
+  },
+  {
+   "game": 4,
+   "separation_turn": 420,
+   "end_turn": 1682,
+   "deaths": [
+    291,
+    1175,
+    856,
+    863,
+    712,
+    null,
+    728,
+    312,
+    1071,
+    1682,
+    63,
+    15,
+    65,
+    85
+   ]
+  },
+  {
+   "game": 5,
+   "separation_turn": 795,
+   "end_turn": 1768,
+   "deaths": [
+    null,
+    1768,
+    1152,
+    960,
+    388,
+    233,
+    1332,
+    1152,
+    796,
+    741,
+    44,
+    61,
+    44,
+    113
+   ]
+  },
+  {
+   "game": 6,
+   "separation_turn": 614,
+   "end_turn": 1461,
+   "deaths": [
+    536,
+    822,
+    91,
+    536,
+    124,
+    91,
+    1461,
+    327,
+    1415,
+    null,
+    70,
+    58,
+    118,
+    33
+   ]
+  },
+  {
+   "game": 7,
+   "separation_turn": 978,
+   "end_turn": 1910,
+   "deaths": [
+    979,
+    1685,
+    1042,
+    979,
+    312,
+    286,
+    362,
+    null,
+    362,
+    1910,
+    92,
+    55,
+    147,
+    14
+   ]
+  },
+  {
+   "game": 8,
+   "separation_turn": 1208,
+   "end_turn": 1972,
+   "deaths": [
+    1208,
+    543,
+    550,
+    993,
+    612,
+    1972,
+    null,
+    1208,
+    487,
+    666,
+    36,
+    90,
+    58,
+    85
+   ]
+  },
+  {
+   "game": 9,
+   "separation_turn": 1733,
+   "end_turn": 1752,
+   "deaths": [
+    156,
+    726,
+    211,
+    335,
+    628,
+    827,
+    null,
+    1752,
+    1747,
+    1067,
+    65,
+    22,
+    91,
+    65
+   ]
+  }
+ ],
+ "regions": [
+  {
+   "size": 3215,
+   "a": 1607,
+   "b": 1608,
+   "bound": 3214,
+   "chokes": 5,
+   "rooms": 1,
+   "corridor_cells": 5,
+   "room_sizes": [
+    3210
+   ],
+   "rooms_with_holes": 1,
+   "max_room_width": 46,
+   "game": 0,
+   "rider": 0,
+   "turn": 243,
+   "agent": "greedy_space",
+   "head": [
+    0,
+    107
+   ],
+   "index": 0,
+   "agent_used": 1577,
+   "agent_censored": true,
+   "fill": 3164,
+   "fill_lookahead": 3146,
+   "proof_cells": 1396,
+   "proof_proven": false,
+   "proof_seconds": 1.6023463619931135
+  },
+  {
+   "size": 416,
+   "a": 208,
+   "b": 208,
+   "bound": 416,
+   "chokes": 1,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    416
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 16,
+   "game": 0,
+   "rider": 5,
+   "turn": 287,
+   "agent": "greedy_space",
+   "head": [
+    102,
+    113
+   ],
+   "index": 1,
+   "agent_used": 416,
+   "agent_censored": false,
+   "fill": 416,
+   "fill_lookahead": 416,
+   "proof_cells": 416,
+   "proof_proven": true,
+   "proof_seconds": 0.0005933740030741319,
+   "fill_tree": 416,
+   "fill_tree_ms_per_move": 2.4475854519410998
+  },
+  {
+   "size": 2777,
+   "a": 1389,
+   "b": 1388,
+   "bound": 2777,
+   "chokes": 2,
+   "rooms": 1,
+   "corridor_cells": 2,
+   "room_sizes": [
+    2775
+   ],
+   "rooms_with_holes": 1,
+   "max_room_width": 63,
+   "game": 0,
+   "rider": 1,
+   "turn": 289,
+   "agent": "greedy_space",
+   "head": [
+    63,
+    50
+   ],
+   "index": 2,
+   "agent_used": 1530,
+   "agent_censored": false,
+   "fill": 2765,
+   "fill_lookahead": 2767,
+   "proof_cells": 1976,
+   "proof_proven": false,
+   "proof_seconds": 0.433645487006288
+  },
+  {
+   "size": 1062,
+   "a": 531,
+   "b": 531,
+   "bound": 1062,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    1062
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 15,
+   "game": 0,
+   "rider": 9,
+   "turn": 289,
+   "agent": "greedy_space",
+   "head": [
+    49,
+    108
+   ],
+   "index": 3,
+   "agent_used": 1062,
+   "agent_censored": false,
+   "fill": 1062,
+   "fill_lookahead": 1062,
+   "proof_cells": 1062,
+   "proof_proven": true,
+   "proof_seconds": 0.0032352080015698448,
+   "fill_tree": 1062,
+   "fill_tree_ms_per_move": 4.332051080976711
+  },
+  {
+   "size": 310,
+   "a": 155,
+   "b": 155,
+   "bound": 310,
+   "chokes": 1,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    310
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 5,
+   "game": 0,
+   "rider": 8,
+   "turn": 681,
+   "agent": "greedy_space",
+   "head": [
+    23,
+    73
+   ],
+   "index": 4,
+   "agent_used": 310,
+   "agent_censored": false,
+   "fill": 310,
+   "fill_lookahead": 310,
+   "proof_cells": 310,
+   "proof_proven": true,
+   "proof_seconds": 0.00027493000379763544,
+   "fill_tree": 310,
+   "fill_tree_ms_per_move": 1.1591087258327002
+  },
+  {
+   "size": 2,
+   "a": 1,
+   "b": 1,
+   "bound": 2,
+   "chokes": 1,
+   "rooms": 0,
+   "corridor_cells": 2,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "longest": 2,
+   "proven": true,
+   "longest_path": [
+    [
+     19,
+     114
+    ],
+    [
+     20,
+     114
+    ]
+   ],
+   "game": 1,
+   "rider": 10,
+   "turn": 35,
+   "agent": "safe_random",
+   "head": [
+    19,
+    113
+   ],
+   "index": 5,
+   "agent_used": 2,
+   "agent_censored": false,
+   "fill": 2,
+   "fill_lookahead": 2,
+   "proof_cells": 2,
+   "proof_proven": true,
+   "proof_seconds": 2.8750073397532105e-06,
+   "fill_tree": 2,
+   "fill_tree_ms_per_move": 0.618122001469601
+  },
+  {
+   "size": 3,
+   "a": 2,
+   "b": 1,
+   "bound": 3,
+   "chokes": 2,
+   "rooms": 0,
+   "corridor_cells": 3,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "longest": 3,
+   "proven": true,
+   "longest_path": [
+    [
+     64,
+     103
+    ],
+    [
+     64,
+     102
+    ],
+    [
+     64,
+     101
+    ]
+   ],
+   "game": 1,
+   "rider": 13,
+   "turn": 60,
+   "agent": "safe_random",
+   "head": [
+    64,
+    104
+   ],
+   "index": 6,
+   "agent_used": 3,
+   "agent_censored": false,
+   "fill": 3,
+   "fill_lookahead": 3,
+   "proof_cells": 3,
+   "proof_proven": true,
+   "proof_seconds": 2.4850014597177505e-06,
+   "fill_tree": 3,
+   "fill_tree_ms_per_move": 0.3716796685087805
+  },
+  {
+   "size": 7,
+   "a": 3,
+   "b": 4,
+   "bound": 6,
+   "chokes": 5,
+   "rooms": 0,
+   "corridor_cells": 7,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "longest": 6,
+   "proven": true,
+   "longest_path": [
+    [
+     114,
+     56
+    ],
+    [
+     113,
+     56
+    ],
+    [
+     112,
+     56
+    ],
+    [
+     112,
+     55
+    ],
+    [
+     112,
+     54
+    ],
+    [
+     112,
+     53
+    ]
+   ],
+   "game": 1,
+   "rider": 11,
+   "turn": 106,
+   "agent": "safe_random",
+   "head": [
+    115,
+    56
+   ],
+   "index": 7,
+   "agent_used": 4,
+   "agent_censored": false,
+   "fill": 6,
+   "fill_lookahead": 6,
+   "proof_cells": 6,
+   "proof_proven": true,
+   "proof_seconds": 3.287001163698733e-06,
+   "fill_tree": 6,
+   "fill_tree_ms_per_move": 0.21607316739391536
+  },
+  {
+   "size": 40,
+   "a": 20,
+   "b": 20,
+   "bound": 40,
+   "chokes": 39,
+   "rooms": 0,
+   "corridor_cells": 40,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "longest": 40,
+   "proven": true,
+   "longest_path": [
+    [
+     71,
+     23
+    ],
+    [
+     72,
+     23
+    ],
+    [
+     73,
+     23
+    ],
+    [
+     74,
+     23
+    ],
+    [
+     75,
+     23
+    ],
+    [
+     76,
+     23
+    ],
+    [
+     77,
+     23
+    ],
+    [
+     78,
+     23
+    ],
+    [
+     79,
+     23
+    ],
+    [
+     80,
+     23
+    ],
+    [
+     81,
+     23
+    ],
+    [
+     82,
+     23
+    ],
+    [
+     83,
+     23
+    ],
+    [
+     84,
+     23
+    ],
+    [
+     85,
+     23
+    ],
+    [
+     86,
+     23
+    ],
+    [
+     87,
+     23
+    ],
+    [
+     88,
+     23
+    ],
+    [
+     89,
+     23
+    ],
+    [
+     90,
+     23
+    ],
+    [
+     91,
+     23
+    ],
+    [
+     92,
+     23
+    ],
+    [
+     93,
+     23
+    ],
+    [
+     94,
+     23
+    ],
+    [
+     95,
+     23
+    ],
+    [
+     96,
+     23
+    ],
+    [
+     97,
+     23
+    ],
+    [
+     98,
+     23
+    ],
+    [
+     99,
+     23
+    ],
+    [
+     100,
+     23
+    ],
+    [
+     101,
+     23
+    ],
+    [
+     102,
+     23
+    ],
+    [
+     103,
+     23
+    ],
+    [
+     104,
+     23
+    ],
+    [
+     105,
+     23
+    ],
+    [
+     106,
+     23
+    ],
+    [
+     107,
+     23
+    ],
+    [
+     108,
+     23
+    ],
+    [
+     109,
+     23
+    ],
+    [
+     110,
+     23
+    ]
+   ],
+   "game": 1,
+   "rider": 7,
+   "turn": 108,
+   "agent": "greedy_space",
+   "head": [
+    70,
+    23
+   ],
+   "index": 8,
+   "agent_used": 40,
+   "agent_censored": false,
+   "fill": 40,
+   "fill_lookahead": 40,
+   "proof_cells": 40,
+   "proof_proven": true,
+   "proof_seconds": 7.21399555914104e-06,
+   "fill_tree": 40,
+   "fill_tree_ms_per_move": 0.10261682509735692
+  },
+  {
+   "size": 5,
+   "a": 3,
+   "b": 2,
+   "bound": 5,
+   "chokes": 4,
+   "rooms": 0,
+   "corridor_cells": 5,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "longest": 5,
+   "proven": true,
+   "longest_path": [
+    [
+     59,
+     90
+    ],
+    [
+     60,
+     90
+    ],
+    [
+     61,
+     90
+    ],
+    [
+     62,
+     90
+    ],
+    [
+     63,
+     90
+    ]
+   ],
+   "game": 1,
+   "rider": 3,
+   "turn": 135,
+   "agent": "greedy_space",
+   "head": [
+    58,
+    90
+   ],
+   "index": 9,
+   "agent_used": 5,
+   "agent_censored": false,
+   "fill": 5,
+   "fill_lookahead": 5,
+   "proof_cells": 5,
+   "proof_proven": true,
+   "proof_seconds": 2.874992787837982e-06,
+   "fill_tree": 5,
+   "fill_tree_ms_per_move": 0.23931539908517152
+  },
+  {
+   "size": 208,
+   "a": 104,
+   "b": 104,
+   "bound": 208,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    208
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 10,
+   "game": 1,
+   "rider": 0,
+   "turn": 151,
+   "agent": "greedy_space",
+   "head": [
+    50,
+    88
+   ],
+   "index": 10,
+   "agent_used": 208,
+   "agent_censored": false,
+   "fill": 208,
+   "fill_lookahead": 208,
+   "proof_cells": 208,
+   "proof_proven": true,
+   "proof_seconds": 0.00017010800365824252,
+   "fill_tree": 208,
+   "fill_tree_ms_per_move": 0.9042191009379726
+  },
+  {
+   "size": 1119,
+   "a": 560,
+   "b": 559,
+   "bound": 1119,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    1119
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 16,
+   "game": 1,
+   "rider": 5,
+   "turn": 151,
+   "agent": "greedy_space",
+   "head": [
+    11,
+    5
+   ],
+   "index": 11,
+   "agent_used": 1119,
+   "agent_censored": false,
+   "fill": 1119,
+   "fill_lookahead": 1119,
+   "proof_cells": 1119,
+   "proof_proven": true,
+   "proof_seconds": 0.0035417690087342635,
+   "fill_tree": 1119,
+   "fill_tree_ms_per_move": 4.598289741728254
+  },
+  {
+   "size": 1376,
+   "a": 688,
+   "b": 688,
+   "bound": 1376,
+   "chokes": 3,
+   "rooms": 1,
+   "corridor_cells": 3,
+   "room_sizes": [
+    1373
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 42,
+   "game": 1,
+   "rider": 8,
+   "turn": 223,
+   "agent": "greedy_space",
+   "head": [
+    6,
+    58
+   ],
+   "index": 12,
+   "agent_used": 693,
+   "agent_censored": false,
+   "fill": 693,
+   "fill_lookahead": 1373,
+   "proof_cells": 1332,
+   "proof_proven": false,
+   "proof_seconds": 0.6791528799949447,
+   "fill_tree": 1374,
+   "fill_tree_ms_per_move": 5.47435800000121
+  },
+  {
+   "size": 49,
+   "a": 25,
+   "b": 24,
+   "bound": 49,
+   "chokes": 48,
+   "rooms": 0,
+   "corridor_cells": 49,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "longest": 49,
+   "proven": true,
+   "longest_path": [
+    [
+     8,
+     125
+    ],
+    [
+     8,
+     124
+    ],
+    [
+     8,
+     123
+    ],
+    [
+     8,
+     122
+    ],
+    [
+     8,
+     121
+    ],
+    [
+     8,
+     120
+    ],
+    [
+     8,
+     119
+    ],
+    [
+     8,
+     118
+    ],
+    [
+     8,
+     117
+    ],
+    [
+     8,
+     116
+    ],
+    [
+     8,
+     115
+    ],
+    [
+     8,
+     114
+    ],
+    [
+     8,
+     113
+    ],
+    [
+     8,
+     112
+    ],
+    [
+     8,
+     111
+    ],
+    [
+     8,
+     110
+    ],
+    [
+     8,
+     109
+    ],
+    [
+     8,
+     108
+    ],
+    [
+     8,
+     107
+    ],
+    [
+     8,
+     106
+    ],
+    [
+     8,
+     105
+    ],
+    [
+     8,
+     104
+    ],
+    [
+     8,
+     103
+    ],
+    [
+     8,
+     102
+    ],
+    [
+     8,
+     101
+    ],
+    [
+     8,
+     100
+    ],
+    [
+     8,
+     99
+    ],
+    [
+     8,
+     98
+    ],
+    [
+     8,
+     97
+    ],
+    [
+     8,
+     96
+    ],
+    [
+     8,
+     95
+    ],
+    [
+     8,
+     94
+    ],
+    [
+     8,
+     93
+    ],
+    [
+     8,
+     92
+    ],
+    [
+     8,
+     91
+    ],
+    [
+     8,
+     90
+    ],
+    [
+     8,
+     89
+    ],
+    [
+     8,
+     88
+    ],
+    [
+     8,
+     87
+    ],
+    [
+     8,
+     86
+    ],
+    [
+     8,
+     85
+    ],
+    [
+     8,
+     84
+    ],
+    [
+     8,
+     83
+    ],
+    [
+     8,
+     82
+    ],
+    [
+     8,
+     81
+    ],
+    [
+     8,
+     80
+    ],
+    [
+     8,
+     79
+    ],
+    [
+     8,
+     78
+    ],
+    [
+     8,
+     77
+    ]
+   ],
+   "game": 1,
+   "rider": 6,
+   "turn": 255,
+   "agent": "greedy_space",
+   "head": [
+    8,
+    126
+   ],
+   "index": 13,
+   "agent_used": 49,
+   "agent_censored": false,
+   "fill": 49,
+   "fill_lookahead": 49,
+   "proof_cells": 49,
+   "proof_proven": true,
+   "proof_seconds": 1.0310002835467458e-05,
+   "fill_tree": 49,
+   "fill_tree_ms_per_move": 0.1081041430422504
+  },
+  {
+   "size": 1867,
+   "a": 934,
+   "b": 933,
+   "bound": 1867,
+   "chokes": 5,
+   "rooms": 1,
+   "corridor_cells": 4,
+   "room_sizes": [
+    1863
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 24,
+   "game": 1,
+   "rider": 2,
+   "turn": 286,
+   "agent": "greedy_space",
+   "head": [
+    7,
+    30
+   ],
+   "index": 14,
+   "agent_used": 985,
+   "agent_censored": true,
+   "fill": 1810,
+   "fill_lookahead": 1813,
+   "proof_cells": 1848,
+   "proof_proven": false,
+   "proof_seconds": 0.2705673840100644,
+   "fill_tree": 1861,
+   "fill_tree_ms_per_move": 7.6833215153137795
+  },
+  {
+   "size": 1310,
+   "a": 655,
+   "b": 655,
+   "bound": 1310,
+   "chokes": 3,
+   "rooms": 1,
+   "corridor_cells": 3,
+   "room_sizes": [
+    1307
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 25,
+   "game": 1,
+   "rider": 1,
+   "turn": 400,
+   "agent": "greedy_space",
+   "head": [
+    65,
+    19
+   ],
+   "index": 15,
+   "agent_used": 550,
+   "agent_censored": false,
+   "fill": 1305,
+   "fill_lookahead": 1301,
+   "proof_cells": 1294,
+   "proof_proven": false,
+   "proof_seconds": 0.19457133700780105,
+   "fill_tree": 1306,
+   "fill_tree_ms_per_move": 5.652168472430752
+  },
+  {
+   "size": 811,
+   "a": 406,
+   "b": 405,
+   "bound": 811,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    811
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 7,
+   "game": 1,
+   "rider": 4,
+   "turn": 400,
+   "agent": "greedy_space",
+   "head": [
+    67,
+    56
+   ],
+   "index": 16,
+   "agent_used": 811,
+   "agent_censored": false,
+   "fill": 811,
+   "fill_lookahead": 811,
+   "proof_cells": 811,
+   "proof_proven": true,
+   "proof_seconds": 0.001700529013760388,
+   "fill_tree": 811,
+   "fill_tree_ms_per_move": 3.2027974685402265
+  },
+  {
+   "size": 4,
+   "a": 2,
+   "b": 2,
+   "bound": 4,
+   "chokes": 1,
+   "rooms": 1,
+   "corridor_cells": 1,
+   "room_sizes": [
+    3
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 2,
+   "longest": 4,
+   "proven": true,
+   "longest_path": [
+    [
+     15,
+     115
+    ],
+    [
+     14,
+     115
+    ],
+    [
+     14,
+     116
+    ],
+    [
+     13,
+     116
+    ]
+   ],
+   "game": 2,
+   "rider": 8,
+   "turn": 94,
+   "agent": "greedy_space",
+   "head": [
+    15,
+    116
+   ],
+   "index": 17,
+   "agent_used": 3,
+   "agent_censored": false,
+   "fill": 4,
+   "fill_lookahead": 4,
+   "proof_cells": 4,
+   "proof_proven": true,
+   "proof_seconds": 3.1360104912891984e-06,
+   "fill_tree": 4,
+   "fill_tree_ms_per_move": 0.3651315018942114
+  },
+  {
+   "size": 1,
+   "a": 1,
+   "b": 0,
+   "bound": 1,
+   "chokes": 0,
+   "rooms": 0,
+   "corridor_cells": 1,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "longest": 1,
+   "proven": true,
+   "longest_path": [
+    [
+     109,
+     49
+    ]
+   ],
+   "game": 2,
+   "rider": 10,
+   "turn": 105,
+   "agent": "safe_random",
+   "head": [
+    110,
+    49
+   ],
+   "index": 18,
+   "agent_used": 1,
+   "agent_censored": false,
+   "fill": 1,
+   "fill_lookahead": 1,
+   "proof_cells": 1,
+   "proof_proven": true,
+   "proof_seconds": 2.935004886239767e-06,
+   "fill_tree": 1,
+   "fill_tree_ms_per_move": 1.089821002096869
+  },
+  {
+   "size": 1256,
+   "a": 629,
+   "b": 627,
+   "bound": 1255,
+   "chokes": 13,
+   "rooms": 3,
+   "corridor_cells": 9,
+   "room_sizes": [
+    1231,
+    12,
+    4
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 15,
+   "game": 2,
+   "rider": 4,
+   "turn": 142,
+   "agent": "greedy_space",
+   "head": [
+    71,
+    111
+   ],
+   "index": 19,
+   "agent_used": 811,
+   "agent_censored": false,
+   "fill": 1221,
+   "fill_lookahead": 1223,
+   "proof_cells": 1220,
+   "proof_proven": false,
+   "proof_seconds": 0.42097167699830607,
+   "fill_tree": 1243,
+   "fill_tree_ms_per_move": 5.105444049873454
+  },
+  {
+   "size": 1,
+   "a": 1,
+   "b": 0,
+   "bound": 1,
+   "chokes": 0,
+   "rooms": 0,
+   "corridor_cells": 1,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "longest": 1,
+   "proven": true,
+   "longest_path": [
+    [
+     60,
+     65
+    ]
+   ],
+   "game": 2,
+   "rider": 2,
+   "turn": 505,
+   "agent": "greedy_space",
+   "head": [
+    61,
+    65
+   ],
+   "index": 20,
+   "agent_used": 1,
+   "agent_censored": false,
+   "fill": 1,
+   "fill_lookahead": 1,
+   "proof_cells": 1,
+   "proof_proven": true,
+   "proof_seconds": 4.718996933661401e-06,
+   "fill_tree": 1,
+   "fill_tree_ms_per_move": 1.1951749911531806
+  },
+  {
+   "size": 36,
+   "a": 18,
+   "b": 18,
+   "bound": 36,
+   "chokes": 35,
+   "rooms": 0,
+   "corridor_cells": 36,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "longest": 36,
+   "proven": true,
+   "longest_path": [
+    [
+     62,
+     64
+    ],
+    [
+     63,
+     64
+    ],
+    [
+     64,
+     64
+    ],
+    [
+     65,
+     64
+    ],
+    [
+     66,
+     64
+    ],
+    [
+     67,
+     64
+    ],
+    [
+     68,
+     64
+    ],
+    [
+     69,
+     64
+    ],
+    [
+     70,
+     64
+    ],
+    [
+     71,
+     64
+    ],
+    [
+     72,
+     64
+    ],
+    [
+     73,
+     64
+    ],
+    [
+     74,
+     64
+    ],
+    [
+     75,
+     64
+    ],
+    [
+     76,
+     64
+    ],
+    [
+     77,
+     64
+    ],
+    [
+     78,
+     64
+    ],
+    [
+     79,
+     64
+    ],
+    [
+     80,
+     64
+    ],
+    [
+     81,
+     64
+    ],
+    [
+     82,
+     64
+    ],
+    [
+     83,
+     64
+    ],
+    [
+     84,
+     64
+    ],
+    [
+     85,
+     64
+    ],
+    [
+     86,
+     64
+    ],
+    [
+     87,
+     64
+    ],
+    [
+     88,
+     64
+    ],
+    [
+     89,
+     64
+    ],
+    [
+     90,
+     64
+    ],
+    [
+     91,
+     64
+    ],
+    [
+     92,
+     64
+    ],
+    [
+     93,
+     64
+    ],
+    [
+     94,
+     64
+    ],
+    [
+     95,
+     64
+    ],
+    [
+     96,
+     64
+    ],
+    [
+     97,
+     64
+    ]
+   ],
+   "game": 2,
+   "rider": 3,
+   "turn": 505,
+   "agent": "greedy_space",
+   "head": [
+    61,
+    64
+   ],
+   "index": 21,
+   "agent_used": 36,
+   "agent_censored": false,
+   "fill": 36,
+   "fill_lookahead": 36,
+   "proof_cells": 36,
+   "proof_proven": true,
+   "proof_seconds": 7.284004823304713e-06,
+   "fill_tree": 36,
+   "fill_tree_ms_per_move": 0.10547280544415116
+  },
+  {
+   "size": 6,
+   "a": 3,
+   "b": 3,
+   "bound": 6,
+   "chokes": 5,
+   "rooms": 0,
+   "corridor_cells": 6,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "longest": 6,
+   "proven": true,
+   "longest_path": [
+    [
+     60,
+     94
+    ],
+    [
+     60,
+     93
+    ],
+    [
+     60,
+     92
+    ],
+    [
+     60,
+     91
+    ],
+    [
+     60,
+     90
+    ],
+    [
+     60,
+     89
+    ]
+   ],
+   "game": 2,
+   "rider": 5,
+   "turn": 508,
+   "agent": "greedy_space",
+   "head": [
+    60,
+    95
+   ],
+   "index": 22,
+   "agent_used": 6,
+   "agent_censored": false,
+   "fill": 6,
+   "fill_lookahead": 6,
+   "proof_cells": 6,
+   "proof_proven": true,
+   "proof_seconds": 4.187997546978295e-06,
+   "fill_tree": 6,
+   "fill_tree_ms_per_move": 0.2083015012127968
+  },
+  {
+   "size": 17,
+   "a": 9,
+   "b": 8,
+   "bound": 17,
+   "chokes": 16,
+   "rooms": 0,
+   "corridor_cells": 17,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "longest": 17,
+   "proven": true,
+   "longest_path": [
+    [
+     80,
+     92
+    ],
+    [
+     79,
+     92
+    ],
+    [
+     78,
+     92
+    ],
+    [
+     77,
+     92
+    ],
+    [
+     76,
+     92
+    ],
+    [
+     75,
+     92
+    ],
+    [
+     74,
+     92
+    ],
+    [
+     73,
+     92
+    ],
+    [
+     72,
+     92
+    ],
+    [
+     71,
+     92
+    ],
+    [
+     70,
+     92
+    ],
+    [
+     69,
+     92
+    ],
+    [
+     68,
+     92
+    ],
+    [
+     67,
+     92
+    ],
+    [
+     66,
+     92
+    ],
+    [
+     65,
+     92
+    ],
+    [
+     64,
+     92
+    ]
+   ],
+   "game": 2,
+   "rider": 7,
+   "turn": 688,
+   "agent": "greedy_space",
+   "head": [
+    81,
+    92
+   ],
+   "index": 23,
+   "agent_used": 17,
+   "agent_censored": false,
+   "fill": 17,
+   "fill_lookahead": 17,
+   "proof_cells": 17,
+   "proof_proven": true,
+   "proof_seconds": 4.399000317789614e-06,
+   "fill_tree": 17,
+   "fill_tree_ms_per_move": 0.11129805866135832
+  },
+  {
+   "size": 119,
+   "a": 60,
+   "b": 59,
+   "bound": 119,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    119
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 3,
+   "game": 2,
+   "rider": 6,
+   "turn": 760,
+   "agent": "greedy_space",
+   "head": [
+    110,
+    127
+   ],
+   "index": 24,
+   "agent_used": 119,
+   "agent_censored": false,
+   "fill": 119,
+   "fill_lookahead": 119,
+   "proof_cells": 119,
+   "proof_proven": true,
+   "proof_seconds": 5.1269002142362297e-05,
+   "fill_tree": 119,
+   "fill_tree_ms_per_move": 0.4675576639187546
+  },
+  {
+   "size": 1521,
+   "a": 761,
+   "b": 760,
+   "bound": 1521,
+   "chokes": 3,
+   "rooms": 1,
+   "corridor_cells": 3,
+   "room_sizes": [
+    1518
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 21,
+   "game": 2,
+   "rider": 9,
+   "turn": 760,
+   "agent": "greedy_space",
+   "head": [
+    111,
+    1
+   ],
+   "index": 25,
+   "agent_used": 194,
+   "agent_censored": true,
+   "fill": 938,
+   "fill_lookahead": 1503,
+   "proof_cells": 898,
+   "proof_proven": false,
+   "proof_seconds": 0.35707099200226367,
+   "fill_tree": 1519,
+   "fill_tree_ms_per_move": 6.005482229752018
+  },
+  {
+   "size": 1,
+   "a": 1,
+   "b": 0,
+   "bound": 1,
+   "chokes": 0,
+   "rooms": 0,
+   "corridor_cells": 1,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "longest": 1,
+   "proven": true,
+   "longest_path": [
+    [
+     74,
+     96
+    ]
+   ],
+   "game": 3,
+   "rider": 12,
+   "turn": 23,
+   "agent": "safe_random",
+   "head": [
+    74,
+    95
+   ],
+   "index": 26,
+   "agent_used": 1,
+   "agent_censored": false,
+   "fill": 1,
+   "fill_lookahead": 1,
+   "proof_cells": 1,
+   "proof_proven": true,
+   "proof_seconds": 6.843009032309055e-06,
+   "fill_tree": 1,
+   "fill_tree_ms_per_move": 1.175215991679579
+  },
+  {
+   "size": 4,
+   "a": 2,
+   "b": 2,
+   "bound": 4,
+   "chokes": 1,
+   "rooms": 1,
+   "corridor_cells": 1,
+   "room_sizes": [
+    3
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 2,
+   "longest": 4,
+   "proven": true,
+   "longest_path": [
+    [
+     94,
+     12
+    ],
+    [
+     95,
+     12
+    ],
+    [
+     95,
+     13
+    ],
+    [
+     96,
+     13
+    ]
+   ],
+   "game": 3,
+   "rider": 10,
+   "turn": 85,
+   "agent": "safe_random",
+   "head": [
+    94,
+    13
+   ],
+   "index": 27,
+   "agent_used": 2,
+   "agent_censored": false,
+   "fill": 4,
+   "fill_lookahead": 4,
+   "proof_cells": 4,
+   "proof_proven": true,
+   "proof_seconds": 3.5170087357982993e-06,
+   "fill_tree": 4,
+   "fill_tree_ms_per_move": 0.3110922480118461
+  },
+  {
+   "size": 1968,
+   "a": 984,
+   "b": 984,
+   "bound": 1968,
+   "chokes": 1,
+   "rooms": 1,
+   "corridor_cells": 1,
+   "room_sizes": [
+    1967
+   ],
+   "rooms_with_holes": 1,
+   "max_room_width": 27,
+   "game": 3,
+   "rider": 5,
+   "turn": 127,
+   "agent": "greedy_space",
+   "head": [
+    100,
+    28
+   ],
+   "index": 28,
+   "agent_used": 872,
+   "agent_censored": false,
+   "fill": 1655,
+   "fill_lookahead": 1830,
+   "proof_cells": 1949,
+   "proof_proven": false,
+   "proof_seconds": 0.5303110960085178,
+   "fill_tree": 1968,
+   "fill_tree_ms_per_move": 8.235169408032924
+  },
+  {
+   "size": 73,
+   "a": 36,
+   "b": 37,
+   "bound": 72,
+   "chokes": 7,
+   "rooms": 2,
+   "corridor_cells": 4,
+   "room_sizes": [
+    63,
+    6
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 7,
+   "longest": 68,
+   "proven": true,
+   "longest_path": [
+    [
+     76,
+     70
+    ],
+    [
+     76,
+     71
+    ],
+    [
+     77,
+     71
+    ],
+    [
+     77,
+     72
+    ],
+    [
+     78,
+     72
+    ],
+    [
+     79,
+     72
+    ],
+    [
+     80,
+     72
+    ],
+    [
+     81,
+     72
+    ],
+    [
+     81,
+     71
+    ],
+    [
+     80,
+     71
+    ],
+    [
+     79,
+     71
+    ],
+    [
+     78,
+     71
+    ],
+    [
+     78,
+     70
+    ],
+    [
+     79,
+     70
+    ],
+    [
+     80,
+     70
+    ],
+    [
+     81,
+     70
+    ],
+    [
+     81,
+     69
+    ],
+    [
+     80,
+     69
+    ],
+    [
+     79,
+     69
+    ],
+    [
+     78,
+     69
+    ],
+    [
+     77,
+     69
+    ],
+    [
+     76,
+     69
+    ],
+    [
+     76,
+     68
+    ],
+    [
+     77,
+     68
+    ],
+    [
+     78,
+     68
+    ],
+    [
+     79,
+     68
+    ],
+    [
+     79,
+     67
+    ],
+    [
+     78,
+     67
+    ],
+    [
+     77,
+     67
+    ],
+    [
+     77,
+     66
+    ],
+    [
+     78,
+     66
+    ],
+    [
+     79,
+     66
+    ],
+    [
+     79,
+     65
+    ],
+    [
+     78,
+     65
+    ],
+    [
+     77,
+     65
+    ],
+    [
+     77,
+     64
+    ],
+    [
+     76,
+     64
+    ],
+    [
+     76,
+     63
+    ],
+    [
+     77,
+     63
+    ],
+    [
+     78,
+     63
+    ],
+    [
+     78,
+     64
+    ],
+    [
+     79,
+     64
+    ],
+    [
+     80,
+     64
+    ],
+    [
+     80,
+     65
+    ],
+    [
+     81,
+     65
+    ],
+    [
+     81,
+     64
+    ],
+    [
+     82,
+     64
+    ],
+    [
+     82,
+     63
+    ],
+    [
+     81,
+     63
+    ],
+    [
+     80,
+     63
+    ],
+    [
+     79,
+     63
+    ],
+    [
+     79,
+     62
+    ],
+    [
+     78,
+     62
+    ],
+    [
+     77,
+     62
+    ],
+    [
+     76,
+     62
+    ],
+    [
+     75,
+     62
+    ],
+    [
+     75,
+     61
+    ],
+    [
+     76,
+     61
+    ],
+    [
+     77,
+     61
+    ],
+    [
+     78,
+     61
+    ],
+    [
+     79,
+     61
+    ],
+    [
+     79,
+     60
+    ],
+    [
+     79,
+     59
+    ],
+    [
+     80,
+     59
+    ],
+    [
+     80,
+     60
+    ],
+    [
+     81,
+     60
+    ],
+    [
+     81,
+     59
+    ],
+    [
+     82,
+     59
+    ]
+   ],
+   "game": 3,
+   "rider": 13,
+   "turn": 128,
+   "agent": "safe_random",
+   "head": [
+    75,
+    70
+   ],
+   "index": 29,
+   "agent_used": 4,
+   "agent_censored": false,
+   "fill": 60,
+   "fill_lookahead": 62,
+   "proof_cells": 68,
+   "proof_proven": false,
+   "proof_seconds": 0.275931276002666,
+   "fill_tree": 68,
+   "fill_tree_ms_per_move": 0.3453480293340844
+  },
+  {
+   "size": 3253,
+   "a": 1627,
+   "b": 1626,
+   "bound": 3253,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    3253
+   ],
+   "rooms_with_holes": 1,
+   "max_room_width": 34,
+   "game": 3,
+   "rider": 3,
+   "turn": 169,
+   "agent": "greedy_space",
+   "head": [
+    39,
+    123
+   ],
+   "index": 30,
+   "agent_used": 1719,
+   "agent_censored": true,
+   "fill": 3253,
+   "fill_lookahead": 3253,
+   "proof_cells": 3251,
+   "proof_proven": false,
+   "proof_seconds": 1.7867961370066041
+  },
+  {
+   "size": 1123,
+   "a": 562,
+   "b": 561,
+   "bound": 1123,
+   "chokes": 10,
+   "rooms": 1,
+   "corridor_cells": 10,
+   "room_sizes": [
+    1113
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 19,
+   "game": 3,
+   "rider": 7,
+   "turn": 172,
+   "agent": "greedy_space",
+   "head": [
+    113,
+    47
+   ],
+   "index": 31,
+   "agent_used": 1026,
+   "agent_censored": false,
+   "fill": 1113,
+   "fill_lookahead": 1123,
+   "proof_cells": 1123,
+   "proof_proven": true,
+   "proof_seconds": 0.018779990990879014,
+   "fill_tree": 1123,
+   "fill_tree_ms_per_move": 4.87942859128334
+  },
+  {
+   "size": 1688,
+   "a": 844,
+   "b": 844,
+   "bound": 1688,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    1688
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 25,
+   "game": 3,
+   "rider": 4,
+   "turn": 231,
+   "agent": "greedy_space",
+   "head": [
+    87,
+    103
+   ],
+   "index": 32,
+   "agent_used": 1656,
+   "agent_censored": false,
+   "fill": 1688,
+   "fill_lookahead": 1688,
+   "proof_cells": 1688,
+   "proof_proven": true,
+   "proof_seconds": 0.00909328401030507,
+   "fill_tree": 1688,
+   "fill_tree_ms_per_move": 7.070814921798654
+  },
+  {
+   "size": 14,
+   "a": 7,
+   "b": 7,
+   "bound": 14,
+   "chokes": 13,
+   "rooms": 0,
+   "corridor_cells": 14,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "longest": 14,
+   "proven": true,
+   "longest_path": [
+    [
+     13,
+     95
+    ],
+    [
+     13,
+     94
+    ],
+    [
+     13,
+     93
+    ],
+    [
+     13,
+     92
+    ],
+    [
+     13,
+     91
+    ],
+    [
+     13,
+     90
+    ],
+    [
+     13,
+     89
+    ],
+    [
+     13,
+     88
+    ],
+    [
+     13,
+     87
+    ],
+    [
+     13,
+     86
+    ],
+    [
+     13,
+     85
+    ],
+    [
+     13,
+     84
+    ],
+    [
+     13,
+     83
+    ],
+    [
+     13,
+     82
+    ]
+   ],
+   "game": 3,
+   "rider": 9,
+   "turn": 387,
+   "agent": "greedy_space",
+   "head": [
+    13,
+    96
+   ],
+   "index": 33,
+   "agent_used": 14,
+   "agent_censored": false,
+   "fill": 14,
+   "fill_lookahead": 14,
+   "proof_cells": 14,
+   "proof_proven": true,
+   "proof_seconds": 3.6869896575808525e-06,
+   "fill_tree": 14,
+   "fill_tree_ms_per_move": 0.1368423566288714
+  },
+  {
+   "size": 46,
+   "a": 23,
+   "b": 23,
+   "bound": 46,
+   "chokes": 45,
+   "rooms": 0,
+   "corridor_cells": 46,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "longest": 46,
+   "proven": true,
+   "longest_path": [
+    [
+     9,
+     85
+    ],
+    [
+     8,
+     85
+    ],
+    [
+     7,
+     85
+    ],
+    [
+     6,
+     85
+    ],
+    [
+     5,
+     85
+    ],
+    [
+     4,
+     85
+    ],
+    [
+     3,
+     85
+    ],
+    [
+     2,
+     85
+    ],
+    [
+     1,
+     85
+    ],
+    [
+     0,
+     85
+    ],
+    [
+     127,
+     85
+    ],
+    [
+     126,
+     85
+    ],
+    [
+     125,
+     85
+    ],
+    [
+     124,
+     85
+    ],
+    [
+     123,
+     85
+    ],
+    [
+     122,
+     85
+    ],
+    [
+     121,
+     85
+    ],
+    [
+     120,
+     85
+    ],
+    [
+     119,
+     85
+    ],
+    [
+     118,
+     85
+    ],
+    [
+     117,
+     85
+    ],
+    [
+     116,
+     85
+    ],
+    [
+     115,
+     85
+    ],
+    [
+     114,
+     85
+    ],
+    [
+     113,
+     85
+    ],
+    [
+     112,
+     85
+    ],
+    [
+     111,
+     85
+    ],
+    [
+     110,
+     85
+    ],
+    [
+     109,
+     85
+    ],
+    [
+     108,
+     85
+    ],
+    [
+     107,
+     85
+    ],
+    [
+     106,
+     85
+    ],
+    [
+     105,
+     85
+    ],
+    [
+     104,
+     85
+    ],
+    [
+     103,
+     85
+    ],
+    [
+     102,
+     85
+    ],
+    [
+     101,
+     85
+    ],
+    [
+     100,
+     85
+    ],
+    [
+     99,
+     85
+    ],
+    [
+     98,
+     85
+    ],
+    [
+     97,
+     85
+    ],
+    [
+     96,
+     85
+    ],
+    [
+     95,
+     85
+    ],
+    [
+     94,
+     85
+    ],
+    [
+     93,
+     85
+    ],
+    [
+     92,
+     85
+    ]
+   ],
+   "game": 3,
+   "rider": 1,
+   "turn": 490,
+   "agent": "greedy_space",
+   "head": [
+    10,
+    85
+   ],
+   "index": 34,
+   "agent_used": 46,
+   "agent_censored": false,
+   "fill": 46,
+   "fill_lookahead": 46,
+   "proof_cells": 46,
+   "proof_proven": true,
+   "proof_seconds": 7.905997335910797e-06,
+   "fill_tree": 46,
+   "fill_tree_ms_per_move": 0.10567941290387155
+  },
+  {
+   "size": 367,
+   "a": 184,
+   "b": 183,
+   "bound": 367,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    367
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 8,
+   "game": 3,
+   "rider": 8,
+   "turn": 490,
+   "agent": "greedy_space",
+   "head": [
+    10,
+    87
+   ],
+   "index": 35,
+   "agent_used": 367,
+   "agent_censored": false,
+   "fill": 367,
+   "fill_lookahead": 367,
+   "proof_cells": 367,
+   "proof_proven": true,
+   "proof_seconds": 0.00041719499859027565,
+   "fill_tree": 367,
+   "fill_tree_ms_per_move": 1.4957592070669858
+  },
+  {
+   "size": 1,
+   "a": 1,
+   "b": 0,
+   "bound": 1,
+   "chokes": 0,
+   "rooms": 0,
+   "corridor_cells": 1,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "longest": 1,
+   "proven": true,
+   "longest_path": [
+    [
+     27,
+     42
+    ]
+   ],
+   "game": 4,
+   "rider": 13,
+   "turn": 83,
+   "agent": "safe_random",
+   "head": [
+    27,
+    41
+   ],
+   "index": 36,
+   "agent_used": 1,
+   "agent_censored": false,
+   "fill": 1,
+   "fill_lookahead": 1,
+   "proof_cells": 1,
+   "proof_proven": true,
+   "proof_seconds": 3.0759983928874135e-06,
+   "fill_tree": 1,
+   "fill_tree_ms_per_move": 1.181257001007907
+  },
+  {
+   "size": 720,
+   "a": 360,
+   "b": 360,
+   "bound": 720,
+   "chokes": 1,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    720
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 16,
+   "game": 4,
+   "rider": 3,
+   "turn": 142,
+   "agent": "greedy_space",
+   "head": [
+    119,
+    82
+   ],
+   "index": 37,
+   "agent_used": 720,
+   "agent_censored": false,
+   "fill": 720,
+   "fill_lookahead": 720,
+   "proof_cells": 720,
+   "proof_proven": true,
+   "proof_seconds": 0.001553666006657295,
+   "fill_tree": 720,
+   "fill_tree_ms_per_move": 3.012531387503259
+  },
+  {
+   "size": 560,
+   "a": 280,
+   "b": 280,
+   "bound": 560,
+   "chokes": 1,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    560
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 7,
+   "game": 4,
+   "rider": 4,
+   "turn": 151,
+   "agent": "greedy_space",
+   "head": [
+    0,
+    82
+   ],
+   "index": 38,
+   "agent_used": 560,
+   "agent_censored": false,
+   "fill": 560,
+   "fill_lookahead": 560,
+   "proof_cells": 560,
+   "proof_proven": true,
+   "proof_seconds": 0.0008172560046659783,
+   "fill_tree": 560,
+   "fill_tree_ms_per_move": 2.1326347232128944
+  },
+  {
+   "size": 572,
+   "a": 287,
+   "b": 285,
+   "bound": 571,
+   "chokes": 1,
+   "rooms": 1,
+   "corridor_cells": 1,
+   "room_sizes": [
+    571
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 7,
+   "game": 4,
+   "rider": 6,
+   "turn": 196,
+   "agent": "greedy_space",
+   "head": [
+    100,
+    28
+   ],
+   "index": 39,
+   "agent_used": 531,
+   "agent_censored": false,
+   "fill": 569,
+   "fill_lookahead": 565,
+   "proof_cells": 126,
+   "proof_proven": false,
+   "proof_seconds": 0.26686213600623887,
+   "fill_tree": 570,
+   "fill_tree_ms_per_move": 2.3497187648899853
+  },
+  {
+   "size": 1119,
+   "a": 559,
+   "b": 560,
+   "bound": 1118,
+   "chokes": 4,
+   "rooms": 1,
+   "corridor_cells": 3,
+   "room_sizes": [
+    1116
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 15,
+   "game": 4,
+   "rider": 2,
+   "turn": 239,
+   "agent": "greedy_space",
+   "head": [
+    104,
+    2
+   ],
+   "index": 40,
+   "agent_used": 616,
+   "agent_censored": false,
+   "fill": 862,
+   "fill_lookahead": 1004,
+   "proof_cells": 1114,
+   "proof_proven": false,
+   "proof_seconds": 1.4502286490023835,
+   "fill_tree": 1114,
+   "fill_tree_ms_per_move": 4.307037596945079
+  },
+  {
+   "size": 72,
+   "a": 36,
+   "b": 36,
+   "bound": 72,
+   "chokes": 9,
+   "rooms": 1,
+   "corridor_cells": 8,
+   "room_sizes": [
+    64
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 2,
+   "longest": 72,
+   "proven": true,
+   "longest_path": [
+    [
+     103,
+     3
+    ],
+    [
+     103,
+     4
+    ],
+    [
+     103,
+     5
+    ],
+    [
+     103,
+     6
+    ],
+    [
+     103,
+     7
+    ],
+    [
+     103,
+     8
+    ],
+    [
+     103,
+     9
+    ],
+    [
+     103,
+     10
+    ],
+    [
+     103,
+     11
+    ],
+    [
+     102,
+     11
+    ],
+    [
+     102,
+     12
+    ],
+    [
+     102,
+     13
+    ],
+    [
+     102,
+     14
+    ],
+    [
+     102,
+     15
+    ],
+    [
+     102,
+     16
+    ],
+    [
+     102,
+     17
+    ],
+    [
+     102,
+     18
+    ],
+    [
+     102,
+     19
+    ],
+    [
+     102,
+     20
+    ],
+    [
+     102,
+     21
+    ],
+    [
+     102,
+     22
+    ],
+    [
+     102,
+     23
+    ],
+    [
+     102,
+     24
+    ],
+    [
+     102,
+     25
+    ],
+    [
+     102,
+     26
+    ],
+    [
+     102,
+     27
+    ],
+    [
+     102,
+     28
+    ],
+    [
+     102,
+     29
+    ],
+    [
+     102,
+     30
+    ],
+    [
+     102,
+     31
+    ],
+    [
+     102,
+     32
+    ],
+    [
+     102,
+     33
+    ],
+    [
+     102,
+     34
+    ],
+    [
+     102,
+     35
+    ],
+    [
+     102,
+     36
+    ],
+    [
+     102,
+     37
+    ],
+    [
+     102,
+     38
+    ],
+    [
+     102,
+     39
+    ],
+    [
+     102,
+     40
+    ],
+    [
+     102,
+     41
+    ],
+    [
+     102,
+     42
+    ],
+    [
+     103,
+     42
+    ],
+    [
+     103,
+     41
+    ],
+    [
+     103,
+     40
+    ],
+    [
+     103,
+     39
+    ],
+    [
+     103,
+     38
+    ],
+    [
+     103,
+     37
+    ],
+    [
+     103,
+     36
+    ],
+    [
+     103,
+     35
+    ],
+    [
+     103,
+     34
+    ],
+    [
+     103,
+     33
+    ],
+    [
+     103,
+     32
+    ],
+    [
+     103,
+     31
+    ],
+    [
+     103,
+     30
+    ],
+    [
+     103,
+     29
+    ],
+    [
+     103,
+     28
+    ],
+    [
+     103,
+     27
+    ],
+    [
+     103,
+     26
+    ],
+    [
+     103,
+     25
+    ],
+    [
+     103,
+     24
+    ],
+    [
+     103,
+     23
+    ],
+    [
+     103,
+     22
+    ],
+    [
+     103,
+     21
+    ],
+    [
+     103,
+     20
+    ],
+    [
+     103,
+     19
+    ],
+    [
+     103,
+     18
+    ],
+    [
+     103,
+     17
+    ],
+    [
+     103,
+     16
+    ],
+    [
+     103,
+     15
+    ],
+    [
+     103,
+     14
+    ],
+    [
+     103,
+     13
+    ],
+    [
+     103,
+     12
+    ]
+   ],
+   "game": 4,
+   "rider": 7,
+   "turn": 239,
+   "agent": "greedy_space",
+   "head": [
+    103,
+    2
+   ],
+   "index": 41,
+   "agent_used": 72,
+   "agent_censored": false,
+   "fill": 72,
+   "fill_lookahead": 72,
+   "proof_cells": 72,
+   "proof_proven": true,
+   "proof_seconds": 2.2163003450259566e-05,
+   "fill_tree": 72,
+   "fill_tree_ms_per_move": 0.218459375092708
+  },
+  {
+   "size": 803,
+   "a": 402,
+   "b": 401,
+   "bound": 803,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    803
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 19,
+   "game": 4,
+   "rider": 8,
+   "turn": 267,
+   "agent": "greedy_space",
+   "head": [
+    44,
+    15
+   ],
+   "index": 42,
+   "agent_used": 803,
+   "agent_censored": false,
+   "fill": 803,
+   "fill_lookahead": 803,
+   "proof_cells": 803,
+   "proof_proven": true,
+   "proof_seconds": 0.0021668279950972646,
+   "fill_tree": 803,
+   "fill_tree_ms_per_move": 3.371347239108206
+  },
+  {
+   "size": 13,
+   "a": 7,
+   "b": 6,
+   "bound": 13,
+   "chokes": 12,
+   "rooms": 0,
+   "corridor_cells": 13,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "longest": 13,
+   "proven": true,
+   "longest_path": [
+    [
+     74,
+     69
+    ],
+    [
+     74,
+     68
+    ],
+    [
+     74,
+     67
+    ],
+    [
+     74,
+     66
+    ],
+    [
+     74,
+     65
+    ],
+    [
+     74,
+     64
+    ],
+    [
+     74,
+     63
+    ],
+    [
+     74,
+     62
+    ],
+    [
+     74,
+     61
+    ],
+    [
+     74,
+     60
+    ],
+    [
+     74,
+     59
+    ],
+    [
+     74,
+     58
+    ],
+    [
+     74,
+     57
+    ]
+   ],
+   "game": 4,
+   "rider": 0,
+   "turn": 277,
+   "agent": "greedy_space",
+   "head": [
+    74,
+    70
+   ],
+   "index": 43,
+   "agent_used": 13,
+   "agent_censored": false,
+   "fill": 13,
+   "fill_lookahead": 13,
+   "proof_cells": 13,
+   "proof_proven": true,
+   "proof_seconds": 3.746987204067409e-06,
+   "fill_tree": 13,
+   "fill_tree_ms_per_move": 0.14694646121754956
+  },
+  {
+   "size": 2147,
+   "a": 1074,
+   "b": 1073,
+   "bound": 2147,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    2147
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 23,
+   "game": 4,
+   "rider": 9,
+   "turn": 277,
+   "agent": "greedy_space",
+   "head": [
+    75,
+    70
+   ],
+   "index": 44,
+   "agent_used": 1404,
+   "agent_censored": false,
+   "fill": 2147,
+   "fill_lookahead": 2147,
+   "proof_cells": 2145,
+   "proof_proven": false,
+   "proof_seconds": 0.6653048470034264
+  },
+  {
+   "size": 1015,
+   "a": 508,
+   "b": 507,
+   "bound": 1015,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    1015
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 9,
+   "game": 4,
+   "rider": 1,
+   "turn": 420,
+   "agent": "greedy_space",
+   "head": [
+    1,
+    119
+   ],
+   "index": 45,
+   "agent_used": 754,
+   "agent_censored": false,
+   "fill": 1014,
+   "fill_lookahead": 1014,
+   "proof_cells": 1015,
+   "proof_proven": true,
+   "proof_seconds": 0.005351128012989648,
+   "fill_tree": 1015,
+   "fill_tree_ms_per_move": 4.022732593108822
+  },
+  {
+   "size": 2989,
+   "a": 1495,
+   "b": 1494,
+   "bound": 2989,
+   "chokes": 10,
+   "rooms": 1,
+   "corridor_cells": 10,
+   "room_sizes": [
+    2979
+   ],
+   "rooms_with_holes": 1,
+   "max_room_width": 31,
+   "game": 4,
+   "rider": 5,
+   "turn": 420,
+   "agent": "greedy_space",
+   "head": [
+    12,
+    125
+   ],
+   "index": 46,
+   "agent_used": 1262,
+   "agent_censored": true,
+   "fill": 2833,
+   "fill_lookahead": 2917,
+   "proof_cells": 2516,
+   "proof_proven": false,
+   "proof_seconds": 0.22588229800749104
+  },
+  {
+   "size": 1023,
+   "a": 512,
+   "b": 511,
+   "bound": 1023,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    1023
+   ],
+   "rooms_with_holes": 1,
+   "max_room_width": 8,
+   "game": 5,
+   "rider": 2,
+   "turn": 128,
+   "agent": "greedy_space",
+   "head": [
+    1,
+    56
+   ],
+   "index": 47,
+   "agent_used": 1023,
+   "agent_censored": false,
+   "fill": 1023,
+   "fill_lookahead": 1023,
+   "proof_cells": 1023,
+   "proof_proven": true,
+   "proof_seconds": 0.002921852996223606,
+   "fill_tree": 1023,
+   "fill_tree_ms_per_move": 4.136916360701662
+  },
+  {
+   "size": 1023,
+   "a": 512,
+   "b": 511,
+   "bound": 1023,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    1023
+   ],
+   "rooms_with_holes": 1,
+   "max_room_width": 8,
+   "game": 5,
+   "rider": 7,
+   "turn": 128,
+   "agent": "greedy_space",
+   "head": [
+    85,
+    49
+   ],
+   "index": 48,
+   "agent_used": 1023,
+   "agent_censored": false,
+   "fill": 1023,
+   "fill_lookahead": 1023,
+   "proof_cells": 1023,
+   "proof_proven": true,
+   "proof_seconds": 0.0029489659937098622,
+   "fill_tree": 1023,
+   "fill_tree_ms_per_move": 4.078722824050657
+  },
+  {
+   "size": 1132,
+   "a": 566,
+   "b": 566,
+   "bound": 1132,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    1132
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 15,
+   "game": 5,
+   "rider": 6,
+   "turn": 199,
+   "agent": "greedy_space",
+   "head": [
+    55,
+    8
+   ],
+   "index": 49,
+   "agent_used": 1132,
+   "agent_censored": false,
+   "fill": 1132,
+   "fill_lookahead": 1132,
+   "proof_cells": 1132,
+   "proof_proven": true,
+   "proof_seconds": 0.07513367298815865,
+   "fill_tree": 1132,
+   "fill_tree_ms_per_move": 4.619882066265491
+  },
+  {
+   "size": 308,
+   "a": 155,
+   "b": 153,
+   "bound": 307,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    308
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 13,
+   "game": 5,
+   "rider": 4,
+   "turn": 208,
+   "agent": "greedy_space",
+   "head": [
+    94,
+    90
+   ],
+   "index": 50,
+   "agent_used": 179,
+   "agent_censored": false,
+   "fill": 307,
+   "fill_lookahead": 307,
+   "proof_cells": 307,
+   "proof_proven": true,
+   "proof_seconds": 0.0011649460066109896,
+   "fill_tree": 307,
+   "fill_tree_ms_per_move": 1.1737175732896532
+  },
+  {
+   "size": 3116,
+   "a": 1559,
+   "b": 1557,
+   "bound": 3115,
+   "chokes": 2,
+   "rooms": 1,
+   "corridor_cells": 2,
+   "room_sizes": [
+    3114
+   ],
+   "rooms_with_holes": 1,
+   "max_room_width": 26,
+   "game": 5,
+   "rider": 0,
+   "turn": 225,
+   "agent": "greedy_space",
+   "head": [
+    82,
+    19
+   ],
+   "index": 51,
+   "agent_used": 1543,
+   "agent_censored": true,
+   "fill": 3078,
+   "fill_lookahead": 3032,
+   "proof_cells": 842,
+   "proof_proven": false,
+   "proof_seconds": 0.327698359003989
+  },
+  {
+   "size": 7,
+   "a": 4,
+   "b": 3,
+   "bound": 7,
+   "chokes": 6,
+   "rooms": 0,
+   "corridor_cells": 7,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "longest": 7,
+   "proven": true,
+   "longest_path": [
+    [
+     82,
+     21
+    ],
+    [
+     81,
+     21
+    ],
+    [
+     80,
+     21
+    ],
+    [
+     79,
+     21
+    ],
+    [
+     78,
+     21
+    ],
+    [
+     77,
+     21
+    ],
+    [
+     76,
+     21
+    ]
+   ],
+   "game": 5,
+   "rider": 5,
+   "turn": 225,
+   "agent": "greedy_space",
+   "head": [
+    83,
+    21
+   ],
+   "index": 52,
+   "agent_used": 7,
+   "agent_censored": false,
+   "fill": 7,
+   "fill_lookahead": 7,
+   "proof_cells": 7,
+   "proof_proven": true,
+   "proof_seconds": 4.488989361561835e-06,
+   "fill_tree": 7,
+   "fill_tree_ms_per_move": 0.21983371490413056
+  },
+  {
+   "size": 1608,
+   "a": 804,
+   "b": 804,
+   "bound": 1608,
+   "chokes": 3,
+   "rooms": 1,
+   "corridor_cells": 3,
+   "room_sizes": [
+    1605
+   ],
+   "rooms_with_holes": 1,
+   "max_room_width": 17,
+   "game": 5,
+   "rider": 1,
+   "turn": 640,
+   "agent": "greedy_space",
+   "head": [
+    18,
+    90
+   ],
+   "index": 53,
+   "agent_used": 1127,
+   "agent_censored": false,
+   "fill": 1587,
+   "fill_lookahead": 1597,
+   "proof_cells": 1037,
+   "proof_proven": false,
+   "proof_seconds": 0.17213215499941725,
+   "fill_tree": 1599,
+   "fill_tree_ms_per_move": 6.193389974353154
+  },
+  {
+   "size": 100,
+   "a": 50,
+   "b": 50,
+   "bound": 100,
+   "chokes": 99,
+   "rooms": 0,
+   "corridor_cells": 100,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "game": 5,
+   "rider": 9,
+   "turn": 640,
+   "agent": "greedy_space",
+   "head": [
+    16,
+    90
+   ],
+   "index": 54,
+   "agent_used": 100,
+   "agent_censored": false,
+   "fill": 100,
+   "fill_lookahead": 100,
+   "proof_cells": 100,
+   "proof_proven": true,
+   "proof_seconds": 2.1931991796009243e-05,
+   "fill_tree": 100,
+   "fill_tree_ms_per_move": 0.15154477005125955
+  },
+  {
+   "size": 164,
+   "a": 82,
+   "b": 82,
+   "bound": 164,
+   "chokes": 1,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    164
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 2,
+   "game": 5,
+   "rider": 3,
+   "turn": 795,
+   "agent": "greedy_space",
+   "head": [
+    100,
+    113
+   ],
+   "index": 55,
+   "agent_used": 164,
+   "agent_censored": false,
+   "fill": 164,
+   "fill_lookahead": 164,
+   "proof_cells": 164,
+   "proof_proven": true,
+   "proof_seconds": 7.568600995000452e-05,
+   "fill_tree": 164,
+   "fill_tree_ms_per_move": 0.3932559390328029
+  },
+  {
+   "size": 16,
+   "a": 8,
+   "b": 8,
+   "bound": 16,
+   "chokes": 8,
+   "rooms": 1,
+   "corridor_cells": 9,
+   "room_sizes": [
+    7
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 3,
+   "longest": 10,
+   "proven": true,
+   "longest_path": [
+    [
+     97,
+     121
+    ],
+    [
+     97,
+     120
+    ],
+    [
+     98,
+     120
+    ],
+    [
+     98,
+     119
+    ],
+    [
+     97,
+     119
+    ],
+    [
+     97,
+     118
+    ],
+    [
+     97,
+     117
+    ],
+    [
+     96,
+     117
+    ],
+    [
+     96,
+     116
+    ],
+    [
+     96,
+     115
+    ]
+   ],
+   "game": 6,
+   "rider": 10,
+   "turn": 63,
+   "agent": "safe_random",
+   "head": [
+    98,
+    121
+   ],
+   "index": 56,
+   "agent_used": 6,
+   "agent_censored": false,
+   "fill": 10,
+   "fill_lookahead": 10,
+   "proof_cells": 10,
+   "proof_proven": true,
+   "proof_seconds": 8.365997928194702e-06,
+   "fill_tree": 10,
+   "fill_tree_ms_per_move": 0.21095569973113015
+  },
+  {
+   "size": 219,
+   "a": 110,
+   "b": 109,
+   "bound": 219,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    219
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 7,
+   "game": 6,
+   "rider": 7,
+   "turn": 107,
+   "agent": "greedy_space",
+   "head": [
+    116,
+    88
+   ],
+   "index": 57,
+   "agent_used": 219,
+   "agent_censored": false,
+   "fill": 219,
+   "fill_lookahead": 219,
+   "proof_cells": 219,
+   "proof_proven": true,
+   "proof_seconds": 0.00016114101163111627,
+   "fill_tree": 219,
+   "fill_tree_ms_per_move": 0.8604977990619702
+  },
+  {
+   "size": 8,
+   "a": 4,
+   "b": 4,
+   "bound": 8,
+   "chokes": 1,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    8
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 3,
+   "longest": 8,
+   "proven": true,
+   "longest_path": [
+    [
+     121,
+     48
+    ],
+    [
+     122,
+     48
+    ],
+    [
+     122,
+     47
+    ],
+    [
+     121,
+     47
+    ],
+    [
+     120,
+     47
+    ],
+    [
+     120,
+     46
+    ],
+    [
+     121,
+     46
+    ],
+    [
+     122,
+     46
+    ]
+   ],
+   "game": 6,
+   "rider": 12,
+   "turn": 111,
+   "agent": "safe_random",
+   "head": [
+    121,
+    49
+   ],
+   "index": 58,
+   "agent_used": 6,
+   "agent_censored": false,
+   "fill": 8,
+   "fill_lookahead": 8,
+   "proof_cells": 8,
+   "proof_proven": true,
+   "proof_seconds": 4.509012796916068e-06,
+   "fill_tree": 8,
+   "fill_tree_ms_per_move": 0.24242362451332156
+  },
+  {
+   "size": 551,
+   "a": 276,
+   "b": 275,
+   "bound": 551,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    551
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 8,
+   "game": 6,
+   "rider": 1,
+   "turn": 296,
+   "agent": "greedy_space",
+   "head": [
+    15,
+    32
+   ],
+   "index": 59,
+   "agent_used": 525,
+   "agent_censored": false,
+   "fill": 551,
+   "fill_lookahead": 551,
+   "proof_cells": 551,
+   "proof_proven": true,
+   "proof_seconds": 0.0008565210009692237,
+   "fill_tree": 551,
+   "fill_tree_ms_per_move": 2.1392040199694393
+  },
+  {
+   "size": 2218,
+   "a": 1109,
+   "b": 1109,
+   "bound": 2218,
+   "chokes": 2,
+   "rooms": 1,
+   "corridor_cells": 2,
+   "room_sizes": [
+    2216
+   ],
+   "rooms_with_holes": 1,
+   "max_room_width": 44,
+   "game": 6,
+   "rider": 6,
+   "turn": 296,
+   "agent": "greedy_space",
+   "head": [
+    23,
+    59
+   ],
+   "index": 60,
+   "agent_used": 1164,
+   "agent_censored": false,
+   "fill": 2216,
+   "fill_lookahead": 2214,
+   "proof_cells": 2215,
+   "proof_proven": false,
+   "proof_seconds": 0.9251827660045819
+  },
+  {
+   "size": 46,
+   "a": 23,
+   "b": 23,
+   "bound": 46,
+   "chokes": 45,
+   "rooms": 0,
+   "corridor_cells": 46,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "longest": 46,
+   "proven": true,
+   "longest_path": [
+    [
+     83,
+     20
+    ],
+    [
+     83,
+     19
+    ],
+    [
+     83,
+     18
+    ],
+    [
+     83,
+     17
+    ],
+    [
+     83,
+     16
+    ],
+    [
+     83,
+     15
+    ],
+    [
+     83,
+     14
+    ],
+    [
+     83,
+     13
+    ],
+    [
+     83,
+     12
+    ],
+    [
+     83,
+     11
+    ],
+    [
+     83,
+     10
+    ],
+    [
+     83,
+     9
+    ],
+    [
+     83,
+     8
+    ],
+    [
+     83,
+     7
+    ],
+    [
+     83,
+     6
+    ],
+    [
+     83,
+     5
+    ],
+    [
+     83,
+     4
+    ],
+    [
+     83,
+     3
+    ],
+    [
+     83,
+     2
+    ],
+    [
+     83,
+     1
+    ],
+    [
+     83,
+     0
+    ],
+    [
+     83,
+     127
+    ],
+    [
+     83,
+     126
+    ],
+    [
+     83,
+     125
+    ],
+    [
+     83,
+     124
+    ],
+    [
+     83,
+     123
+    ],
+    [
+     83,
+     122
+    ],
+    [
+     83,
+     121
+    ],
+    [
+     83,
+     120
+    ],
+    [
+     83,
+     119
+    ],
+    [
+     83,
+     118
+    ],
+    [
+     83,
+     117
+    ],
+    [
+     83,
+     116
+    ],
+    [
+     83,
+     115
+    ],
+    [
+     83,
+     114
+    ],
+    [
+     83,
+     113
+    ],
+    [
+     83,
+     112
+    ],
+    [
+     83,
+     111
+    ],
+    [
+     83,
+     110
+    ],
+    [
+     83,
+     109
+    ],
+    [
+     83,
+     108
+    ],
+    [
+     83,
+     107
+    ],
+    [
+     83,
+     106
+    ],
+    [
+     83,
+     105
+    ],
+    [
+     83,
+     104
+    ],
+    [
+     83,
+     103
+    ]
+   ],
+   "game": 6,
+   "rider": 0,
+   "turn": 489,
+   "agent": "greedy_space",
+   "head": [
+    83,
+    21
+   ],
+   "index": 61,
+   "agent_used": 46,
+   "agent_censored": false,
+   "fill": 46,
+   "fill_lookahead": 46,
+   "proof_cells": 46,
+   "proof_proven": true,
+   "proof_seconds": 5.967500328551978e-05,
+   "fill_tree": 46,
+   "fill_tree_ms_per_move": 0.1113821522069528
+  },
+  {
+   "size": 46,
+   "a": 23,
+   "b": 23,
+   "bound": 46,
+   "chokes": 45,
+   "rooms": 0,
+   "corridor_cells": 46,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "longest": 46,
+   "proven": true,
+   "longest_path": [
+    [
+     82,
+     23
+    ],
+    [
+     82,
+     24
+    ],
+    [
+     82,
+     25
+    ],
+    [
+     82,
+     26
+    ],
+    [
+     82,
+     27
+    ],
+    [
+     82,
+     28
+    ],
+    [
+     82,
+     29
+    ],
+    [
+     82,
+     30
+    ],
+    [
+     82,
+     31
+    ],
+    [
+     82,
+     32
+    ],
+    [
+     82,
+     33
+    ],
+    [
+     82,
+     34
+    ],
+    [
+     82,
+     35
+    ],
+    [
+     82,
+     36
+    ],
+    [
+     82,
+     37
+    ],
+    [
+     82,
+     38
+    ],
+    [
+     82,
+     39
+    ],
+    [
+     82,
+     40
+    ],
+    [
+     82,
+     41
+    ],
+    [
+     82,
+     42
+    ],
+    [
+     82,
+     43
+    ],
+    [
+     82,
+     44
+    ],
+    [
+     82,
+     45
+    ],
+    [
+     82,
+     46
+    ],
+    [
+     82,
+     47
+    ],
+    [
+     82,
+     48
+    ],
+    [
+     82,
+     49
+    ],
+    [
+     82,
+     50
+    ],
+    [
+     82,
+     51
+    ],
+    [
+     82,
+     52
+    ],
+    [
+     82,
+     53
+    ],
+    [
+     82,
+     54
+    ],
+    [
+     82,
+     55
+    ],
+    [
+     82,
+     56
+    ],
+    [
+     82,
+     57
+    ],
+    [
+     82,
+     58
+    ],
+    [
+     82,
+     59
+    ],
+    [
+     82,
+     60
+    ],
+    [
+     82,
+     61
+    ],
+    [
+     82,
+     62
+    ],
+    [
+     82,
+     63
+    ],
+    [
+     82,
+     64
+    ],
+    [
+     82,
+     65
+    ],
+    [
+     82,
+     66
+    ],
+    [
+     82,
+     67
+    ],
+    [
+     82,
+     68
+    ]
+   ],
+   "game": 6,
+   "rider": 3,
+   "turn": 489,
+   "agent": "greedy_space",
+   "head": [
+    82,
+    22
+   ],
+   "index": 62,
+   "agent_used": 46,
+   "agent_censored": false,
+   "fill": 46,
+   "fill_lookahead": 46,
+   "proof_cells": 46,
+   "proof_proven": true,
+   "proof_seconds": 7.103997631929815e-06,
+   "fill_tree": 46,
+   "fill_tree_ms_per_move": 0.10357817391986432
+  },
+  {
+   "size": 800,
+   "a": 400,
+   "b": 400,
+   "bound": 800,
+   "chokes": 1,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    800
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 16,
+   "game": 6,
+   "rider": 8,
+   "turn": 614,
+   "agent": "greedy_space",
+   "head": [
+    58,
+    91
+   ],
+   "index": 63,
+   "agent_used": 800,
+   "agent_censored": false,
+   "fill": 800,
+   "fill_lookahead": 800,
+   "proof_cells": 800,
+   "proof_proven": true,
+   "proof_seconds": 0.001995017009903677,
+   "fill_tree": 800,
+   "fill_tree_ms_per_move": 3.322996279985091
+  },
+  {
+   "size": 1273,
+   "a": 636,
+   "b": 637,
+   "bound": 1272,
+   "chokes": 5,
+   "rooms": 1,
+   "corridor_cells": 4,
+   "room_sizes": [
+    1269
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 17,
+   "game": 6,
+   "rider": 9,
+   "turn": 614,
+   "agent": "greedy_space",
+   "head": [
+    57,
+    91
+   ],
+   "index": 64,
+   "agent_used": 847,
+   "agent_censored": true,
+   "fill": 1268,
+   "fill_lookahead": 1264,
+   "proof_cells": 1268,
+   "proof_proven": false,
+   "proof_seconds": 0.8677386310009751,
+   "fill_tree": 1271,
+   "fill_tree_ms_per_move": 5.505975641231994
+  },
+  {
+   "size": 1,
+   "a": 1,
+   "b": 0,
+   "bound": 1,
+   "chokes": 0,
+   "rooms": 0,
+   "corridor_cells": 1,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "longest": 1,
+   "proven": true,
+   "longest_path": [
+    [
+     52,
+     38
+    ]
+   ],
+   "game": 7,
+   "rider": 11,
+   "turn": 53,
+   "agent": "safe_random",
+   "head": [
+    52,
+    37
+   ],
+   "index": 65,
+   "agent_used": 1,
+   "agent_censored": false,
+   "fill": 1,
+   "fill_lookahead": 1,
+   "proof_cells": 1,
+   "proof_proven": true,
+   "proof_seconds": 8.286006050184369e-06,
+   "fill_tree": 1,
+   "fill_tree_ms_per_move": 1.1776799947256222
+  },
+  {
+   "size": 1252,
+   "a": 626,
+   "b": 626,
+   "bound": 1252,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    1252
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 25,
+   "game": 7,
+   "rider": 2,
+   "turn": 125,
+   "agent": "greedy_space",
+   "head": [
+    118,
+    36
+   ],
+   "index": 66,
+   "agent_used": 916,
+   "agent_censored": false,
+   "fill": 1252,
+   "fill_lookahead": 1252,
+   "proof_cells": 1252,
+   "proof_proven": true,
+   "proof_seconds": 0.005289951004670002,
+   "fill_tree": 1252,
+   "fill_tree_ms_per_move": 5.102118206864201
+  },
+  {
+   "size": 3839,
+   "a": 1920,
+   "b": 1919,
+   "bound": 3839,
+   "chokes": 3,
+   "rooms": 1,
+   "corridor_cells": 2,
+   "room_sizes": [
+    3837
+   ],
+   "rooms_with_holes": 1,
+   "max_room_width": 62,
+   "game": 7,
+   "rider": 9,
+   "turn": 125,
+   "agent": "greedy_space",
+   "head": [
+    88,
+    48
+   ],
+   "index": 67,
+   "agent_used": 1784,
+   "agent_censored": false,
+   "fill": 3827,
+   "fill_lookahead": 3769,
+   "proof_cells": 3382,
+   "proof_proven": false,
+   "proof_seconds": 0.608620486993459
+  },
+  {
+   "size": 3008,
+   "a": 1504,
+   "b": 1504,
+   "bound": 3008,
+   "chokes": 9,
+   "rooms": 3,
+   "corridor_cells": 7,
+   "room_sizes": [
+    2995,
+    4,
+    4
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 55,
+   "game": 7,
+   "rider": 7,
+   "turn": 141,
+   "agent": "greedy_space",
+   "head": [
+    38,
+    51
+   ],
+   "index": 68,
+   "agent_used": 1769,
+   "agent_censored": true,
+   "fill": 2620,
+   "fill_lookahead": 2954,
+   "proof_cells": 2589,
+   "proof_proven": false,
+   "proof_seconds": 0.401045571998111
+  },
+  {
+   "size": 5,
+   "a": 3,
+   "b": 2,
+   "bound": 5,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    5
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 2,
+   "longest": 5,
+   "proven": true,
+   "longest_path": [
+    [
+     69,
+     62
+    ],
+    [
+     68,
+     62
+    ],
+    [
+     68,
+     61
+    ],
+    [
+     69,
+     61
+    ],
+    [
+     70,
+     61
+    ]
+   ],
+   "game": 7,
+   "rider": 12,
+   "turn": 141,
+   "agent": "safe_random",
+   "head": [
+    70,
+    62
+   ],
+   "index": 69,
+   "agent_used": 5,
+   "agent_censored": false,
+   "fill": 5,
+   "fill_lookahead": 5,
+   "proof_cells": 5,
+   "proof_proven": true,
+   "proof_seconds": 4.820001777261496e-06,
+   "fill_tree": 5,
+   "fill_tree_ms_per_move": 0.32802839996293187
+  },
+  {
+   "size": 1460,
+   "a": 730,
+   "b": 730,
+   "bound": 1460,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    1460
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 36,
+   "game": 7,
+   "rider": 1,
+   "turn": 250,
+   "agent": "greedy_space",
+   "head": [
+    24,
+    92
+   ],
+   "index": 70,
+   "agent_used": 1434,
+   "agent_censored": false,
+   "fill": 1460,
+   "fill_lookahead": 1460,
+   "proof_cells": 1460,
+   "proof_proven": true,
+   "proof_seconds": 0.006880766988615505,
+   "fill_tree": 1460,
+   "fill_tree_ms_per_move": 6.0710582595911795
+  },
+  {
+   "size": 35,
+   "a": 18,
+   "b": 17,
+   "bound": 35,
+   "chokes": 34,
+   "rooms": 0,
+   "corridor_cells": 35,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "longest": 35,
+   "proven": true,
+   "longest_path": [
+    [
+     23,
+     94
+    ],
+    [
+     22,
+     94
+    ],
+    [
+     21,
+     94
+    ],
+    [
+     20,
+     94
+    ],
+    [
+     19,
+     94
+    ],
+    [
+     18,
+     94
+    ],
+    [
+     17,
+     94
+    ],
+    [
+     16,
+     94
+    ],
+    [
+     15,
+     94
+    ],
+    [
+     14,
+     94
+    ],
+    [
+     13,
+     94
+    ],
+    [
+     12,
+     94
+    ],
+    [
+     11,
+     94
+    ],
+    [
+     10,
+     94
+    ],
+    [
+     9,
+     94
+    ],
+    [
+     8,
+     94
+    ],
+    [
+     7,
+     94
+    ],
+    [
+     6,
+     94
+    ],
+    [
+     5,
+     94
+    ],
+    [
+     4,
+     94
+    ],
+    [
+     3,
+     94
+    ],
+    [
+     2,
+     94
+    ],
+    [
+     1,
+     94
+    ],
+    [
+     0,
+     94
+    ],
+    [
+     127,
+     94
+    ],
+    [
+     126,
+     94
+    ],
+    [
+     125,
+     94
+    ],
+    [
+     124,
+     94
+    ],
+    [
+     123,
+     94
+    ],
+    [
+     122,
+     94
+    ],
+    [
+     121,
+     94
+    ],
+    [
+     120,
+     94
+    ],
+    [
+     119,
+     94
+    ],
+    [
+     118,
+     94
+    ],
+    [
+     117,
+     94
+    ]
+   ],
+   "game": 7,
+   "rider": 5,
+   "turn": 250,
+   "agent": "greedy_space",
+   "head": [
+    24,
+    94
+   ],
+   "index": 71,
+   "agent_used": 35,
+   "agent_censored": false,
+   "fill": 35,
+   "fill_lookahead": 35,
+   "proof_cells": 35,
+   "proof_proven": true,
+   "proof_seconds": 6.752990884706378e-06,
+   "fill_tree": 35,
+   "fill_tree_ms_per_move": 0.10824328596105001
+  },
+  {
+   "size": 5,
+   "a": 3,
+   "b": 2,
+   "bound": 5,
+   "chokes": 4,
+   "rooms": 0,
+   "corridor_cells": 5,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "longest": 5,
+   "proven": true,
+   "longest_path": [
+    [
+     111,
+     57
+    ],
+    [
+     111,
+     56
+    ],
+    [
+     111,
+     55
+    ],
+    [
+     111,
+     54
+    ],
+    [
+     111,
+     53
+    ]
+   ],
+   "game": 7,
+   "rider": 4,
+   "turn": 306,
+   "agent": "greedy_space",
+   "head": [
+    111,
+    58
+   ],
+   "index": 72,
+   "agent_used": 5,
+   "agent_censored": false,
+   "fill": 5,
+   "fill_lookahead": 5,
+   "proof_cells": 5,
+   "proof_proven": true,
+   "proof_seconds": 2.1240994101390243e-05,
+   "fill_tree": 5,
+   "fill_tree_ms_per_move": 0.24395239888690412
+  },
+  {
+   "size": 3,
+   "a": 2,
+   "b": 1,
+   "bound": 3,
+   "chokes": 2,
+   "rooms": 0,
+   "corridor_cells": 3,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "longest": 3,
+   "proven": true,
+   "longest_path": [
+    [
+     63,
+     53
+    ],
+    [
+     64,
+     53
+    ],
+    [
+     65,
+     53
+    ]
+   ],
+   "game": 8,
+   "rider": 10,
+   "turn": 32,
+   "agent": "safe_random",
+   "head": [
+    62,
+    53
+   ],
+   "index": 73,
+   "agent_used": 3,
+   "agent_censored": false,
+   "fill": 3,
+   "fill_lookahead": 3,
+   "proof_cells": 3,
+   "proof_proven": true,
+   "proof_seconds": 2.754997694864869e-06,
+   "fill_tree": 3,
+   "fill_tree_ms_per_move": 0.3595163337498282
+  },
+  {
+   "size": 467,
+   "a": 234,
+   "b": 233,
+   "bound": 467,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    467
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 14,
+   "game": 8,
+   "rider": 2,
+   "turn": 82,
+   "agent": "greedy_space",
+   "head": [
+    95,
+    70
+   ],
+   "index": 74,
+   "agent_used": 467,
+   "agent_censored": false,
+   "fill": 467,
+   "fill_lookahead": 467,
+   "proof_cells": 467,
+   "proof_proven": true,
+   "proof_seconds": 0.0007061209907988086,
+   "fill_tree": 467,
+   "fill_tree_ms_per_move": 1.8858461049288149
+  },
+  {
+   "size": 1,
+   "a": 1,
+   "b": 0,
+   "bound": 1,
+   "chokes": 0,
+   "rooms": 0,
+   "corridor_cells": 1,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "longest": 1,
+   "proven": true,
+   "longest_path": [
+    [
+     97,
+     21
+    ]
+   ],
+   "game": 8,
+   "rider": 13,
+   "turn": 83,
+   "agent": "safe_random",
+   "head": [
+    96,
+    21
+   ],
+   "index": 75,
+   "agent_used": 1,
+   "agent_censored": false,
+   "fill": 1,
+   "fill_lookahead": 1,
+   "proof_cells": 1,
+   "proof_proven": true,
+   "proof_seconds": 3.0660012271255255e-06,
+   "fill_tree": 1,
+   "fill_tree_ms_per_move": 1.1814780009444803
+  },
+  {
+   "size": 1,
+   "a": 1,
+   "b": 0,
+   "bound": 1,
+   "chokes": 0,
+   "rooms": 0,
+   "corridor_cells": 1,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "longest": 1,
+   "proven": true,
+   "longest_path": [
+    [
+     98,
+     45
+    ]
+   ],
+   "game": 8,
+   "rider": 11,
+   "turn": 88,
+   "agent": "safe_random",
+   "head": [
+    99,
+    45
+   ],
+   "index": 76,
+   "agent_used": 1,
+   "agent_censored": false,
+   "fill": 1,
+   "fill_lookahead": 1,
+   "proof_cells": 1,
+   "proof_proven": true,
+   "proof_seconds": 2.044005668722093e-06,
+   "fill_tree": 1,
+   "fill_tree_ms_per_move": 1.0167909931624308
+  },
+  {
+   "size": 3858,
+   "a": 1929,
+   "b": 1929,
+   "bound": 3858,
+   "chokes": 21,
+   "rooms": 4,
+   "corridor_cells": 15,
+   "room_sizes": [
+    3801,
+    34,
+    4,
+    4
+   ],
+   "rooms_with_holes": 1,
+   "max_room_width": 54,
+   "game": 8,
+   "rider": 5,
+   "turn": 127,
+   "agent": "greedy_space",
+   "head": [
+    52,
+    77
+   ],
+   "index": 77,
+   "agent_used": 1844,
+   "agent_censored": false,
+   "fill": 3649,
+   "fill_lookahead": 3554,
+   "proof_cells": 3020,
+   "proof_proven": false,
+   "proof_seconds": 0.2530309620051412
+  },
+  {
+   "size": 371,
+   "a": 186,
+   "b": 185,
+   "bound": 371,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    371
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 7,
+   "game": 8,
+   "rider": 1,
+   "turn": 171,
+   "agent": "greedy_space",
+   "head": [
+    108,
+    91
+   ],
+   "index": 78,
+   "agent_used": 371,
+   "agent_censored": false,
+   "fill": 371,
+   "fill_lookahead": 371,
+   "proof_cells": 371,
+   "proof_proven": true,
+   "proof_seconds": 0.0004212630010442808,
+   "fill_tree": 371,
+   "fill_tree_ms_per_move": 1.322324334228326
+  },
+  {
+   "size": 457,
+   "a": 229,
+   "b": 228,
+   "bound": 457,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    457
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 8,
+   "game": 8,
+   "rider": 4,
+   "turn": 171,
+   "agent": "greedy_space",
+   "head": [
+    115,
+    97
+   ],
+   "index": 79,
+   "agent_used": 440,
+   "agent_censored": false,
+   "fill": 457,
+   "fill_lookahead": 457,
+   "proof_cells": 457,
+   "proof_proven": true,
+   "proof_seconds": 0.000638520999928005,
+   "fill_tree": 457,
+   "fill_tree_ms_per_move": 1.7484536477139412
+  },
+  {
+   "size": 1871,
+   "a": 936,
+   "b": 935,
+   "bound": 1871,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    1871
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 26,
+   "game": 8,
+   "rider": 6,
+   "turn": 189,
+   "agent": "greedy_space",
+   "head": [
+    3,
+    119
+   ],
+   "index": 80,
+   "agent_used": 1783,
+   "agent_censored": true,
+   "fill": 1871,
+   "fill_lookahead": 1871,
+   "proof_cells": 1871,
+   "proof_proven": true,
+   "proof_seconds": 0.010758835007436574,
+   "fill_tree": 1871,
+   "fill_tree_ms_per_move": 7.9091500758935975
+  },
+  {
+   "size": 296,
+   "a": 148,
+   "b": 148,
+   "bound": 296,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    296
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 6,
+   "game": 8,
+   "rider": 8,
+   "turn": 190,
+   "agent": "greedy_space",
+   "head": [
+    43,
+    3
+   ],
+   "index": 81,
+   "agent_used": 296,
+   "agent_censored": false,
+   "fill": 296,
+   "fill_lookahead": 296,
+   "proof_cells": 296,
+   "proof_proven": true,
+   "proof_seconds": 0.0003627190017141402,
+   "fill_tree": 296,
+   "fill_tree_ms_per_move": 1.1353442668887264
+  },
+  {
+   "size": 794,
+   "a": 397,
+   "b": 397,
+   "bound": 794,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    794
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 16,
+   "game": 8,
+   "rider": 3,
+   "turn": 198,
+   "agent": "greedy_space",
+   "head": [
+    26,
+    73
+   ],
+   "index": 82,
+   "agent_used": 794,
+   "agent_censored": false,
+   "fill": 794,
+   "fill_lookahead": 794,
+   "proof_cells": 794,
+   "proof_proven": true,
+   "proof_seconds": 0.0021226230019237846,
+   "fill_tree": 794,
+   "fill_tree_ms_per_move": 3.204586959694118
+  },
+  {
+   "size": 14,
+   "a": 7,
+   "b": 7,
+   "bound": 14,
+   "chokes": 13,
+   "rooms": 0,
+   "corridor_cells": 14,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "longest": 14,
+   "proven": true,
+   "longest_path": [
+    [
+     33,
+     64
+    ],
+    [
+     32,
+     64
+    ],
+    [
+     31,
+     64
+    ],
+    [
+     30,
+     64
+    ],
+    [
+     29,
+     64
+    ],
+    [
+     28,
+     64
+    ],
+    [
+     27,
+     64
+    ],
+    [
+     26,
+     64
+    ],
+    [
+     25,
+     64
+    ],
+    [
+     24,
+     64
+    ],
+    [
+     23,
+     64
+    ],
+    [
+     22,
+     64
+    ],
+    [
+     21,
+     64
+    ],
+    [
+     20,
+     64
+    ]
+   ],
+   "game": 8,
+   "rider": 9,
+   "turn": 651,
+   "agent": "greedy_space",
+   "head": [
+    34,
+    64
+   ],
+   "index": 83,
+   "agent_used": 14,
+   "agent_censored": false,
+   "fill": 14,
+   "fill_lookahead": 14,
+   "proof_cells": 14,
+   "proof_proven": true,
+   "proof_seconds": 3.936991561204195e-06,
+   "fill_tree": 14,
+   "fill_tree_ms_per_move": 0.13857285791475857
+  },
+  {
+   "size": 1,
+   "a": 1,
+   "b": 0,
+   "bound": 1,
+   "chokes": 0,
+   "rooms": 0,
+   "corridor_cells": 1,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "longest": 1,
+   "proven": true,
+   "longest_path": [
+    [
+     37,
+     51
+    ]
+   ],
+   "game": 9,
+   "rider": 10,
+   "turn": 63,
+   "agent": "safe_random",
+   "head": [
+    37,
+    52
+   ],
+   "index": 84,
+   "agent_used": 1,
+   "agent_censored": false,
+   "fill": 1,
+   "fill_lookahead": 1,
+   "proof_cells": 1,
+   "proof_proven": true,
+   "proof_seconds": 3.0660012271255255e-06,
+   "fill_tree": 1,
+   "fill_tree_ms_per_move": 1.0909639968303964
+  },
+  {
+   "size": 253,
+   "a": 127,
+   "b": 126,
+   "bound": 253,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    253
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 16,
+   "game": 9,
+   "rider": 3,
+   "turn": 81,
+   "agent": "greedy_space",
+   "head": [
+    76,
+    114
+   ],
+   "index": 85,
+   "agent_used": 253,
+   "agent_censored": false,
+   "fill": 253,
+   "fill_lookahead": 253,
+   "proof_cells": 253,
+   "proof_proven": true,
+   "proof_seconds": 0.00026228500064462423,
+   "fill_tree": 253,
+   "fill_tree_ms_per_move": 1.0324385928923243
+  },
+  {
+   "size": 1,
+   "a": 1,
+   "b": 0,
+   "bound": 1,
+   "chokes": 0,
+   "rooms": 0,
+   "corridor_cells": 1,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "longest": 1,
+   "proven": true,
+   "longest_path": [
+    [
+     50,
+     0
+    ]
+   ],
+   "game": 9,
+   "rider": 12,
+   "turn": 89,
+   "agent": "safe_random",
+   "head": [
+    51,
+    0
+   ],
+   "index": 86,
+   "agent_used": 1,
+   "agent_censored": false,
+   "fill": 1,
+   "fill_lookahead": 1,
+   "proof_cells": 1,
+   "proof_proven": true,
+   "proof_seconds": 3.0859955586493015e-06,
+   "fill_tree": 1,
+   "fill_tree_ms_per_move": 1.0699330014176667
+  },
+  {
+   "size": 40,
+   "a": 20,
+   "b": 20,
+   "bound": 40,
+   "chokes": 1,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    40
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 5,
+   "longest": 40,
+   "proven": true,
+   "longest_path": [
+    [
+     94,
+     115
+    ],
+    [
+     95,
+     115
+    ],
+    [
+     96,
+     115
+    ],
+    [
+     97,
+     115
+    ],
+    [
+     98,
+     115
+    ],
+    [
+     99,
+     115
+    ],
+    [
+     100,
+     115
+    ],
+    [
+     101,
+     115
+    ],
+    [
+     101,
+     114
+    ],
+    [
+     100,
+     114
+    ],
+    [
+     99,
+     114
+    ],
+    [
+     98,
+     114
+    ],
+    [
+     97,
+     114
+    ],
+    [
+     96,
+     114
+    ],
+    [
+     95,
+     114
+    ],
+    [
+     94,
+     114
+    ],
+    [
+     94,
+     113
+    ],
+    [
+     95,
+     113
+    ],
+    [
+     96,
+     113
+    ],
+    [
+     97,
+     113
+    ],
+    [
+     98,
+     113
+    ],
+    [
+     99,
+     113
+    ],
+    [
+     100,
+     113
+    ],
+    [
+     101,
+     113
+    ],
+    [
+     101,
+     112
+    ],
+    [
+     100,
+     112
+    ],
+    [
+     99,
+     112
+    ],
+    [
+     98,
+     112
+    ],
+    [
+     97,
+     112
+    ],
+    [
+     96,
+     112
+    ],
+    [
+     95,
+     112
+    ],
+    [
+     94,
+     112
+    ],
+    [
+     94,
+     111
+    ],
+    [
+     95,
+     111
+    ],
+    [
+     96,
+     111
+    ],
+    [
+     97,
+     111
+    ],
+    [
+     98,
+     111
+    ],
+    [
+     99,
+     111
+    ],
+    [
+     100,
+     111
+    ],
+    [
+     101,
+     111
+    ]
+   ],
+   "game": 9,
+   "rider": 0,
+   "turn": 115,
+   "agent": "greedy_space",
+   "head": [
+    94,
+    116
+   ],
+   "index": 87,
+   "agent_used": 40,
+   "agent_censored": false,
+   "fill": 40,
+   "fill_lookahead": 40,
+   "proof_cells": 40,
+   "proof_proven": true,
+   "proof_seconds": 1.8484992324374616e-05,
+   "fill_tree": 40,
+   "fill_tree_ms_per_move": 0.28028437482134905
+  },
+  {
+   "size": 965,
+   "a": 483,
+   "b": 482,
+   "bound": 965,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    965
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 9,
+   "game": 9,
+   "rider": 9,
+   "turn": 119,
+   "agent": "greedy_space",
+   "head": [
+    101,
+    105
+   ],
+   "index": 88,
+   "agent_used": 947,
+   "agent_censored": false,
+   "fill": 965,
+   "fill_lookahead": 965,
+   "proof_cells": 965,
+   "proof_proven": true,
+   "proof_seconds": 0.024004285005503334,
+   "fill_tree": 965,
+   "fill_tree_ms_per_move": 3.8345070725302044
+  },
+  {
+   "size": 1328,
+   "a": 666,
+   "b": 662,
+   "bound": 1325,
+   "chokes": 8,
+   "rooms": 1,
+   "corridor_cells": 8,
+   "room_sizes": [
+    1320
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 27,
+   "game": 9,
+   "rider": 5,
+   "turn": 145,
+   "agent": "greedy_space",
+   "head": [
+    22,
+    18
+   ],
+   "index": 89,
+   "agent_used": 681,
+   "agent_censored": false,
+   "fill": 1277,
+   "fill_lookahead": 1253,
+   "proof_cells": 1025,
+   "proof_proven": false,
+   "proof_seconds": 0.19477532200107817,
+   "fill_tree": 1319,
+   "fill_tree_ms_per_move": 5.085154749047335
+  },
+  {
+   "size": 564,
+   "a": 282,
+   "b": 282,
+   "bound": 564,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    564
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 16,
+   "game": 9,
+   "rider": 1,
+   "turn": 171,
+   "agent": "greedy_space",
+   "head": [
+    112,
+    103
+   ],
+   "index": 90,
+   "agent_used": 554,
+   "agent_censored": false,
+   "fill": 564,
+   "fill_lookahead": 564,
+   "proof_cells": 564,
+   "proof_proven": true,
+   "proof_seconds": 0.0010310679936083034,
+   "fill_tree": 564,
+   "fill_tree_ms_per_move": 2.3295002907835745
+  },
+  {
+   "size": 39,
+   "a": 20,
+   "b": 19,
+   "bound": 39,
+   "chokes": 36,
+   "rooms": 1,
+   "corridor_cells": 36,
+   "room_sizes": [
+    3
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 2,
+   "longest": 39,
+   "proven": true,
+   "longest_path": [
+    [
+     112,
+     100
+    ],
+    [
+     112,
+     101
+    ],
+    [
+     113,
+     101
+    ],
+    [
+     114,
+     101
+    ],
+    [
+     115,
+     101
+    ],
+    [
+     116,
+     101
+    ],
+    [
+     117,
+     101
+    ],
+    [
+     118,
+     101
+    ],
+    [
+     119,
+     101
+    ],
+    [
+     120,
+     101
+    ],
+    [
+     121,
+     101
+    ],
+    [
+     122,
+     101
+    ],
+    [
+     123,
+     101
+    ],
+    [
+     124,
+     101
+    ],
+    [
+     125,
+     101
+    ],
+    [
+     126,
+     101
+    ],
+    [
+     127,
+     101
+    ],
+    [
+     0,
+     101
+    ],
+    [
+     1,
+     101
+    ],
+    [
+     2,
+     101
+    ],
+    [
+     3,
+     101
+    ],
+    [
+     4,
+     101
+    ],
+    [
+     5,
+     101
+    ],
+    [
+     6,
+     101
+    ],
+    [
+     7,
+     101
+    ],
+    [
+     8,
+     101
+    ],
+    [
+     9,
+     101
+    ],
+    [
+     10,
+     101
+    ],
+    [
+     11,
+     101
+    ],
+    [
+     12,
+     101
+    ],
+    [
+     13,
+     101
+    ],
+    [
+     14,
+     101
+    ],
+    [
+     15,
+     101
+    ],
+    [
+     16,
+     101
+    ],
+    [
+     17,
+     101
+    ],
+    [
+     18,
+     101
+    ],
+    [
+     19,
+     101
+    ],
+    [
+     20,
+     101
+    ],
+    [
+     21,
+     101
+    ]
+   ],
+   "game": 9,
+   "rider": 2,
+   "turn": 171,
+   "agent": "greedy_space",
+   "head": [
+    113,
+    100
+   ],
+   "index": 91,
+   "agent_used": 39,
+   "agent_censored": false,
+   "fill": 39,
+   "fill_lookahead": 39,
+   "proof_cells": 39,
+   "proof_proven": true,
+   "proof_seconds": 8.125993190333247e-06,
+   "fill_tree": 39,
+   "fill_tree_ms_per_move": 0.11140864099172923
+  },
+  {
+   "size": 1819,
+   "a": 909,
+   "b": 910,
+   "bound": 1818,
+   "chokes": 29,
+   "rooms": 1,
+   "corridor_cells": 29,
+   "room_sizes": [
+    1790
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 19,
+   "game": 9,
+   "rider": 8,
+   "turn": 225,
+   "agent": "greedy_space",
+   "head": [
+    75,
+    80
+   ],
+   "index": 92,
+   "agent_used": 1521,
+   "agent_censored": false,
+   "fill": 1485,
+   "fill_lookahead": 1552,
+   "proof_cells": 1738,
+   "proof_proven": false,
+   "proof_seconds": 0.6292788229911821,
+   "fill_tree": 1812,
+   "fill_tree_ms_per_move": 7.520680698679792
+  },
+  {
+   "size": 317,
+   "a": 159,
+   "b": 158,
+   "bound": 317,
+   "chokes": 0,
+   "rooms": 1,
+   "corridor_cells": 0,
+   "room_sizes": [
+    317
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 5,
+   "game": 9,
+   "rider": 4,
+   "turn": 310,
+   "agent": "greedy_space",
+   "head": [
+    67,
+    30
+   ],
+   "index": 93,
+   "agent_used": 317,
+   "agent_censored": false,
+   "fill": 317,
+   "fill_lookahead": 317,
+   "proof_cells": 317,
+   "proof_proven": true,
+   "proof_seconds": 0.0002872039913199842,
+   "fill_tree": 317,
+   "fill_tree_ms_per_move": 1.1443904101039204
+  },
+  {
+   "size": 393,
+   "a": 196,
+   "b": 197,
+   "bound": 392,
+   "chokes": 2,
+   "rooms": 1,
+   "corridor_cells": 2,
+   "room_sizes": [
+    391
+   ],
+   "rooms_with_holes": 0,
+   "max_room_width": 18,
+   "game": 9,
+   "rider": 6,
+   "turn": 1733,
+   "agent": "greedy_space",
+   "head": [
+    45,
+    38
+   ],
+   "index": 94,
+   "agent_used": 19,
+   "agent_censored": true,
+   "fill": 385,
+   "fill_lookahead": 391,
+   "proof_cells": 376,
+   "proof_proven": false,
+   "proof_seconds": 0.23962833599944133,
+   "fill_tree": 392,
+   "fill_tree_ms_per_move": 1.4055456148136207
+  },
+  {
+   "size": 18,
+   "a": 9,
+   "b": 9,
+   "bound": 18,
+   "chokes": 17,
+   "rooms": 0,
+   "corridor_cells": 18,
+   "room_sizes": [],
+   "rooms_with_holes": 0,
+   "max_room_width": 1,
+   "longest": 18,
+   "proven": true,
+   "longest_path": [
+    [
+     47,
+     39
+    ],
+    [
+     47,
+     40
+    ],
+    [
+     47,
+     41
+    ],
+    [
+     47,
+     42
+    ],
+    [
+     47,
+     43
+    ],
+    [
+     47,
+     44
+    ],
+    [
+     47,
+     45
+    ],
+    [
+     47,
+     46
+    ],
+    [
+     47,
+     47
+    ],
+    [
+     47,
+     48
+    ],
+    [
+     47,
+     49
+    ],
+    [
+     47,
+     50
+    ],
+    [
+     47,
+     51
+    ],
+    [
+     47,
+     52
+    ],
+    [
+     47,
+     53
+    ],
+    [
+     47,
+     54
+    ],
+    [
+     47,
+     55
+    ],
+    [
+     47,
+     56
+    ]
+   ],
+   "game": 9,
+   "rider": 7,
+   "turn": 1733,
+   "agent": "greedy_space",
+   "head": [
+    47,
+    38
+   ],
+   "index": 95,
+   "agent_used": 18,
+   "agent_censored": false,
+   "fill": 18,
+   "fill_lookahead": 18,
+   "proof_cells": 18,
+   "proof_proven": true,
+   "proof_seconds": 5.159992724657059e-06,
+   "fill_tree": 18,
+   "fill_tree_ms_per_move": 0.11554166687548989
+  }
+ ],
+ "python": "3.13.16",
+ "numpy": "2.5.4",
+ "commit": "011d33a341fd43d4c9af1fe4df049ed80d84a72f",
+ "dirty": true
+}

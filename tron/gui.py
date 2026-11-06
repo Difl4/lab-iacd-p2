@@ -118,7 +118,7 @@ class App:
         for rider in self.game.alive:
             play = self.players[rider.index][1]
             moves[rider.index] = (self.human_move(rider) if play is None
-                                  else ask_agent(play, self.game, rider.index))
+                                  else ask_agent(play, self.game, rider.index)[0])
         self.game.step(moves)
         for index in moves:
             rider = self.game.riders[index]

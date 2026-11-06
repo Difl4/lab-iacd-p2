@@ -8,6 +8,20 @@ from tron.optimized._jit import njit
 CRASH, CONTESTED, SPACE, TERRITORY = 0, 1, 2, 3
 
 
+@njit(inline="always")
+def _neighbour(r, c, k, n):
+    """Cell k (0 north, 1 east, 2 south, 3 west) next to (r, c) on the torus."""
+    # Wrapped by comparison, not `%`: `%` by a size known only at run time is an integer division,
+    # four per cell in the flood fills (2x slower, experiments/2026-11-04-bitboards).
+    if k == 0:
+        return (r - 1 if r > 0 else n - 1), c
+    if k == 1:
+        return r, (c + 1 if c < n - 1 else 0)
+    if k == 2:
+        return (r + 1 if r < n - 1 else 0), c
+    return r, (c - 1 if c > 0 else n - 1)
+
+
 @njit
 def nb_space(board, r, c):
     n = board.shape[0]
@@ -22,8 +36,7 @@ def nb_space(board, r, c):
         cr, cc = qr[head], qc[head]
         head += 1
         for k in range(4):
-            nr = (cr + DR[k]) % n
-            nc = (cc + DC[k]) % n
+            nr, nc = _neighbour(cr, cc, k, n)
             if not seen[nr, nc] and board[nr, nc] == 0:
                 seen[nr, nc] = True
                 count += 1
@@ -57,8 +70,7 @@ def nb_territory(board, heads, alive):
         d = dist[r, c] + 1
         o = owner[r, c]
         for k in range(4):
-            nr = (r + DR[k]) % n
-            nc = (c + DC[k]) % n
+            nr, nc = _neighbour(r, c, k, n)
             if board[nr, nc]:
                 continue
             if dist[nr, nc] == -1:
@@ -70,10 +82,10 @@ def nb_territory(board, heads, alive):
             elif dist[nr, nc] == d and owner[nr, nc] != o:
                 owner[nr, nc] = -2
     counts = np.zeros(R, np.int32)
-    for r in range(n):
-        for c in range(n):
-            if dist[r, c] > 0 and owner[r, c] >= 0:
-                counts[owner[r, c]] += 1
+    for i in range(tail):                    # the queue holds every reached cell, once
+        r, c = qr[i], qc[i]
+        if dist[r, c] > 0 and owner[r, c] >= 0:
+            counts[owner[r, c]] += 1
     return counts
 
 

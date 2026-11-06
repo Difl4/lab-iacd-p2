@@ -93,7 +93,7 @@ exatamente iguais às do `tron/engine.py`, e avaliar agentes com números compar
 - `tron/standard/` — versão legível em Python/NumPy. É a referência, e é o que o `play.py` usa se o
   torneio não tiver Numba.
 - `tron/optimized/` — a mesma função compilada com Numba, com o prefixo `nb_`, os mesmos argumentos e
-  o mesmo resultado (`space` ↔ `nb_space`). 87–205× mais rápida (medido com `python -m tron.bench`).
+  o mesmo resultado (`space` ↔ `nb_space`). 158–269× mais rápida (medido com `python -m tron.bench`).
 
 Uma função nova escreve-se primeiro em `standard/`, testa-se, e só depois se passa para `optimized/`.
 Os testes não se duplicam: cada teste corre contra as duas versões (`tests/test_twins.py`, dicionário

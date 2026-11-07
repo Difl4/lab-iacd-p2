@@ -1,0 +1,456 @@
+"""Numba twin of agents/mcts/standard.py: the same tree, the same random stream, the same moves."""
+
+import math
+
+import numpy as np
+
+from tron.encoding import DC, DR, TURN
+from tron.optimized._jit import njit, prange
+from tron.optimized.features import CHANNELS, nb_rider_window, nb_territory
+from tron.optimized.fill import nb_fill_move, nb_isolated
+from tron.optimized.rules import nb_step
+
+CHILD, VISITS, VALUE, META, RNG, PRIOR = range(6)
+NODES, ITERATIONS = 0, 1
+
+EXPLORE = 0.5
+RANK_WEIGHT = 0.5
+POLICY_ITERATIONS = 48
+
+_UNIT = 1.0 / 9007199254740992.0
+
+
+@njit
+def _alloc(capacity, seed):
+    child = np.full((capacity, 3), -1, np.int32)
+    visits = np.zeros(capacity, np.int64)
+    value = np.zeros(capacity, np.float64)
+    meta = np.zeros(2, np.int64)
+    meta[0] = 1
+    rng = np.zeros(1, np.uint64)
+    rng[0] = seed
+    prior = np.full((capacity, 3), -1, np.float32)
+    return child, visits, value, meta, rng, prior
+
+
+def new_tree(capacity, seed):
+    return _alloc(capacity, np.uint64(seed))
+
+
+@njit
+def nb_uniform(rng):
+    s = rng[0] + np.uint64(0x9E3779B97F4A7C15)    # uint64 throughout: mixed with int64, Numba goes float
+    rng[0] = s
+    z = (s ^ (s >> np.uint64(30))) * np.uint64(0xBF58476D1CE4E5B9)
+    z = (z ^ (z >> np.uint64(27))) * np.uint64(0x94D049BB133111EB)
+    z = z ^ (z >> np.uint64(31))
+    return np.float64(z >> np.uint64(11)) * _UNIT
+
+
+@njit
+def nb_opponent_moves(board, heads, heading, alive, me, rng, moves):
+    n = board.shape[0]
+    for i in range(alive.shape[0]):
+        moves[i] = 0
+        if i == me or not alive[i]:
+            continue
+        free = 0
+        for m in range(3):
+            h = (heading[i] + TURN[m]) % 4
+            if board[(heads[i, 0] + DR[h]) % n, (heads[i, 1] + DC[h]) % n] == 0:
+                free += 1
+        k = int(nb_uniform(rng) * free)
+        for m in range(3):
+            h = (heading[i] + TURN[m]) % 4
+            if board[(heads[i, 0] + DR[h]) % n, (heads[i, 1] + DC[h]) % n] == 0:
+                if k == 0:
+                    moves[i] = m
+                    break
+                k -= 1
+
+
+@njit
+def nb_opponent_moves_net(board, heads, heading, alive, me, rng, moves, weights, crop, radius):
+    n = board.shape[0]
+    free = np.empty(3, np.int64)
+    for i in range(alive.shape[0]):
+        moves[i] = 0
+        if i == me or not alive[i]:
+            continue
+        k = 0
+        for m in range(3):
+            h = (heading[i] + TURN[m]) % 4
+            if board[(heads[i, 0] + DR[h]) % n, (heads[i, 1] + DC[h]) % n] == 0:
+                free[k] = m
+                k += 1
+        u = nb_uniform(rng)
+        if k == 0:
+            continue
+        dr = abs(heads[i, 0] - heads[me, 0])
+        dc = abs(heads[i, 1] - heads[me, 1])
+        if max(min(dr, n - dr), min(dc, n - dc)) <= radius:
+            p, _ = nb_net_forward(weights, nb_net_input(board, heads, heading, alive, i, crop))
+            total = 0.0
+            for j in range(k):
+                total += np.float64(p[free[j]])
+            x = u * total
+            moves[i] = free[k - 1]
+            for j in range(k):
+                x -= np.float64(p[free[j]])
+                if x < 0:
+                    moves[i] = free[j]
+                    break
+        else:
+            moves[i] = free[int(u * k)]
+
+
+@njit
+def nb_select(child, visits, value, node):
+    for a in range(3):
+        if child[node, a] < 0:
+            return a
+    log_n = math.log(visits[node])
+    best, best_score = 0, -1.0
+    for a in range(3):
+        c = child[node, a]
+        score = value[c] / visits[c] + EXPLORE * math.sqrt(log_n / visits[c])
+        if score > best_score:
+            best, best_score = a, score
+    return best
+
+
+@njit
+def nb_select_puct(child, visits, value, prior, node, puct):
+    parent = visits[node]
+    fpu = value[node] / parent if parent > 0 else 0.5
+    root_n = math.sqrt(max(1, parent))
+    best, best_score = 0, -math.inf
+    for a in range(3):
+        c = child[node, a]
+        if c < 0:
+            q, n = fpu, 0
+        else:
+            q, n = value[c] / visits[c], visits[c]
+        score = q + puct * np.float64(prior[node, a]) * root_n / (1 + n)
+        if score > best_score:
+            best, best_score = a, score
+    return best
+
+
+@njit
+def nb_death_value(alive, death, start_alive, me, turn, n0):
+    better, tied = 0, 0
+    for i in range(alive.shape[0]):
+        if not start_alive[i]:
+            continue
+        if alive[i]:
+            better += 1
+        elif death[i] == turn:
+            tied += 1
+    rank = better + (tied + 1) / 2
+    return (n0 - rank) / (n0 - 1)
+
+
+@njit
+def nb_leaf_value(board, heads, alive, start_alive, me, n0):
+    counts = nb_territory(board, heads, alive)
+    mine = counts[me]
+    better, others, total = 0.0, 0, 0.0
+    for i in range(alive.shape[0]):
+        if i == me or not alive[i]:
+            continue
+        others += 1
+        total += counts[i]
+        if counts[i] > mine:
+            better += 1.0
+        elif counts[i] == mine:
+            better += 0.5
+    rank_value = (n0 - 1 - better) / (n0 - 1)
+    mean = total / others
+    share = 0.5 if mine + mean == 0 else mine / (mine + mean)
+    return RANK_WEIGHT * rank_value + (1 - RANK_WEIGHT) * share
+
+
+@njit
+def _no_weights():
+    one, two = np.zeros(1, np.float32), np.zeros((1, 1), np.float32)
+    return two, one, two, one, two, one, two, one
+
+
+@njit
+def nb_search(tree, board, heads, heading, alive, me, iterations):
+    nb_search_net(tree, board, heads, heading, alive, me, iterations, _no_weights(), 0, 0.0)
+
+
+@njit
+def nb_search_net(tree, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0):
+    child, visits, value, meta, rng, prior = tree
+    capacity = child.shape[0]
+    R = alive.shape[0]
+    n0 = int(alive.sum())
+    b, hd, hg = board.copy(), heads.copy(), heading.copy()
+    al = alive.copy()
+    death = np.full(R, -1, np.int32)
+    moves = np.zeros(R, np.int32)
+    path = np.zeros(capacity + 1, np.int64)
+    for _ in range(iterations):
+        b[:] = board
+        hd[:] = heads
+        hg[:] = heading
+        al[:] = alive
+        death[:] = -1
+        turn, node, length = 0, 0, 1
+        path[0] = 0
+        v = 0.0
+        while True:
+            if puct > 0:
+                if prior[node, 0] < 0:
+                    p, _ = nb_net_forward(weights, nb_net_input(b, hd, hg, al, me, crop))
+                    prior[node] = p
+                a = nb_select_puct(child, visits, value, prior, node, puct)
+            else:
+                a = nb_select(child, visits, value, node)
+            if opponents > 0:
+                nb_opponent_moves_net(b, hd, hg, al, me, rng, moves, weights, crop, opponents)
+            else:
+                nb_opponent_moves(b, hd, hg, al, me, rng, moves)
+            moves[me] = a
+            turn = nb_step(b, hd, hg, al, death, turn, moves)
+            nxt = child[node, a]
+            leaf = nxt < 0
+            if leaf and meta[NODES] < capacity:
+                nxt = meta[NODES]
+                meta[NODES] += 1
+                child[node, a] = nxt
+            if nxt >= 0:
+                node = nxt
+                path[length] = node
+                length += 1
+            if not al[me]:
+                v = nb_death_value(al, death, alive, me, turn, n0)
+                break
+            if int(al.sum()) == 1:
+                v = 1.0
+                break
+            if leaf:
+                v = nb_leaf_value(b, hd, al, alive, me, n0)
+                break
+        for k in range(length):
+            visits[path[k]] += 1
+            value[path[k]] += v
+        meta[ITERATIONS] += 1
+
+
+@njit
+def nb_reroot(tree, move):
+    child, visits, value, meta, _, prior = tree
+    n = meta[NODES]
+    order = np.empty(n, np.int64)
+    length = 0
+    start = child[0, move]
+    if start >= 0:
+        order[0] = start
+        length = 1
+        k = 0
+        while k < length:
+            for a in range(3):
+                c = child[order[k], a]
+                if c >= 0:
+                    order[length] = c
+                    length += 1
+            k += 1
+    old_child = child[:n].copy()
+    old_visits = visits[:n].copy()
+    old_value = value[:n].copy()
+    old_prior = prior[:n].copy()
+    new_index = np.full(n, -1, np.int64)
+    for i in range(length):
+        new_index[order[i]] = i
+    child[:n] = -1
+    visits[:n] = 0
+    value[:n] = 0.0
+    prior[:n] = -1
+    for i in range(length):
+        old = order[i]
+        visits[i] = old_visits[old]
+        value[i] = old_value[old]
+        prior[i] = old_prior[old]
+        for a in range(3):
+            if old_child[old, a] >= 0:
+                child[i, a] = new_index[old_child[old, a]]
+    meta[NODES] = max(1, length)
+    meta[ITERATIONS] = 0
+
+
+@njit
+def nb_best_move(tree):
+    child, visits, value = tree[0], tree[1], tree[2]
+    best, best_visits, best_mean = 0, -1, -1.0
+    for a in range(3):
+        c = child[0, a]
+        if c < 0:
+            continue
+        mean = value[c] / visits[c]
+        if visits[c] > best_visits or (visits[c] == best_visits and mean > best_mean):
+            best, best_visits, best_mean = a, visits[c], mean
+    return best
+
+
+_MASK = (1 << 64) - 1
+
+
+def tree_seed(seed, p):
+    return (seed + p * 0xD1B54A32D192ED03) & _MASK
+
+
+def new_forest(trees, capacity, seed):
+    child = np.full((trees, capacity, 3), -1, np.int32)
+    visits = np.zeros((trees, capacity), np.int64)
+    value = np.zeros((trees, capacity), np.float64)
+    meta = np.zeros((trees, 2), np.int64)
+    meta[:, 0] = 1
+    rng = np.array([[tree_seed(seed, p)] for p in range(trees)], np.uint64)
+    prior = np.full((trees, capacity, 3), -1, np.float32)
+    return child, visits, value, meta, rng, prior
+
+
+def clear_forest(forest, seed):
+    """`forest` as new_forest(trees, capacity, seed) makes it, clearing only the nodes in use."""
+    child, visits, value, meta, rng, prior = forest
+    for p in range(child.shape[0]):
+        n = int(meta[p, 0])
+        prior[p, :n] = -1
+        child[p, :n] = -1
+        visits[p, :n] = 0
+        value[p, :n] = 0.0
+        meta[p] = (1, 0)
+        rng[p, 0] = tree_seed(seed, p)
+
+
+@njit
+def nb_forest_search(forest, board, heads, heading, alive, me, iterations):
+    nb_forest_search_net(forest, board, heads, heading, alive, me, iterations, _no_weights(), 0, 0.0)
+
+
+@njit(parallel=True)
+def nb_forest_search_net(forest, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0):
+    child, visits, value, meta, rng, prior = forest
+    for p in prange(child.shape[0]):
+        nb_search_net((child[p], visits[p], value[p], meta[p], rng[p], prior[p]), board, heads, heading, alive,
+                      me, iterations, weights, crop, puct, opponents)
+
+
+@njit
+def nb_forest_reroot(forest, move):
+    child, visits, value, meta, rng, prior = forest
+    for p in range(child.shape[0]):
+        nb_reroot((child[p], visits[p], value[p], meta[p], rng[p], prior[p]), move)
+
+
+@njit
+def nb_sync_roots(forest):
+    child, visits, value = forest[0], forest[1], forest[2]
+    trees = child.shape[0]
+    for a in range(3):
+        present = True
+        n, w = 0, 0.0
+        for p in range(trees):
+            c = child[p, 0, a]
+            if c < 0:
+                present = False
+                break
+            n += visits[p, c]
+            w += value[p, c]
+        if not present or n == 0:
+            continue
+        share = n // trees
+        for p in range(trees):
+            c = child[p, 0, a]
+            visits[p, c] = share
+            value[p, c] = w / n * share
+    for p in range(trees):
+        total = 0
+        for a in range(3):
+            if child[p, 0, a] >= 0:
+                total += visits[p, child[p, 0, a]]
+        visits[p, 0] = total
+
+
+@njit
+def nb_forest_best_move(forest):
+    child, visits, value = forest[0], forest[1], forest[2]
+    best, best_visits, best_mean = 0, -1, -1.0
+    for a in range(3):
+        n, total = 0, 0.0
+        for p in range(child.shape[0]):
+            c = child[p, 0, a]
+            if c >= 0:
+                n += visits[p, c]
+                total += value[p, c]
+        if n == 0:
+            continue
+        mean = total / n
+        if n > best_visits or (n == best_visits and mean > best_mean):
+            best, best_visits, best_mean = a, n, mean
+    return best
+
+
+@njit
+def _first_free(board, heads, heading, me):
+    n = board.shape[0]
+    for m in range(3):
+        h = (heading[me] + TURN[m]) % 4
+        if board[(heads[me, 0] + DR[h]) % n, (heads[me, 1] + DC[h]) % n] == 0:
+            return m
+    return 0
+
+
+@njit
+def nb_endgame_move(board, heads, heading, alive, me):
+    if nb_isolated(board, heads, alive, me):
+        return nb_fill_move(board, heads, heading, me)
+    return -1
+
+
+@njit
+def nb_policy(board, heads, heading, alive, me, u):
+    if int(alive.sum()) < 2:
+        return _first_free(board, heads, heading, me)
+    end = nb_endgame_move(board, heads, heading, alive, me)
+    if end >= 0:
+        return end
+    tree = _alloc(POLICY_ITERATIONS + 1, np.uint64(u * 9007199254740992.0))
+    nb_search(tree, board, heads, heading, alive, me, POLICY_ITERATIONS)
+    return nb_best_move(tree)
+
+
+@njit
+def nb_net_input(board, heads, heading, alive, i, crop):
+    win = np.zeros((CHANNELS, crop, crop), np.uint8)
+    nb_rider_window(board, heads, heading, alive, i, win)
+    x = np.empty(CHANNELS * crop * crop + 1, np.float32)
+    flat = win.ravel()
+    for k in range(flat.shape[0]):
+        x[k] = flat[k]
+    x[-1] = alive.sum() / 17.0
+    return x
+
+
+@njit
+def nb_net_forward(weights, x):
+    w0, b0, w1, b1, wp, bp, wv, bv = weights
+    h1 = np.maximum(_affine(x, w0, b0), np.float32(0))   # zero inputs skip their row: windows are mostly empty
+    h2 = np.maximum(_affine(h1, w1, b1), np.float32(0))   # loops, not @: Numba's @ needs SciPy
+    logits = _affine(h2, wp, bp)
+    p = np.exp(logits - logits.max())
+    p /= p.sum()
+    return p, 1.0 / (1.0 + np.exp(-_affine(h2, wv, bv)[0]))
+
+
+@njit
+def _affine(x, w, b):
+    out = b.copy()
+    for k in range(x.shape[0]):
+        if x[k] != 0.0:
+            out += x[k] * w[k]
+    return out

@@ -1,0 +1,445 @@
+"""Open-loop Monte-Carlo tree search over our own moves; the opponents are sampled, not searched.
+
+A tree node is a sequence of our moves from the root, not a board: every iteration replays the root
+position, and at each step our move comes from the tree while every opponent plays a random move that
+does not enter a trail (the spec's suggested opponent model). The same node therefore stands for many
+sampled futures, and its mean value averages over them.
+
+An iteration walks down by UCB1, adds one node, and scores the position it reached:
+
+* we died: our exact normalised rank among the riders alive at the root, as `rules.ranks` gives it;
+* everyone else died: 1;
+* otherwise `leaf_value`, a guess at the normalised rank from territory. This is the function a
+  learned value replaces.
+
+Values are normalised ranks, (N - rank) / (N - 1) over the N riders alive at the root: 1 first, 0 last.
+
+The tree is six arrays (`new_tree`), so a search can be continued call after call: play() runs it in
+chunks between clock checks, and the chunks give the same tree as one call. Random numbers come from
+a SplitMix64 stream kept in the tree, identical in both twins.
+"""
+
+import math
+
+import numpy as np
+
+from tron.encoding import DC, DR, TURN
+from tron.standard.features import rider_window, territory
+from tron.standard.fill import fill_move, isolated
+from tron.standard.rules import step
+
+#: the tree's arrays, in order
+CHILD, VISITS, VALUE, META, RNG, PRIOR = range(6)
+#: entries of META
+NODES, ITERATIONS = 0, 1
+
+EXPLORE = 0.5            # UCB1 constant; values lie in [0, 1]
+RANK_WEIGHT = 0.5        # leaf_value: rank guess against territory share
+POLICY_ITERATIONS = 48   # policy() searches a fixed number of iterations; play() searches by the clock
+NET_ARRAYS = ("w0", "b0", "w1", "b1", "wp", "bp", "wv", "bv")   # agents.mcts.train.train.export
+
+_MASK = (1 << 64) - 1
+_UNIT = 1.0 / 9007199254740992.0     # 2**-53
+
+
+def new_tree(capacity, seed):
+    """An empty tree with room for `capacity` nodes; node 0 is the root."""
+    child = np.full((capacity, 3), -1, np.int32)
+    visits = np.zeros(capacity, np.int64)
+    value = np.zeros(capacity, np.float64)
+    meta = np.array([1, 0], np.int64)
+    rng = np.array([seed], np.uint64)
+    prior = np.full((capacity, 3), -1, np.float32)   # the net's move probabilities at a node; -1: not asked
+    return child, visits, value, meta, rng, prior
+
+
+def uniform(rng):
+    """The next number in [0, 1) of the SplitMix64 stream held in rng[0]."""
+    s = (int(rng[0]) + 0x9E3779B97F4A7C15) & _MASK
+    rng[0] = s
+    z = ((s ^ (s >> 30)) * 0xBF58476D1CE4E5B9) & _MASK
+    z = ((z ^ (z >> 27)) * 0x94D049BB133111EB) & _MASK
+    z ^= z >> 31
+    return (z >> 11) * _UNIT
+
+
+def opponent_moves(board, heads, heading, alive, me, rng, moves):
+    """A random move that does not enter a trail for every living opponent (forward when none)."""
+    n = board.shape[0]
+    for i in range(len(alive)):
+        moves[i] = 0
+        if i == me or not alive[i]:
+            continue
+        free = 0
+        for m in range(3):
+            h = (heading[i] + TURN[m]) % 4
+            if board[(heads[i, 0] + DR[h]) % n, (heads[i, 1] + DC[h]) % n] == 0:
+                free += 1
+        k = int(uniform(rng) * free)
+        for m in range(3):
+            h = (heading[i] + TURN[m]) % 4
+            if board[(heads[i, 0] + DR[h]) % n, (heads[i, 1] + DC[h]) % n] == 0:
+                if k == 0:
+                    moves[i] = m
+                    break
+                k -= 1
+
+
+def opponent_moves_net(board, heads, heading, alive, me, rng, moves, weights, crop, radius):
+    """opponent_moves, except that an opponent whose head is within `radius` cells of ours (torus,
+    either axis) samples its move from the net's policy (net_input from its own view) among its free
+    moves. One random number per opponent either way, so radius 0 is opponent_moves exactly."""
+    n = board.shape[0]
+    for i in range(len(alive)):
+        moves[i] = 0
+        if i == me or not alive[i]:
+            continue
+        free = [m for m in range(3)
+                if board[(heads[i, 0] + DR[(heading[i] + TURN[m]) % 4]) % n,
+                         (heads[i, 1] + DC[(heading[i] + TURN[m]) % 4]) % n] == 0]
+        u = uniform(rng)
+        dr = abs(int(heads[i, 0]) - int(heads[me, 0]))
+        dc = abs(int(heads[i, 1]) - int(heads[me, 1]))
+        if free and max(min(dr, n - dr), min(dc, n - dc)) <= radius:
+            p = net_forward(weights, net_input(board, heads, heading, alive, i, crop))[0]
+            total = sum(float(p[m]) for m in free)
+            x = u * total
+            moves[i] = free[-1]
+            for m in free:
+                x -= float(p[m])
+                if x < 0:
+                    moves[i] = m
+                    break
+        elif free:
+            moves[i] = free[int(u * len(free))]
+
+
+def select(child, visits, value, node):
+    """The first move never tried from `node`, else the move with the highest UCB1 score."""
+    for a in range(3):
+        if child[node, a] < 0:
+            return a
+    log_n = math.log(visits[node])
+    best, best_score = 0, -1.0
+    for a in range(3):
+        c = child[node, a]
+        score = value[c] / visits[c] + EXPLORE * math.sqrt(log_n / visits[c])
+        if score > best_score:
+            best, best_score = a, score
+    return best
+
+
+def select_puct(child, visits, value, prior, node, puct):
+    """PUCT (AlphaZero's selection): mean value plus a bonus led by the net's prior. A move never tried
+    counts at its parent's mean value, so a move the net rules out may never be tried."""
+    parent = visits[node]
+    fpu = value[node] / parent if parent > 0 else 0.5
+    root_n = math.sqrt(max(1, parent))
+    best, best_score = 0, -math.inf
+    for a in range(3):
+        c = child[node, a]
+        q, n = (fpu, 0) if c < 0 else (value[c] / visits[c], visits[c])
+        score = q + puct * float(prior[node, a]) * root_n / (1 + n)
+        if score > best_score:
+            best, best_score = a, score
+    return best
+
+
+def death_value(alive, death, start_alive, me, turn, n0):
+    """Our exact normalised rank when we died on `turn`: the survivors rank above, same-turn deaths tie."""
+    better, tied = 0, 0
+    for i in range(len(alive)):
+        if not start_alive[i]:
+            continue
+        if alive[i]:
+            better += 1
+        elif death[i] == turn:
+            tied += 1
+    rank = better + (tied + 1) / 2
+    return (n0 - rank) / (n0 - 1)
+
+
+def leaf_value(board, heads, alive, start_alive, me, n0):
+    """A guess at our normalised rank while alive: riders with more territory are taken to outlive us.
+
+    Blended with our territory against the opponents' mean, so a move that gains cells counts even when
+    it changes no comparison. Untuned: the weights are the first thing a learned value replaces.
+    """
+    counts = territory(board, heads, alive)
+    mine = counts[me]
+    better, others, total = 0.0, 0, 0.0
+    for i in range(len(alive)):
+        if i == me or not alive[i]:
+            continue
+        others += 1
+        total += counts[i]
+        if counts[i] > mine:
+            better += 1.0
+        elif counts[i] == mine:
+            better += 0.5
+    rank_value = (n0 - 1 - better) / (n0 - 1)
+    mean = total / others
+    share = 0.5 if mine + mean == 0 else mine / (mine + mean)
+    return RANK_WEIGHT * rank_value + (1 - RANK_WEIGHT) * share
+
+
+def search(tree, board, heads, heading, alive, me, iterations):
+    """Run `iterations` more iterations on `tree` from the root position (the arguments, left unchanged)."""
+    search_net(tree, board, heads, heading, alive, me, iterations, None, 0, 0.0)
+
+
+def search_net(tree, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0):
+    """search, selecting by PUCT with the net's policy (load_net) as priors when puct > 0. A node's
+    prior is the net on the first position the search walks through it in. opponents > 0: opponents
+    within that many cells move by the net too (opponent_moves_net)."""
+    child, visits, value, meta, rng, prior = tree
+    capacity = child.shape[0]
+    R = len(alive)
+    n0 = int(alive.sum())
+    b, hd, hg = board.copy(), heads.copy(), heading.copy()
+    al = alive.copy()
+    death = np.full(R, -1, np.int32)
+    moves = np.zeros(R, np.int32)
+    path = np.zeros(capacity + 1, np.int64)
+    for _ in range(iterations):
+        b[:] = board
+        hd[:] = heads
+        hg[:] = heading
+        al[:] = alive
+        death[:] = -1
+        turn, node, length = 0, 0, 1
+        path[0] = 0
+        while True:
+            if puct > 0:
+                if prior[node, 0] < 0:
+                    prior[node] = net_forward(weights, net_input(b, hd, hg, al, me, crop))[0]
+                a = select_puct(child, visits, value, prior, node, puct)
+            else:
+                a = select(child, visits, value, node)
+            if opponents > 0:
+                opponent_moves_net(b, hd, hg, al, me, rng, moves, weights, crop, opponents)
+            else:
+                opponent_moves(b, hd, hg, al, me, rng, moves)
+            moves[me] = a
+            turn = step(b, hd, hg, al, death, turn, moves)
+            nxt = child[node, a]
+            leaf = nxt < 0
+            if leaf and meta[NODES] < capacity:
+                nxt = meta[NODES]
+                meta[NODES] += 1
+                child[node, a] = nxt
+            if nxt >= 0:
+                node = nxt
+                path[length] = node
+                length += 1
+            if not al[me]:
+                v = death_value(al, death, alive, me, turn, n0)
+                break
+            if int(al.sum()) == 1:
+                v = 1.0
+                break
+            if leaf:
+                v = leaf_value(b, hd, al, alive, me, n0)
+                break
+        for k in range(length):
+            visits[path[k]] += 1
+            value[path[k]] += v
+        meta[ITERATIONS] += 1
+
+
+def reroot(tree, move):
+    """Keep only the subtree under `move`, compacted to node 0 in breadth-first order (PopOut's reuse).
+
+    The kept statistics were gathered against sampled opponent moves; the real ones are known now, so
+    they are a prior, not exact. A move never tried leaves a fresh root."""
+    child, visits, value, meta, _, prior = tree
+    n = int(meta[NODES])
+    start = child[0, move]
+    order = []
+    if start >= 0:
+        order = [int(start)]
+        k = 0
+        while k < len(order):
+            for a in range(3):
+                c = child[order[k], a]
+                if c >= 0:
+                    order.append(int(c))
+            k += 1
+    old_child, old_visits, old_value = child[:n].copy(), visits[:n].copy(), value[:n].copy()
+    old_prior = prior[:n].copy()
+    new_index = {old: i for i, old in enumerate(order)}
+    child[:n] = -1
+    visits[:n] = 0
+    value[:n] = 0.0
+    prior[:n] = -1
+    for i, old in enumerate(order):
+        visits[i] = old_visits[old]
+        value[i] = old_value[old]
+        prior[i] = old_prior[old]
+        for a in range(3):
+            if old_child[old, a] >= 0:
+                child[i, a] = new_index[int(old_child[old, a])]
+    meta[NODES] = max(1, len(order))
+    meta[ITERATIONS] = 0
+
+
+def best_move(tree):
+    """The root's most visited move; equal visits go to the higher mean value, then to the earlier move."""
+    child, visits, value = tree[:3]
+    best, best_visits, best_mean = 0, -1, -1.0
+    for a in range(3):
+        c = child[0, a]
+        if c < 0:
+            continue
+        mean = value[c] / visits[c]
+        if visits[c] > best_visits or (visits[c] == best_visits and mean > best_mean):
+            best, best_visits, best_mean = a, visits[c], mean
+    return best
+
+
+def tree_seed(seed, p):
+    """Tree p's random stream in a forest seeded `seed`."""
+    return (seed + p * 0xD1B54A32D192ED03) & _MASK
+
+
+def new_forest(trees, capacity, seed):
+    """`trees` independent trees, one per core (root parallelism): the tree arrays with a leading axis."""
+    child = np.full((trees, capacity, 3), -1, np.int32)
+    visits = np.zeros((trees, capacity), np.int64)
+    value = np.zeros((trees, capacity), np.float64)
+    meta = np.zeros((trees, 2), np.int64)
+    meta[:, 0] = 1
+    rng = np.array([[tree_seed(seed, p)] for p in range(trees)], np.uint64)
+    prior = np.full((trees, capacity, 3), -1, np.float32)
+    return child, visits, value, meta, rng, prior
+
+
+def forest_tree(forest, p):
+    return tuple(a[p] for a in forest)
+
+
+def clear_forest(forest, seed):
+    """`forest` as new_forest(trees, capacity, seed) makes it, clearing only the nodes in use."""
+    child, visits, value, meta, rng, prior = forest
+    for p in range(child.shape[0]):
+        n = int(meta[p, 0])
+        prior[p, :n] = -1
+        child[p, :n] = -1
+        visits[p, :n] = 0
+        value[p, :n] = 0.0
+        meta[p] = (1, 0)
+        rng[p, 0] = tree_seed(seed, p)
+
+
+def forest_search(forest, board, heads, heading, alive, me, iterations):
+    """`iterations` more in every tree; the trees share nothing, so the order does not matter."""
+    forest_search_net(forest, board, heads, heading, alive, me, iterations, None, 0, 0.0)
+
+
+def forest_search_net(forest, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0):
+    for p in range(forest[0].shape[0]):
+        search_net(forest_tree(forest, p), board, heads, heading, alive, me, iterations, weights, crop, puct,
+                   opponents)
+
+
+def forest_reroot(forest, move):
+    for p in range(forest[0].shape[0]):
+        reroot(forest_tree(forest, p), move)
+
+
+def sync_roots(forest):
+    """Checkpoint sync: every tree's root children take the forest's mean visits, and the value that
+    keeps the pooled mean, per move present in every tree. The subtrees stay each tree's own."""
+    child, visits, value = forest[:3]
+    trees = child.shape[0]
+    for a in range(3):
+        present = True
+        n, w = 0, 0.0
+        for p in range(trees):
+            c = child[p, 0, a]
+            if c < 0:
+                present = False
+                break
+            n += int(visits[p, c])
+            w += float(value[p, c])
+        if not present or n == 0:
+            continue
+        share = n // trees
+        for p in range(trees):
+            c = child[p, 0, a]
+            visits[p, c] = share
+            value[p, c] = w / n * share
+    for p in range(trees):
+        total = 0
+        for a in range(3):
+            if child[p, 0, a] >= 0:
+                total += int(visits[p, child[p, 0, a]])
+        visits[p, 0] = total
+
+
+def forest_best_move(forest):
+    """best_move on the root visits and values summed over the trees."""
+    child, visits, value = forest[:3]
+    best, best_visits, best_mean = 0, -1, -1.0
+    for a in range(3):
+        n, total = 0, 0.0
+        for p in range(child.shape[0]):
+            c = child[p, 0, a]
+            if c >= 0:
+                n += int(visits[p, c])
+                total += float(value[p, c])
+        if n == 0:
+            continue
+        mean = total / n
+        if n > best_visits or (n == best_visits and mean > best_mean):
+            best, best_visits, best_mean = a, n, mean
+    return best
+
+
+def endgame_move(board, heads, heading, alive, me):
+    """The fill move once nobody can reach our region (tron.standard.fill), else -1: search."""
+    if isolated(board, heads, alive, me):
+        return fill_move(board, heads, heading, me)
+    return -1
+
+
+def policy(board, heads, heading, alive, me, u):
+    if int(alive.sum()) < 2:
+        return _first_free(board, heads, heading, me)
+    end = endgame_move(board, heads, heading, alive, me)
+    if end >= 0:
+        return end
+    tree = new_tree(POLICY_ITERATIONS + 1, int(u * 9007199254740992.0))
+    search(tree, board, heads, heading, alive, me, POLICY_ITERATIONS)
+    return best_move(tree)
+
+
+def _first_free(board, heads, heading, me):
+    n = board.shape[0]
+    for m in range(3):
+        h = (heading[me] + TURN[m]) % 4
+        if board[(heads[me, 0] + DR[h]) % n, (heads[me, 1] + DC[h]) % n] == 0:
+            return m
+    return 0
+
+
+def load_net(path):
+    """(crop, weights) from a file written by agents.mcts.train.train.export."""
+    with np.load(path) as d:
+        return int(d["crop"]), tuple(np.ascontiguousarray(d[k], np.float32) for k in NET_ARRAYS)
+
+
+def net_input(board, heads, heading, alive, i, crop):
+    """Rider i's network input: its window (tron.standard.features.rider_window), then riders alive / 17."""
+    w = rider_window(board, heads, heading, alive, i, crop).ravel().astype(np.float32)
+    return np.concatenate([w, np.array([alive.sum() / 17.0], np.float32)])
+
+
+def net_forward(weights, x):
+    """Move probabilities (forward, left, right) and the value in [0, 1]: two ReLU layers, two heads."""
+    w0, b0, w1, b1, wp, bp, wv, bv = weights
+    z = np.maximum(0, x @ w0 + b0)
+    z = np.maximum(0, z @ w1 + b1)
+    logits = z @ wp + bp
+    p = np.exp(logits - logits.max())
+    return p / p.sum(), float(1 / (1 + np.exp(-(z @ wv + bv)[0])))

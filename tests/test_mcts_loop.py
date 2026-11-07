@@ -1,0 +1,247 @@
+"""The generation loop: play with the best net, train a candidate, keep it only if it wins; resumable."""
+
+import json
+
+import numpy as np
+import pytest
+
+pytest.importorskip("torch")
+
+from agents.mcts.train import loop as L   # noqa: E402
+
+TINY = dict(games=2, riders=3, size=24, iterations=20, window=15, crop=7, hidden=(16, 8), epochs=1,
+            eval_games=2, eval_field=2, eval_iterations=10, eval_threads=1, workers=1, test_every=2)
+CHECK_TINY = dict(eval_games=2, size=24, eval_field=2, eval_iterations=10, eval_threads=1, puct=1.0, workers=1)
+
+
+def test_the_paired_difference_is_old_rank_minus_new_rank():
+    d = L.paired([1, 3, 2, 4], [2, 3, 1, 1])
+    assert d["mean"] == pytest.approx((-1 + 0 + 1 + 3) / 4)       # old - new: positive = new ranks better
+    assert d["games"] == 4 and d["low"] <= d["mean"] <= d["high"]
+
+
+@pytest.mark.parametrize("mean, accepted", [(0.5, True), (0.0, False), (-0.2, False)])
+def test_a_candidate_is_kept_only_when_it_ranks_better(tmp_path, monkeypatch, mean, accepted):
+    monkeypatch.setattr(L, "gate", lambda *a, **k: {"mean": mean, "low": -1, "high": 1, "games": 2})
+    state = L.run_generation(tmp_path, 1, best="", seed_data=[], **TINY)
+    assert (state["best"] == str(tmp_path / "gen_001" / "candidate.npz")) == accepted
+    assert json.loads((tmp_path / "state.json").read_text()) == state
+
+
+def test_a_generation_writes_games_a_candidate_and_its_gate(tmp_path):
+    state = L.run_generation(tmp_path, 1, best="", seed_data=[], **TINY)
+    gen = tmp_path / "gen_001"
+    games = sorted((gen / "games").glob("seed_*.npz"))
+    assert len(games) == TINY["games"]
+    with np.load(games[0]) as d:
+        assert str(d["net"]) == ""                          # generation 1 played with the starting net
+    assert (gen / "candidate.npz").exists()
+    report = json.loads((gen / "gate.json").read_text())
+    assert report["games"] == TINY["eval_games"] and "mean" in report
+    assert state["generation"] == 1
+
+
+def test_a_finished_generation_is_not_redone(tmp_path, monkeypatch):
+    L.run_generation(tmp_path, 1, best="", seed_data=[], **TINY)
+    stamps = {p: p.stat().st_mtime_ns for p in (tmp_path / "gen_001").rglob("*") if p.is_file()}
+    def refuse(*a, **k):
+        raise AssertionError("redone")
+    monkeypatch.setattr(L, "generate", refuse)
+    monkeypatch.setattr(L, "gate", refuse)
+    monkeypatch.setattr(L.T, "fit", refuse)
+    L.run_generation(tmp_path, 1, best="", seed_data=[], **TINY)
+    assert stamps == {p: p.stat().st_mtime_ns for p in (tmp_path / "gen_001").rglob("*") if p.is_file()}
+
+
+def test_generations_never_share_seeds():
+    seen = set()
+    for g in range(1, 50):
+        seeds = set(L.game_seeds(g, 500)) | set(L.eval_seeds(g, 200)) | set(L.check_seeds(g, 200))
+        assert not seeds & seen and min(seeds) >= 1_000_000          # the pilot used seeds below that
+        seen |= seeds
+
+
+def test_a_generation_plays_and_gates_with_its_opponent_model(tmp_path, monkeypatch):
+    seen = {}
+    def gate(*a, **k):
+        seen.update(k)
+        return {"mean": 0.0, "low": -1, "high": 1, "games": 2}
+    monkeypatch.setattr(L, "gate", gate)
+    net = str(tmp_path / "start.npz")
+    L.T.export(L.T.Net(7, (16, 8), 1), 7, net)
+    L.run_generation(tmp_path, 1, best=net, seed_data=[], opponents=3, **TINY)
+    with np.load(next((tmp_path / "gen_001" / "games").glob("seed_*.npz"))) as d:
+        assert int(d["opponents"]) == 3
+    assert seen["opponents"] == 3
+
+
+@pytest.mark.parametrize("gain, expected", [(0.4, 7), (0.0, 7), (-0.3, 0)])
+def test_the_opponent_model_is_switched_on_unless_it_ranks_worse(tmp_path, monkeypatch, gain, expected):
+    calls = []
+    def compare(*a, **k):
+        calls.append(k)
+        return {"mean": gain, "low": -1, "high": 1, "games": 2}
+    monkeypatch.setattr(L, "compare_opponents", compare)
+    (tmp_path / "settings.json").write_text(json.dumps({"check_opponents": 7}))
+    assert L.opponents_for(tmp_path, 2, "best.npz", **CHECK_TINY) == expected
+    assert L.opponents_for(tmp_path, 3, "best.npz", **CHECK_TINY) == expected     # decided once
+    assert len(calls) == 1
+    settings = json.loads((tmp_path / "settings.json").read_text())
+    assert settings["opponents"] == expected and settings["opponents_check"]["mean"] == gain
+
+
+def test_without_a_net_the_opponent_check_waits(tmp_path, monkeypatch):
+    monkeypatch.setattr(L, "compare_opponents", lambda *a, **k: pytest.fail("no net to model opponents with"))
+    (tmp_path / "settings.json").write_text(json.dumps({"check_opponents": 7}))
+    assert L.opponents_for(tmp_path, 1, "", **CHECK_TINY) == 0
+    assert "opponents" not in json.loads((tmp_path / "settings.json").read_text())
+
+
+def test_no_settings_file_means_no_opponent_model(tmp_path):
+    assert L.opponents_for(tmp_path, 1, "best.npz", **CHECK_TINY) == 0
+
+
+@pytest.mark.parametrize("settings, expected", [({}, [100, 100, 100, 100]),
+                                                ({"games_growth": 2}, [100, 200, 400, 800]),
+                                                ({"games_growth": 1.5}, [100, 150, 225, 337])])
+def test_games_per_generation_follow_the_settings(tmp_path, settings, expected):
+    (tmp_path / "settings.json").write_text(json.dumps(settings))
+    assert [L.games_for(tmp_path, g, 100) for g in range(1, 5)] == expected
+
+
+def test_grown_generations_never_share_seeds():
+    seeds = [set(L.game_seeds(g, 100 * 2 ** (g - 1))) for g in range(1, 12)]
+    assert sum(map(len, seeds)) == len(set().union(*seeds))
+
+
+def test_a_generation_plays_with_budgets_and_trains_the_policy_on_strong_searches(tmp_path, monkeypatch):
+    monkeypatch.setattr(L, "gate", lambda *a, **k: {"mean": 0.0, "low": -1, "high": 1, "games": 2})
+    L.run_generation(tmp_path, 1, best="", seed_data=[], budgets=(30, 60), weak=2, policy_min_iterations=45,
+                     **TINY)                                   # TINY plays 20: one strong rider, two weak
+    gen = tmp_path / "gen_001"
+    for path in (gen / "games").glob("seed_*.npz"):
+        with np.load(path) as d:
+            assert sorted(d["budgets"] == TINY["iterations"]) == [False, False, True]
+            weak = d["budgets"][d["budgets"] != TINY["iterations"]]
+            assert ((weak >= 30) & (weak <= 60)).all()
+    report = json.loads((gen / "train.json").read_text())
+    assert report["policy_min_iterations"] == 45
+
+
+@pytest.mark.parametrize("settings, expected", [
+    (None, (None, None, 0)),
+    ({"budgets": [50, 1600], "policy_min_iterations": 800}, ((50, 1600), None, 800)),
+    ({"budgets": [25, 400], "weak_riders": 8, "policy_min_iterations": 800}, ((25, 400), 8, 800)),
+    ({"opponents": 7}, (None, None, 0)),
+])
+def test_budgets_come_from_the_settings(tmp_path, settings, expected):
+    if settings is not None:
+        (tmp_path / "settings.json").write_text(json.dumps(settings))
+    assert L.budget_settings(tmp_path) == expected
+
+
+# --- the head-to-head gate: candidate and best seated in the same games -------------------------
+
+def _fake_evaluate(candidate_rank_first, calls):
+    """A stand-in for tron.evaluate: the candidate's seats (play_b) take the best ranks in every game."""
+    def run(cmd, env, **kwargs):
+        seats = [s for s in cmd[cmd.index("tron.evaluate") + 1:] if ":" in s]
+        games = int(cmd[cmd.index("--games") + 1])
+        calls.append((seats, env["MCTS_NET"], env["MCTS_NET_B"], int(cmd[cmd.index("--seed") + 1]), games))
+        b_seats = [i for i, s in enumerate(seats) if s.endswith(":play_b")]
+        order = b_seats + [i for i in range(len(seats)) if i not in b_seats]
+        if not candidate_rank_first:
+            order = order[::-1]
+        ranks = {seat: rank + 1 for rank, seat in enumerate(order)}
+        out = cmd[cmd.index("--out") + 1]
+        from pathlib import Path
+        Path(out).write_text(json.dumps({"lineup": seats, "results": [
+            [{"rank": ranks[i]} for i in range(len(seats))] for _ in range(games)]}))
+    return run
+
+
+@pytest.mark.parametrize("candidate_better", [True, False])
+def test_the_head_to_head_gate_seats_both_nets_in_the_same_games(tmp_path, monkeypatch, candidate_better):
+    calls = []
+    monkeypatch.setattr(L.subprocess, "run", _fake_evaluate(candidate_better, calls))
+    result = L.head_to_head("best.npz", "cand.npz", tmp_path, range(100, 104), size=24, pairs=2, field=1,
+                            iterations=10, threads=1, puct=1.0, workers=1, opponents=7)
+    assert result["games"] == 4 and (result["mean"] > 0) == candidate_better
+    assert result["mean"] == pytest.approx(2.0 if candidate_better else -2.0)  # 2 seats each: ranks 1,2 vs 3,4
+    firsts = []
+    for seats, net, net_b, seed, games in calls:
+        assert (net, net_b) == ("best.npz", "cand.npz")
+        assert sorted(seats) == sorted(["agents.mcts.play:play"] * 2 + ["agents.mcts.play:play_b"] * 2
+                                       + [L.FIELD_AGENT])
+        firsts.append(seats[0])
+    assert sorted(firsts) == ["agents.mcts.play:play", "agents.mcts.play:play_b"]   # each net leads half
+    assert sorted(s for c in calls for s in range(c[3], c[3] + c[4])) == [100, 101, 102, 103]
+
+
+@pytest.mark.parametrize("settings, expected", [
+    (None, None),
+    ({"opponents": 7}, None),
+    ({"gate": {"pairs": 8, "field": 1}}, (8, 1)),
+])
+def test_the_gate_comes_from_the_settings(tmp_path, settings, expected):
+    if settings is not None:
+        (tmp_path / "settings.json").write_text(json.dumps(settings))
+    assert L.gate_settings(tmp_path) == expected
+
+
+def test_a_generation_gates_head_to_head_when_the_settings_ask(tmp_path, monkeypatch):
+    monkeypatch.setattr(L, "gate", lambda *a, **k: pytest.fail("the greedy-field gate ran"))
+    seen = {}
+    def h2h(best, candidate, folder, seeds, size, pairs, field, *a, **k):
+        seen.update(pairs=pairs, field=field, games=len(seeds))
+        return {"mean": 0.5, "low": 0.1, "high": 0.9, "games": len(seeds)}
+    monkeypatch.setattr(L, "head_to_head", h2h)
+    state = L.run_generation(tmp_path, 1, best="", seed_data=[], head_to_head_gate=(8, 1), **TINY)
+    assert seen == {"pairs": 8, "field": 1, "games": TINY["eval_games"]}
+    report = json.loads((tmp_path / "gen_001" / "gate.json").read_text())
+    assert report["gate"] == "head_to_head" and report["accepted"]
+    assert state["best"].endswith("candidate.npz")
+
+
+def test_the_head_to_head_gate_runs_real_games(tmp_path):
+    result = L.head_to_head("", "", tmp_path, range(7, 9), size=24, pairs=1, field=1, iterations=10, threads=1,
+                            puct=1.0, workers=1)
+    assert result["games"] == 2 and result["low"] <= result["mean"] <= result["high"]
+
+
+# --- the training window: only the last n generations' games -------------------------------------
+
+def _folders_trained_on(tmp_path, monkeypatch, g, **kwargs):
+    seen = []
+    real = L.T.load
+    def load(folders, *a, **k):
+        seen.extend(str(f) for f in folders)
+        return real(folders, *a, **k)
+    monkeypatch.setattr(L.T, "load", load)
+    monkeypatch.setattr(L, "gate", lambda *a, **k: {"mean": 0.0, "low": -1, "high": 1, "games": 2})
+    for k in range(1, g + 1):
+        seen.clear()
+        L.run_generation(tmp_path, k, best="", seed_data=[str(tmp_path / "pilot")], **kwargs, **TINY)
+    return seen
+
+
+def test_without_a_window_a_candidate_trains_on_every_generation_and_the_seed_data(tmp_path, monkeypatch):
+    (tmp_path / "pilot").mkdir()
+    L.generate(range(5, 7), tmp_path / "pilot", 1, riders=3, size=24, iterations=20, window=15)
+    seen = _folders_trained_on(tmp_path, monkeypatch, 3)
+    assert seen == [str(tmp_path / "pilot")] + [str(tmp_path / f"gen_00{k}" / "games") for k in (1, 2, 3)]
+
+
+def test_a_window_trains_on_the_last_generations_only(tmp_path, monkeypatch):
+    (tmp_path / "pilot").mkdir()
+    L.generate(range(5, 7), tmp_path / "pilot", 1, riders=3, size=24, iterations=20, window=15)
+    seen = _folders_trained_on(tmp_path, monkeypatch, 3, train_generations=2)
+    assert seen == [str(tmp_path / f"gen_00{k}" / "games") for k in (2, 3)]
+
+
+@pytest.mark.parametrize("settings, expected", [(None, None), ({"opponents": 7}, None),
+                                                ({"train_generations": 2}, 2)])
+def test_the_training_window_comes_from_the_settings(tmp_path, settings, expected):
+    if settings is not None:
+        (tmp_path / "settings.json").write_text(json.dumps(settings))
+    assert L.train_window(tmp_path) == expected

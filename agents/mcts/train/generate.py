@@ -1,0 +1,182 @@
+"""Training data for the MCTS network: seeded games where every rider is the MCTS.
+
+    python -m agents.mcts.train.generate --seeds 0 200 --out data/mcts --iterations 800 [--net N.npz]
+
+One .npz per game seed, so machines can split the seeds and the files pool by copying. A sample is a
+move where the rider searched (moves the endgame fill played are not samples):
+
+    window    (N, 3, k, k) uint8   tron.optimized.batch.nb_batch_windows: the rider facing up
+    visits    (N, 3) int32         root visits per move (forward, left, right): the policy target
+    q         (N, 3) float32       root mean value per move (0 for an unvisited move)
+    value     (N,) float32         the rider's final rank, normalised to 1 = won, 0 = first out
+    territory (N,) float32         the search's leaf value at the root position (an auxiliary target)
+    turn, rider, alive_count (N,)
+    iterations (N,) int32          the searching rider's budget: a cheap search's visits are a poor label
+
+and per game: moves (T, R) int8 every rider's move each turn, isolated (T, R) bool, final_ranks (R,),
+budgets (R,) each rider's iterations per move, and who played it: net (the weights file the search took
+its PUCT priors from, "" for none), puct, and opponents (the radius within which simulated opponents
+moved by the net; 0: at random).
+
+With `budgets=(low, high)` riders search with their own budget for the whole game, drawn log-uniformly
+from [low, high] by the seed: every rider, or with `weak=k` only k riders the seed picks, the others at
+`iterations`. Weak riders blunder, and strong ones find the move that punishes it. Without it every
+rider searches `iterations`.
+"""
+
+import argparse
+import multiprocessing
+import os
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import numpy as np
+
+from agents.mcts.optimized import (nb_best_move, nb_endgame_move, nb_leaf_value, nb_search, nb_search_net,
+                                   new_tree)
+from agents.mcts.standard import load_net
+from tron.engine import TronGame
+from tron.encoding import from_game
+from tron.optimized.batch import CHANNELS, nb_batch_windows
+from tron.optimized.rules import nb_over, nb_ranks, nb_step
+
+CAPACITY = 1 << 15
+
+
+def _tree_seed(seed, turn, rider):
+    return (seed * 1_000_003 + turn) * 64 + rider
+
+
+def rider_budgets(seed, riders, iterations, budgets=None, weak=None):
+    """Iterations per move for each rider: `iterations`, or log-uniform in `budgets` (low, high) for all
+    riders or for `weak` of them."""
+    out = np.full(riders, iterations, np.int32)
+    if budgets is None:
+        return out
+    low, high = budgets
+    rng = np.random.default_rng([seed, 0xB0D6E7])
+    who = np.arange(riders) if weak is None else rng.choice(riders, weak, replace=False)
+    out[who] = np.rint(np.exp(rng.uniform(np.log(low), np.log(high), len(who))))
+    return out
+
+
+def play_game(seed, riders=17, size=128, iterations=800, window=31, max_turns=2000, net=None, puct=1.0,
+              opponents=0, budgets=None, weak=None):
+    budget = rider_budgets(seed, riders, iterations, budgets, weak)
+    if not net:
+        puct, opponents = 0.0, 0
+    weights, crop = (load_net(net)[::-1]) if net else (None, 0)
+    board, heads, heading, alive, death = from_game(TronGame(n_riders=riders, size=size, seed=seed))
+    done = np.zeros(1, np.bool_)
+    windows = np.zeros((1, riders, CHANNELS, window, window), np.uint8)
+    moves = np.zeros(riders, np.int32)
+    samples = {k: [] for k in ("window", "visits", "q", "territory", "turn", "rider", "alive_count",
+                                  "iterations")}
+    played, isolated = [], []
+    turn = 0
+    while not nb_over(alive, turn, max_turns):
+        nb_batch_windows(board[None], heads[None], heading[None], alive[None], done, windows)
+        iso = np.zeros(riders, np.bool_)
+        moves[:] = 0
+        for i in range(riders):
+            if not alive[i]:
+                continue
+            fill = nb_endgame_move(board, heads, heading, alive, i)
+            if fill >= 0:
+                moves[i], iso[i] = fill, True
+                continue
+            tree = new_tree(CAPACITY, _tree_seed(seed, turn, i))
+            if puct > 0 or opponents > 0:
+                nb_search_net(tree, board, heads, heading, alive, i, budget[i], weights, crop, puct, opponents)
+            else:
+                nb_search(tree, board, heads, heading, alive, i, budget[i])
+            child, visits, value = tree[0], tree[1], tree[2]
+            v = np.zeros(3, np.int32)
+            q = np.zeros(3, np.float32)
+            for a in range(3):
+                if child[0, a] >= 0:
+                    v[a] = visits[child[0, a]]
+                    q[a] = value[child[0, a]] / max(1, visits[child[0, a]])
+            moves[i] = nb_best_move(tree)
+            samples["window"].append(windows[0, i].copy())
+            samples["visits"].append(v)
+            samples["q"].append(q)
+            samples["territory"].append(nb_leaf_value(board, heads, alive, alive, i, int(alive.sum())))
+            samples["turn"].append(turn)
+            samples["rider"].append(i)
+            samples["alive_count"].append(int(alive.sum()))
+            samples["iterations"].append(budget[i])
+        played.append(moves.astype(np.int8))
+        isolated.append(iso)
+        turn = nb_step(board, heads, heading, alive, death, turn, moves)
+    final = nb_ranks(alive, death)
+    out = {k: np.asarray(v) for k, v in samples.items()}
+    out["window"] = out["window"].reshape(-1, CHANNELS, window, window).astype(np.uint8)
+    out["visits"] = out["visits"].reshape(-1, 3).astype(np.int32)
+    out["q"] = out["q"].reshape(-1, 3).astype(np.float32)
+    out["territory"] = out["territory"].astype(np.float32)
+    for k in ("turn", "rider", "alive_count", "iterations"):
+        out[k] = out[k].astype(np.int32)
+    out["value"] = ((riders - final[out["rider"]]) / (riders - 1)).astype(np.float32)
+    out["moves"] = np.asarray(played, np.int8).reshape(-1, riders)
+    out["isolated"] = np.asarray(isolated, np.bool_).reshape(-1, riders)
+    out["final_ranks"] = final
+    out["budgets"] = budget
+    out["net"] = np.str_(net or "")
+    out["puct"] = np.float64(puct)
+    out["opponents"] = np.int64(opponents)
+    return out
+
+
+def _one(args):
+    seed, out, kw = args
+    path = Path(out) / f"seed_{seed:06d}.npz"
+    if path.exists():                       # resumable: a seed already written is kept
+        return seed, 0
+    data = play_game(seed, **kw)
+    tmp = path.with_suffix(".tmp.npz")
+    np.savez_compressed(tmp, **data)
+    os.replace(tmp, path)
+    return seed, len(data["value"])
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--seeds", type=int, nargs=2, metavar=("FIRST", "STOP"), required=True)
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--riders", type=int, default=17)
+    ap.add_argument("--size", type=int, default=128)
+    ap.add_argument("--iterations", type=int, default=800)
+    ap.add_argument("--window", type=int, default=31)
+    ap.add_argument("--workers", type=int, default=os.cpu_count())
+    ap.add_argument("--net", help="search with this net's policy as PUCT priors (agents/mcts/weights/*.npz)")
+    ap.add_argument("--puct", type=float, default=1.0)
+    ap.add_argument("--opponents", type=int, default=0, help="simulated opponents this close move by the net")
+    ap.add_argument("--budgets", type=int, nargs=2, metavar=("LOW", "HIGH"),
+                    help="each rider's iterations drawn log-uniformly from [LOW, HIGH] (default: --iterations)")
+    ap.add_argument("--weak", type=int, help="only this many riders (picked by the seed) take --budgets")
+    a = ap.parse_args()
+    kw = dict(riders=a.riders, size=a.size, iterations=a.iterations, window=a.window, net=a.net, puct=a.puct,
+              opponents=a.opponents, budgets=a.budgets, weak=a.weak)
+    generate(range(*a.seeds), a.out, a.workers, **kw)
+
+
+def generate(seeds, out, workers, **kw):
+    """play_game for every seed not yet in `out`, over `workers` processes (1: in this process)."""
+    Path(out).mkdir(parents=True, exist_ok=True)
+    jobs = [(s, str(out), kw) for s in seeds]
+    if workers == 1:
+        done = map(_one, jobs)
+    else:
+        # spawn, not fork: the loop trains with torch first, and a worker forked from a process with live
+        # OpenMP threads deadlocks at its first Numba parallel call on the OpenMP layer (the desktop's).
+        pool = ProcessPoolExecutor(workers, mp_context=multiprocessing.get_context("spawn"))
+        done = pool.map(_one, jobs)
+    for seed, n in done:
+        print(f"seed {seed}: {n} samples", flush=True)
+    if workers != 1:
+        pool.shutdown()
+
+
+if __name__ == "__main__":
+    main()

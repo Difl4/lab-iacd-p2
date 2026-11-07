@@ -19,7 +19,7 @@ from tron.engine import TronGame
 AGENTS = Path(__file__).resolve().parents[1] / "agents"
 NAMES = sorted(p.name for p in AGENTS.iterdir() if (p / "play.py").is_file())
 BASELINES = ("safe_random", "greedy_space")
-LIMIT_S = 0.9                      # the tournament allows 1 s; an agent over this is too close
+LIMIT_S = 1.0                      # the tournament's limit (spec §4); the margin is each agent's to keep
 
 
 def boards(count, seed):

@@ -41,6 +41,7 @@ CONTROLS = [
 ]
 COLOURS = [(0, 220, 255), (255, 120, 0), (120, 255, 80), (255, 60, 200), (255, 230, 60),
            (160, 110, 255), (255, 80, 80), (80, 255, 200)]
+COLOUR_NAMES = ["cyan", "orange", "green", "pink", "yellow", "purple", "red", "mint"]
 BACKGROUND = (12, 14, 22)
 GRID = (22, 25, 36)
 TEXT = (230, 230, 230)
@@ -127,6 +128,17 @@ class App:
             if play is not None:
                 self.pending[rider.index] = self.pool.submit(think, play, self.game.observation(rider.index),
                                                              self.args.timeout)
+
+    def humans(self):
+        """Indices of the riders steered from the keyboard."""
+        return [] if self.replaying else [i for i, (_, play, _) in enumerate(self.players) if play is None]
+
+    def start_lines(self):
+        lines = ["Press a direction key or SPACE"]
+        for i in self.humans():
+            keys = self.players[i][0].split(" ", 1)[1]
+            lines.append(f"You are P{i + 1} ({COLOUR_NAMES[i % len(COLOURS)]}, marked YOU): {keys}")
+        return lines + ["SPACE pause · R restart · ESC quit"]
 
     def agents_ready(self):
         return all(f.done() for f in self.pending.values())
@@ -278,12 +290,15 @@ class App:
             else:
                 pygame.draw.line(self.screen, TEXT, (x - radius, y - radius), (x + radius, y + radius), 2)
                 pygame.draw.line(self.screen, TEXT, (x - radius, y + radius), (x + radius, y - radius), 2)
+            if rider.index in self.humans():
+                pygame.draw.circle(self.screen, TEXT, (x, y), radius * 3, 2)
+                label = self.font.render("YOU", True, TEXT)
+                self.screen.blit(label, (x - label.get_width() // 2, y - radius * 3 - label.get_height()))
         self.draw_header()
         if not self.overlay or self.replaying:
             pass
         elif not self.started:
-            self.banner(["Press a direction key or SPACE",
-                         "SPACE pause · R restart · ESC quit"])
+            self.banner(self.start_lines())
         elif self.game.over:
             lines = ["Game over"]
             for rider, rank in self.game.ranking():

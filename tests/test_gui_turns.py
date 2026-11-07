@@ -73,3 +73,12 @@ def test_a_slow_turn_is_followed_by_a_frame_not_by_catching_up(headless, tmp_pat
     app.started = True
     app.update(10.0)                                              # ten seconds owed: 150 turns at speed 15
     assert app.game.turn == 1
+
+
+def test_the_start_screen_says_which_rider_each_human_is(headless, tmp_path):
+    from tron import gui
+    app = gui.App(gui.parse_args(["agents.forward.play", "human", "--size", "32", "--record-dir", str(tmp_path)]))
+    lines = app.start_lines()
+    assert any("You are P2" in line and "WASD" in line and "orange" in line for line in lines)
+    assert app.humans() == [1]
+    app.draw()                                                    # the marker draws without error

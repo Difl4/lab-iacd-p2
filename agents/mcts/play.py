@@ -187,6 +187,16 @@ def play_b(board, position, opponent_heads):
     return _play(board, position, opponent_heads, "MCTS_NET_B")
 
 
+def play_c(board, position, opponent_heads):
+    """play() with the net in MCTS_NET_C: a third net in the same game (a tournament of generations)."""
+    return _play(board, position, opponent_heads, "MCTS_NET_C")
+
+
+def play_d(board, position, opponent_heads):
+    """play() with the net in MCTS_NET_D, a fourth; left unset, the search runs without a net."""
+    return _play(board, position, opponent_heads, "MCTS_NET_D")
+
+
 def _play(board, position, opponent_heads, net_variable):
     start = time.perf_counter()
     deadline = start + budget()

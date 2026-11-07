@@ -199,6 +199,22 @@ def test_play_b_searches_with_the_net_in_mcts_net_b_beside_play_in_one_process(m
     assert [P.play(*observation), P.play_b(*observation), P.play(*observation)] == ["left", "right", "left"]
 
 
+@pytest.mark.parametrize("entry, variable", [("play_c", "MCTS_NET_C"), ("play_d", "MCTS_NET_D")])
+def test_every_extra_entry_point_searches_with_its_own_net(monkeypatch, tmp_path, entry, variable):
+    """Up to four nets (or no net) seated in one game: a tournament of every generation at once."""
+    from agents.mcts import play as P
+    for move in ("left", "right"):
+        np.savez(tmp_path / f"{move}.npz", crop=7,
+                 **dict(zip(S.NET_ARRAYS, _biased_weights(7, ("left", "right").index(move) + 1))))
+    monkeypatch.setenv("MCTS_ITERATIONS", "200")
+    monkeypatch.setenv("MCTS_THREADS", "2")
+    monkeypatch.setenv("MCTS_NET", str(tmp_path / "left.npz"))
+    monkeypatch.setenv(variable, str(tmp_path / "right.npz"))
+    observation = TronGame(2, 32, seed=1).observation(0)
+    extra = getattr(P, entry)
+    assert [P.play(*observation), extra(*observation), P.play(*observation)] == ["left", "right", "left"]
+
+
 def test_play_searches_without_a_net_unless_asked(monkeypatch):
     from agents.mcts import play as P
     monkeypatch.delenv("MCTS_NET", raising=False)

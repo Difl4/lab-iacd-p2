@@ -11,5 +11,3 @@ tempo para errar.
 
 **Verificação.** `tests/test_delay_loss.py`: numa posição perdida (em frente e à esquerda batem logo,
 à direita há um beco de 2 células) vira à direita; o `mm_iterative` joga em frente.
-
-**Resultados.** Por medir.

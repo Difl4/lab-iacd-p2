@@ -9,6 +9,10 @@ seed and every move (tron/record.py). `python -m tron.gui --replay FILE` steps t
 LEFT/RIGHT one turn, UP/DOWN 10, PAGE UP/DOWN 100, HOME/END, SPACE play/pause; the legend shows each
 rider's space (cells it reaches first). H hides or shows the text over the board, in both modes.
 
+--turn-based plays a turn only once every human has pressed a key, for agents that think slowly (MCTS on
+a full board: one second per rider). The agents think in --workers processes from the moment a turn is
+shown, while the humans do; --timeout is their limit per move (default 1 s, the tournament's).
+
 Humans steer with four keys giving the wanted absolute heading; the game turns
 it into the relative move of the rules. Pressing the reverse of the current
 heading is ignored, because reversing is not a legal move.
@@ -16,13 +20,16 @@ heading is ignored, because reversing is not a legal move.
 
 import argparse
 import importlib
+import os
 import random
 from collections import deque
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
 
 import pygame
 
 from tron import record as R
-from tron.engine import ask_agent, relative_move
+from tron.engine import ask_agent, relative_move, think
 
 CONTROLS = [
     ("WASD", {pygame.K_w: "north", pygame.K_d: "east", pygame.K_s: "south", pygame.K_a: "west"}),
@@ -87,6 +94,11 @@ class App:
         self.overlay = True
         self.record = None
         self.space = None
+        self.elapsed = 0.0
+        self.pending = {}
+        self.pool = None
+        if not self.replaying and args.turn_based and any(play for _, play, _ in self.players):
+            self.pool = ProcessPoolExecutor(args.workers or os.process_cpu_count() or 1, mp_context=get_context("spawn"))
         if self.replaying:
             self.show_turn(0)
         else:
@@ -103,6 +115,29 @@ class App:
         self.started = False
         self.paused = False
         self.repaint()
+        self.start_thinking()
+
+    def start_thinking(self):
+        """Turn-based: every living agent starts on this turn's move in the pool."""
+        self.pending = {}
+        if self.pool is None or self.game.over:
+            return
+        for rider in self.game.alive:
+            play = self.players[rider.index][1]
+            if play is not None:
+                self.pending[rider.index] = self.pool.submit(think, play, self.game.observation(rider.index),
+                                                             self.args.timeout)
+
+    def agents_ready(self):
+        return all(f.done() for f in self.pending.values())
+
+    def humans_ready(self):
+        return all(self.queues[r.index] for r in self.game.alive if self.players[r.index][1] is None)
+
+    def close(self):
+        if self.pool is not None:
+            self.pool.shutdown(wait=False, cancel_futures=True)
+            self.pool = None
 
     def save_record(self):
         """Write the game so far (finished or not) to --record-dir, once per turn count."""
@@ -190,8 +225,18 @@ class App:
         moves = {}
         for rider in ([] if self.replaying else self.game.alive):
             play = self.players[rider.index][1]
-            moves[rider.index] = (self.human_move(rider) if play is None
-                                  else ask_agent(play, self.game, rider.index)[0])
+            if play is None:
+                moves[rider.index] = self.human_move(rider)
+                if self.pool is not None:
+                    self.queues[rider.index].clear()      # one turn per press: the next waits for a new one
+            elif rider.index in self.pending:
+                move = self.pending[rider.index].result()[0]
+                if move is None:                          # an incident, as ask_agent counts it
+                    rider.incidents += 1
+                    move = "forward"
+                moves[rider.index] = move
+            else:
+                moves[rider.index] = ask_agent(play, self.game, rider.index, self.args.timeout)[0]
         if self.replaying:
             self.show_turn(self.game.turn + 1)
             self.paused = self.game.turn >= len(self.replaying["moves"])
@@ -203,6 +248,22 @@ class App:
         for index in moves:
             rider = self.game.riders[index]
             self.paint_cell(rider.row, rider.col, self.game.owner[rider.row, rider.col])
+        self.start_thinking()
+
+    def update(self, seconds):
+        """One frame, `seconds` after the last: at most one turn, so slow agents never stop the window drawing."""
+        if not self.started or self.paused or self.game.over:
+            self.elapsed = 0.0
+            return
+        if self.pool is not None:
+            if self.humans_ready() and self.agents_ready():
+                self.tick()
+            return
+        self.elapsed += seconds
+        period = 1 / self.args.speed
+        if self.elapsed >= period:
+            self.tick()
+            self.elapsed = min(self.elapsed - period, period)
 
     def draw(self):
         self.screen.fill(BACKGROUND)
@@ -239,6 +300,10 @@ class App:
         title = (f"Replay turn {self.game.turn}/{len(self.replaying['moves'])}"
                  f"  ←/→ 1  ↑/↓ 10  PgUp/PgDn 100  SPACE play" if self.replaying
                  else f"Turn {self.game.turn}/{self.game.max_turns}")
+        if self.pool is not None and not self.game.over:
+            done = sum(f.done() for f in self.pending.values())
+            title += (f"   agents thinking {done}/{len(self.pending)}" if done < len(self.pending)
+                      else "   your move" if not self.humans_ready() else "")
         turn_text = self.font.render(title, True, TEXT)
         self.screen.blit(turn_text, (10, 8))
         x = 10
@@ -265,22 +330,17 @@ class App:
 
     def run(self):
         running = True
-        elapsed = 0.0
         while running:
-            elapsed += self.clock.tick(120) / 1000
+            seconds = self.clock.tick(120) / 1000
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
                     self.save_record()
                     running = False
                 elif event.type == pygame.KEYDOWN:
                     running = self.handle_key(event.key)
-            if self.started and not self.paused and not self.game.over:
-                while elapsed >= 1 / self.args.speed and not self.game.over:
-                    elapsed -= 1 / self.args.speed
-                    self.tick()
-            else:
-                elapsed = 0.0
+            self.update(seconds)
             self.draw()
+        self.close()
         pygame.quit()
 
 
@@ -296,6 +356,10 @@ def parse_args(argv=None):
     parser.add_argument("--record-dir", default="recordings", help="where every game is saved")
     parser.add_argument("--no-record", action="store_true", help="save nothing")
     parser.add_argument("--replay", metavar="FILE", help="step through a saved game instead of playing")
+    parser.add_argument("--turn-based", action="store_true",
+                        help="each turn waits for every human's key; agents think meanwhile, in parallel")
+    parser.add_argument("--workers", type=int, default=None, help="processes for the agents (turn-based; default: the CPUs)")
+    parser.add_argument("--timeout", type=float, default=1.0, help="an agent's limit per move in seconds (default: 1)")
     args = parser.parse_args(argv)
     if args.replay:
         if args.players:

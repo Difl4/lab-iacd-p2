@@ -1,4 +1,4 @@
-"""agents/alphabeta against agents/minimax: pruning must never change the move, only skip work."""
+"""agents/mm_alphabeta against agents/minimax: pruning must never change the move, only skip work."""
 
 import unittest
 from unittest import mock

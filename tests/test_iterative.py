@@ -1,4 +1,4 @@
-"""agents/iterative: one round deep it is agents/alphabeta, and it always answers before the deadline."""
+"""agents/mm_iterative: one round deep it is agents/mm_alphabeta, and it always answers before the deadline."""
 
 import time
 import unittest

@@ -1,6 +1,6 @@
-"""agents/alphabeta with iterative deepening: search 1 round, then 2, then 3... until time runs out.
+"""agents/mm_alphabeta with iterative deepening: search 1 round, then 2, then 3... until time runs out.
 
-Everything but `policy` and `search` is a copy of agents/alphabeta/search.py (agents never import
+Everything but `policy` and `search` is a copy of agents/mm_alphabeta/search.py (agents never import
 each other). The move played is the best move of the deepest search that finished; a search cut
 short by the deadline is thrown away (a1k0n's post-mortem, "Phase 3: minimax"). Earlier depths cost
 little next to the last one, as each round multiplies the positions by up to 9 (AIMA 4th ed.,

@@ -1,0 +1,58 @@
+{
+ "games": 10,
+ "python": "3.13.16",
+ "numpy": "2.5.4",
+ "commit": "ec668fc23eaf02436f72412a69a3f5f80c4e7036",
+ "dirty": true,
+ "rows": [
+  {
+   "turns": [
+    1,
+    99
+   ],
+   "cells_taken": 12356,
+   "recounts": 183,
+   "recount_share": 0.014810618323081904
+  },
+  {
+   "turns": [
+    100,
+    299
+   ],
+   "cells_taken": 18623,
+   "recounts": 188,
+   "recount_share": 0.010095043763088654
+  },
+  {
+   "turns": [
+    300,
+    999
+   ],
+   "cells_taken": 41142,
+   "recounts": 97,
+   "recount_share": 0.0023576880073890426
+  },
+  {
+   "turns": [
+    1000,
+    2000
+   ],
+   "cells_taken": 17075,
+   "recounts": 40,
+   "recount_share": 0.002342606149341142
+  },
+  {
+   "turns": [
+    1,
+    2000
+   ],
+   "cells_taken": 89196,
+   "recounts": 508,
+   "recount_share": 0.005695322660208978
+  }
+ ],
+ "audit": {
+  "checked": 8865,
+  "wrong": 0
+ }
+}

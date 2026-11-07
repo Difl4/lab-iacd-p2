@@ -11,6 +11,3 @@ tempo para errar.
 
 **Verificação.** `tests/test_delay_loss.py`: numa posição perdida (em frente e à esquerda batem logo,
 à direita há um beco de 2 células) vira à direita; o `mm_iterative` joga em frente.
-
-**Resultados** (32×32, 20 jogos, V/E/D): contra o `greedy_space` 20/0/0; contra o `minimax` e o
-`mm_alphabeta` 19/1/0; contra o `mm_iterative` 2/17/1.

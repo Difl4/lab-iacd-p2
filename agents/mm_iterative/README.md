@@ -10,5 +10,6 @@ o resultado já está decidido. Chega a 5 rondas no 128×128, 6–7 no 64×64 e 
 **Verificação.** `tests/test_iterative.py`: com 1 ronda joga como o `mm_alphabeta`; responde antes
 de prazo + 0,1 s.
 
-**Resultados** (32×32, 20 jogos): contra o `greedy_space` 20/0/0; contra o `mm_alphabeta` 1,35 contra
-1,65 — 13/0/7. As derrotas vêm de, numa posição perdida, jogar `forward` (corrigido no `mm_delay_loss`).
+**Resultados** (32×32, 20 jogos, V/E/D): contra o `greedy_space` 20/0/0; contra o `minimax` 17/1/2;
+contra o `mm_alphabeta` 14/3/3. As derrotas vêm de, numa posição perdida, jogar `forward` (corrigido
+no `mm_delay_loss`).

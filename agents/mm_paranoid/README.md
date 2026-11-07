@@ -12,4 +12,6 @@ o alfa-beta poda menos com mais jogadores).
 que o 2.º oponente pode entrar na mesma célula que eu, com 1 oponente vai em frente e com 2 vira à
 direita.
 
-**Resultados.** Por medir.
+**Resultados** (32×32, 20 jogos). Com 1 adversário é o `mm_delay_loss` (contra o `greedy_space`
+20/0/0). Com os 5 agentes minimax e o `greedy_space` juntos é o melhor: rank médio 2,30 [1,65, 3,05],
+contra 3,77 [3,10, 4,47] do `mm_delay_loss`.

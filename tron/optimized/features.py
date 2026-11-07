@@ -104,6 +104,56 @@ def nb_window_into(board, r, c, heading, out):
                               (c + f * DC[heading] + s * DC[right]) % n]
 
 
+#: window channels
+TRAILS, OPPONENT_HEADS, OPPONENT_NEXT = 0, 1, 2
+CHANNELS = 3
+
+
+@njit
+def _to_window(n, k, r0, c0, h0, r, c):
+    """Window coordinates (i, j) of board cell (r, c) for a head at (r0, c0) facing h0, or (-1, -1)."""
+    dr = (r - r0) % n
+    dc = (c - c0) % n
+    if dr > n // 2:
+        dr -= n
+    if dc > n // 2:
+        dc -= n
+    right = (h0 + 1) % 4
+    f = dr * DR[h0] + dc * DC[h0]          # projection on the heading
+    s = dr * DR[right] + dc * DC[right]    # projection on the right-hand side
+    half = k // 2
+    i = half - f
+    j = half + s
+    if 0 <= i < k and 0 <= j < k:
+        return i, j
+    return -1, -1
+
+
+@njit
+def nb_rider_window(board, heads, heading, alive, i, out):
+    """out (CHANNELS, k, k) = rider i's rotated window: trails, opponent heads, cells opponents can enter next."""
+    n = board.shape[0]
+    k = out.shape[1]
+    r0, c0, h0 = heads[i, 0], heads[i, 1], heading[i]
+    nb_window_into(board, r0, c0, h0, out[TRAILS])
+    out[OPPONENT_HEADS] = 0
+    out[OPPONENT_NEXT] = 0
+    for j in range(alive.shape[0]):
+        if j == i or not alive[j]:
+            continue
+        wi, wj = _to_window(n, k, r0, c0, h0, heads[j, 0], heads[j, 1])
+        if wi >= 0:
+            out[OPPONENT_HEADS, wi, wj] = 1
+        for move in range(3):
+            h = (heading[j] + TURN[move]) % 4
+            r = (heads[j, 0] + DR[h]) % n
+            c = (heads[j, 1] + DC[h]) % n
+            if board[r, c] == 0:
+                wi, wj = _to_window(n, k, r0, c0, h0, r, c)
+                if wi >= 0:
+                    out[OPPONENT_NEXT, wi, wj] = 1
+
+
 @njit
 def nb_window(board, r, c, heading, k):
     out = np.empty((k, k), np.uint8)

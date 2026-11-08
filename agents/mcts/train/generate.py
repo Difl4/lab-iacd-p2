@@ -29,7 +29,9 @@ rider searches `iterations`.
 With `caps` (playout caps, as KataGo's playout cap randomisation) a strong rider's move is a full search with
 probability caps["full"] (one share, or a pair: in the opening, later), drawn from the seed, the turn and the rider: caps["opening"] iterations while at most
 two riders have died, caps["later"] after; every other move is a fast search of caps["fast"] that only moves the
-game on. Each sample says which (`kind`), so training takes its policy targets from full searches only. The
+game on. With caps["trees"] = k a full search is k trees of the budget / k each, their visits summed and the move
+the most visited (the tournament's root parallelism). Each sample says which (`kind`), so training takes its policy
+targets from full searches only. The
 openings get more search because that is where a cheap search disagrees most with a deep one.
 """
 
@@ -109,19 +111,25 @@ def play_game(seed, riders=17, size=128, iterations=800, window=31, max_turns=20
                     b = caps["opening"] if opening else caps["later"]
                 else:
                     b, kind = caps["fast"], FAST
-            tree = new_tree(CAPACITY, _tree_seed(seed, turn, i))
-            if puct > 0 or opponents > 0:
-                nb_search_net(tree, board, heads, heading, alive, i, b, weights, crop, puct, opponents)
-            else:
-                nb_search(tree, board, heads, heading, alive, i, b)
-            child, visits, value = tree[0], tree[1], tree[2]
+            trees = caps.get("trees", 1) if caps and kind == FULL else 1
             v = np.zeros(3, np.int32)
-            q = np.zeros(3, np.float32)
-            for a in range(3):
-                if child[0, a] >= 0:
-                    v[a] = visits[child[0, a]]
-                    q[a] = value[child[0, a]] / max(1, visits[child[0, a]])
-            moves[i] = nb_best_move(tree)
+            total = np.zeros(3, np.float64)
+            for t in range(trees):
+                tree = new_tree(CAPACITY, _tree_seed(seed, turn, i) + 7_919 * t)
+                if puct > 0 or opponents > 0:
+                    nb_search_net(tree, board, heads, heading, alive, i, b // trees, weights, crop, puct, opponents)
+                else:
+                    nb_search(tree, board, heads, heading, alive, i, b // trees)
+                child, visits, value = tree[0], tree[1], tree[2]
+                for a in range(3):
+                    if child[0, a] >= 0:
+                        v[a] += visits[child[0, a]]
+                        total[a] += value[child[0, a]]
+            q = (total / np.maximum(1, v)).astype(np.float32)
+            if trees == 1:
+                moves[i] = nb_best_move(tree)
+            else:                               # the trees' votes: most visits, then the best mean value
+                moves[i] = max(range(3), key=lambda a: (v[a], q[a]))
             samples["window"].append(windows[0, i].copy())
             samples["visits"].append(v)
             samples["q"].append(q)
@@ -188,13 +196,14 @@ def main():
     ap.add_argument("--caps", type=float, nargs=4, metavar=("FULL", "FAST", "OPENING", "LATER"),
                     help="playout caps: share of full searches, fast budget, full budget in the opening and later")
     ap.add_argument("--caps-later-share", type=float, help="with --caps: a different share of full searches after the opening")
+    ap.add_argument("--caps-trees", type=int, default=1, help="with --caps: a full search is this many trees, votes combined")
     a = ap.parse_args()
     kw = dict(riders=a.riders, size=a.size, iterations=a.iterations, window=a.window, net=a.net, puct=a.puct,
               opponents=a.opponents, budgets=a.budgets, weak=a.weak, obstacles=a.obstacles,
               obstacle_games=a.obstacle_games,
               caps=dict(zip(("full", "fast", "opening", "later"),
                             (a.caps[0] if a.caps_later_share is None else (a.caps[0], a.caps_later_share),
-                             *map(int, a.caps[1:])))) if a.caps else None)
+                             *map(int, a.caps[1:]))), trees=a.caps_trees) if a.caps else None)
     generate(range(*a.seeds), a.out, a.workers, **kw)
 
 

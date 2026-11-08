@@ -207,3 +207,21 @@ def test_the_share_of_full_searches_can_differ_between_opening_and_later():
     opening = d["alive_count"] >= SPLIT["riders"] - 2
     assert opening.any() and (~opening).any()
     assert (d["kind"][opening] == FULL).all() and (d["kind"][~opening] == FAST).all()
+
+
+def test_a_full_move_can_be_several_trees_whose_visits_add_up():
+    """caps["trees"] = k: a full search is k trees of budget / k each (votes combined, as the tournament's root
+    parallelism); fast moves stay one tree."""
+    from agents.mcts.train.generate import FAST, FULL
+    caps = {**CAPS, "trees": 4, "opening": 60, "later": 32}
+    d = play_game(**PHASES, caps=caps)
+    full = d["kind"] == FULL
+    assert full.any()
+    np.testing.assert_array_equal(d["visits"][full].sum(axis=1), d["iterations"][full])
+    np.testing.assert_array_equal(d["visits"][d["kind"] == FAST].sum(axis=1), CAPS["fast"])
+    assert (d["visits"][full].max(axis=1) > 0).all()
+    a, b = play_game(**PHASES, caps=caps), play_game(**PHASES, caps=caps)
+    np.testing.assert_array_equal(a["moves"], b["moves"])
+    one = play_game(**PHASES, caps={**caps, "trees": 1})
+    n = min(len(one["moves"]), len(a["moves"]))
+    assert len(one["moves"]) != len(a["moves"]) or (one["moves"][:n] != a["moves"][:n]).any()   # trees change play

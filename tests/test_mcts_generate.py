@@ -157,3 +157,42 @@ def test_only_the_weak_riders_take_the_budgets():
     assert (b == 800).sum() == 9
     assert ((b[b != 800] >= 25) & (b[b != 800] <= 400)).all()
     assert not np.array_equal(np.flatnonzero(b != 800), np.flatnonzero(rider_budgets(4, 17, 800, (25, 400), 8) != 800))
+
+
+# --- playout caps: full searches on a share of the moves become the policy examples ----------------------------
+
+CAPS = dict(full=0.4, fast=10, opening=60, later=30)
+
+
+def test_with_caps_each_strong_move_is_full_or_fast_and_says_which():
+    from agents.mcts.train.generate import FAST, FULL
+    d = play_game(**GAME, caps=CAPS)
+    kind, it, alive = d["kind"], d["iterations"], d["alive_count"]
+    assert set(np.unique(kind)) <= {FAST, FULL}
+    np.testing.assert_array_equal(it[kind == FAST], CAPS["fast"])
+    opening = alive >= GAME["riders"] - 2
+    np.testing.assert_array_equal(it[(kind == FULL) & opening], CAPS["opening"])
+    np.testing.assert_array_equal(it[(kind == FULL) & ~opening], CAPS["later"])
+    np.testing.assert_array_equal(d["visits"].sum(axis=1), it)                  # every search ran its budget
+    share = (kind == FULL).mean()
+    assert 0.25 < share < 0.55, share                                           # about `full` of the moves
+
+
+def test_without_caps_the_games_are_as_before_and_every_strong_move_is_full():
+    from agents.mcts.train.generate import FULL
+    d = play_game(**GAME)
+    assert (d["kind"] == FULL).all() and (d["iterations"] == GAME["iterations"]).all()
+
+
+def test_weak_riders_keep_their_budget_and_are_marked_weak():
+    from agents.mcts.train.generate import FAST, FULL, WEAK
+    d = play_game(**GAME, budgets=(5, 20), weak=2, caps=CAPS)
+    weak = np.isin(d["rider"], np.flatnonzero(d["budgets"] != GAME["iterations"]))
+    assert (d["kind"][weak] == WEAK).all() and set(np.unique(d["kind"][~weak])) <= {FAST, FULL}
+    np.testing.assert_array_equal(d["iterations"][weak], d["budgets"][d["rider"][weak]])
+
+
+def test_the_same_seed_draws_the_same_caps():
+    a, b = play_game(**GAME, caps=CAPS), play_game(**GAME, caps=CAPS)
+    np.testing.assert_array_equal(a["kind"], b["kind"])
+    np.testing.assert_array_equal(a["moves"], b["moves"])

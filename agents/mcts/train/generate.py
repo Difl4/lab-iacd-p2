@@ -12,6 +12,8 @@ move where the rider searched (moves the endgame fill played are not samples):
     territory (N,) float32         the search's leaf value at the root position (an auxiliary target)
     turn, rider, alive_count (N,)
     iterations (N,) int32          the searching rider's budget: a cheap search's visits are a poor label
+    kind (N,) int8                 WEAK (a weak rider's search), FAST (a capped move that only moves the game on) or
+                                   FULL (a full search: what the policy should learn from)
 
 and per game: moves (T, R) int8 every rider's move each turn, isolated (T, R) bool, final_ranks (R,),
 budgets (R,) each rider's iterations per move, obstacles (n, n) uint8 the cells filled before turn 0 with their
@@ -23,6 +25,12 @@ With `budgets=(low, high)` riders search with their own budget for the whole gam
 from [low, high] by the seed: every rider, or with `weak=k` only k riders the seed picks, the others at
 `iterations`. Weak riders blunder, and strong ones find the move that punishes it. Without it every
 rider searches `iterations`.
+
+With `caps` (playout caps, as KataGo's playout cap randomisation) a strong rider's move is a full search with
+probability caps["full"], drawn from the seed, the turn and the rider: caps["opening"] iterations while at most
+two riders have died, caps["later"] after; every other move is a fast search of caps["fast"] that only moves the
+game on. Each sample says which (`kind`), so training takes its policy targets from full searches only. The
+openings get more search because that is where a cheap search disagrees most with a deep one.
 """
 
 import argparse
@@ -49,6 +57,9 @@ def _tree_seed(seed, turn, rider):
     return (seed * 1_000_003 + turn) * 64 + rider
 
 
+WEAK, FAST, FULL = 0, 1, 2
+
+
 def rider_budgets(seed, riders, iterations, budgets=None, weak=None):
     """Iterations per move for each rider: `iterations`, or log-uniform in `budgets` (low, high) for all
     riders or for `weak` of them."""
@@ -63,8 +74,9 @@ def rider_budgets(seed, riders, iterations, budgets=None, weak=None):
 
 
 def play_game(seed, riders=17, size=128, iterations=800, window=31, max_turns=2000, net=None, puct=1.0,
-              opponents=0, budgets=None, weak=None, obstacles="none", obstacle_games=None):
+              opponents=0, budgets=None, weak=None, obstacles="none", obstacle_games=None, caps=None):
     budget = rider_budgets(seed, riders, iterations, budgets, weak)
+    weak_rider = budget != iterations
     if not net:
         puct, opponents = 0.0, 0
     weights, crop = (load_net(net)[::-1]) if net else (None, 0)
@@ -75,7 +87,7 @@ def play_game(seed, riders=17, size=128, iterations=800, window=31, max_turns=20
     windows = np.zeros((1, riders, CHANNELS, window, window), np.uint8)
     moves = np.zeros(riders, np.int32)
     samples = {k: [] for k in ("window", "visits", "q", "territory", "turn", "rider", "alive_count",
-                                  "iterations")}
+                                  "iterations", "kind")}
     played, isolated = [], []
     turn = 0
     while not nb_over(alive, turn, max_turns):
@@ -89,11 +101,17 @@ def play_game(seed, riders=17, size=128, iterations=800, window=31, max_turns=20
             if fill >= 0:
                 moves[i], iso[i] = fill, True
                 continue
+            b, kind = int(budget[i]), WEAK if weak_rider[i] else FULL
+            if caps and not weak_rider[i]:
+                if np.random.default_rng([seed, turn, i, 0xCA95]).random() < caps["full"]:
+                    b = caps["opening"] if alive.sum() >= riders - 2 else caps["later"]
+                else:
+                    b, kind = caps["fast"], FAST
             tree = new_tree(CAPACITY, _tree_seed(seed, turn, i))
             if puct > 0 or opponents > 0:
-                nb_search_net(tree, board, heads, heading, alive, i, budget[i], weights, crop, puct, opponents)
+                nb_search_net(tree, board, heads, heading, alive, i, b, weights, crop, puct, opponents)
             else:
-                nb_search(tree, board, heads, heading, alive, i, budget[i])
+                nb_search(tree, board, heads, heading, alive, i, b)
             child, visits, value = tree[0], tree[1], tree[2]
             v = np.zeros(3, np.int32)
             q = np.zeros(3, np.float32)
@@ -109,7 +127,8 @@ def play_game(seed, riders=17, size=128, iterations=800, window=31, max_turns=20
             samples["turn"].append(turn)
             samples["rider"].append(i)
             samples["alive_count"].append(int(alive.sum()))
-            samples["iterations"].append(budget[i])
+            samples["iterations"].append(b)
+            samples["kind"].append(kind)
         played.append(moves.astype(np.int8))
         isolated.append(iso)
         turn = nb_step(board, heads, heading, alive, death, turn, moves)
@@ -121,6 +140,7 @@ def play_game(seed, riders=17, size=128, iterations=800, window=31, max_turns=20
     out["territory"] = out["territory"].astype(np.float32)
     for k in ("turn", "rider", "alive_count", "iterations"):
         out[k] = out[k].astype(np.int32)
+    out["kind"] = out["kind"].astype(np.int8)
     out["value"] = ((riders - final[out["rider"]]) / (riders - 1)).astype(np.float32)
     out["moves"] = np.asarray(played, np.int8).reshape(-1, riders)
     out["isolated"] = np.asarray(isolated, np.bool_).reshape(-1, riders)
@@ -163,10 +183,13 @@ def main():
     ap.add_argument("--weak", type=int, help="only this many riders (picked by the seed) take --budgets")
     ap.add_argument("--obstacles", default="none", help="cells filled at the start: none, ring, rooms:g:d, walls[:k], trails or mix (agents/mcts/train/obstacles.py)")
     ap.add_argument("--obstacle-games", help="stored games whose real trails `trails` and `mix` start from")
+    ap.add_argument("--caps", type=float, nargs=4, metavar=("FULL", "FAST", "OPENING", "LATER"),
+                    help="playout caps: share of full searches, fast budget, full budget in the opening and later")
     a = ap.parse_args()
     kw = dict(riders=a.riders, size=a.size, iterations=a.iterations, window=a.window, net=a.net, puct=a.puct,
               opponents=a.opponents, budgets=a.budgets, weak=a.weak, obstacles=a.obstacles,
-              obstacle_games=a.obstacle_games)
+              obstacle_games=a.obstacle_games,
+              caps=dict(zip(("full", "fast", "opening", "later"), (a.caps[0], *map(int, a.caps[1:])))) if a.caps else None)
     generate(range(*a.seeds), a.out, a.workers, **kw)
 
 

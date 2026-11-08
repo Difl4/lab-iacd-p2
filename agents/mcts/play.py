@@ -116,7 +116,7 @@ def reuse_on():
 _nets = {}
 
 
-DEFAULT_NET = ("weights", "net0.npz")   # the 128-game tournament's best (2026-11-08), next to this file
+DEFAULT_NET = ("weights", "net1.npz")   # first in experiments/ranking, full games (2026-11-08), next to this file
 DEFAULT_OPPONENTS = 7                   # the radius it was measured with
 
 

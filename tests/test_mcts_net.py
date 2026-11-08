@@ -218,14 +218,14 @@ def test_every_extra_entry_point_searches_with_its_own_net(monkeypatch, tmp_path
 
 
 def test_play_searches_with_the_tournament_net_unless_told_otherwise(monkeypatch, tmp_path):
-    """The default is what the 128-game tournament measured best: net0, opponents within 7 cells moved by it."""
+    """The default is the full-games leader of experiments/ranking: net1, opponents within 7 cells moved by it."""
     from agents.mcts import play as P
     from agents.mcts.standard import load_net
     monkeypatch.delenv("MCTS_NET", raising=False)
     monkeypatch.delenv("MCTS_OPPONENTS", raising=False)
     monkeypatch.chdir(tmp_path)                                    # found next to play.py, from any folder
     weights, crop, puct, radius = P.net()
-    want_crop, want = load_net(Path(P.__file__).parent / "weights" / "net0.npz")
+    want_crop, want = load_net(Path(P.__file__).parent / "weights" / "net1.npz")
     assert crop == want_crop and all((a == b).all() for a, b in zip(weights, want))
     assert (puct, radius) == (1.0, 7)
     monkeypatch.setenv("MCTS_OPPONENTS", "0")

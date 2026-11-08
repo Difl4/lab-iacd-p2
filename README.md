@@ -158,9 +158,11 @@ agents/
     README.md       # a ideia, como foi avaliado, resultados
 ```
 
-Regras (verificadas pelos testes e pelo archguard): um agente usa `tron/` à vontade mas **nunca importa
-outro agente** — o que vale a pena partilhar vai para `tron/` por merge request; `standard.py` nunca
-importa `optimized.py`; tudo o que é pesado (imports, pesos, compilação) acontece no import, nunca
+Regras (verificadas pelos testes e pelo archguard): um agente usa `tron/` à vontade e **pode construir sobre
+outro agente** (uma variante que reutiliza a procura ou a política de outro, como `from agents.mm_alphabeta.search
+import ...`), mas nunca importa o `play.py` de outro agente (guarda estado e compila no import) e os agentes nunca
+se importam em ciclo; o que serve a todos continua a ir para `tron/` por merge request; `standard.py` nunca
+importa um `optimized.py`, nem o seu nem o de outro agente; tudo o que é pesado (imports, pesos, compilação) acontece no import, nunca
 dentro de `play()`. O `tests/test_agent_contract.py` encontra cada pasta sozinho e verifica o protocolo,
 jogadas legais num 128×128, o tempo (< 0,9 s) e que os dois gémeos escolhem a mesma jogada.
 

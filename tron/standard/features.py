@@ -81,6 +81,44 @@ def window(board, r, c, heading, k):
     return out
 
 
+TRAILS, OPPONENT_HEADS, OPPONENT_NEXT = 0, 1, 2
+CHANNELS = 3
+
+
+def _to_window(n, k, r0, c0, h0, r, c):
+    """Window coordinates (i, j) of board cell (r, c) for a head at (r0, c0) facing h0, or None."""
+    dr, dc = (r - r0) % n, (c - c0) % n
+    dr = dr - n if dr > n // 2 else dr
+    dc = dc - n if dc > n // 2 else dc
+    right = (h0 + 1) % 4
+    i = k // 2 - (dr * DR[h0] + dc * DC[h0])
+    j = k // 2 + (dr * DR[right] + dc * DC[right])
+    return (i, j) if 0 <= i < k and 0 <= j < k else None
+
+
+def rider_window(board, heads, heading, alive, i, k):
+    """Rider i's (CHANNELS, k, k) window: trails, opponent heads, cells opponents can enter next,
+    rotated so its heading points up (as `window`)."""
+    n = board.shape[0]
+    r0, c0, h0 = int(heads[i, 0]), int(heads[i, 1]), int(heading[i])
+    out = np.zeros((CHANNELS, k, k), np.uint8)
+    out[TRAILS] = window(board, r0, c0, h0, k)
+    for j in range(len(alive)):
+        if j == i or not alive[j]:
+            continue
+        cell = _to_window(n, k, r0, c0, h0, int(heads[j, 0]), int(heads[j, 1]))
+        if cell:
+            out[OPPONENT_HEADS][cell] = 1
+        for move in range(3):
+            h = (int(heading[j]) + TURN[move]) % 4
+            r, c = (int(heads[j, 0]) + DR[h]) % n, (int(heads[j, 1]) + DC[h]) % n
+            if board[r, c] == 0:
+                cell = _to_window(n, k, r0, c0, h0, r, c)
+                if cell:
+                    out[OPPONENT_NEXT][cell] = 1
+    return out
+
+
 def next_cells(board, heads, heading, alive, me):
     """Mask of the free cells some living opponent of `me` can enter on the next turn."""
     n = board.shape[0]

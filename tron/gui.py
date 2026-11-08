@@ -4,6 +4,15 @@ Run with `python -m tron.gui` (two human players by default). Each player is
 either "human" or the name of a module that defines play(board, position,
 opponent_heads), e.g. `python -m tron.gui human play` for a human against play.py.
 
+Every game is saved to --record-dir (default recordings/) as it ends, or when left midway, with its
+seed and every move (tron/record.py). `python -m tron.gui --replay FILE` steps through a saved game:
+LEFT/RIGHT one turn, UP/DOWN 10, PAGE UP/DOWN 100, HOME/END, SPACE play/pause; the legend shows each
+rider's space (cells it reaches first). H hides or shows the text over the board, in both modes.
+
+--turn-based plays a turn only once every human has pressed a key, for agents that think slowly (MCTS on
+a full board: one second per rider). The agents think in --workers processes from the moment a turn is
+shown, while the humans do; --timeout is their limit per move (default 1 s, the tournament's).
+
 Humans steer with four keys giving the wanted absolute heading; the game turns
 it into the relative move of the rules. Pressing the reverse of the current
 heading is ignored, because reversing is not a legal move.
@@ -11,11 +20,16 @@ heading is ignored, because reversing is not a legal move.
 
 import argparse
 import importlib
+import os
+import random
 from collections import deque
+from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
 
 import pygame
 
-from tron.engine import TronGame, ask_agent, relative_move
+from tron import record as R
+from tron.engine import ask_agent, relative_move, think
 
 CONTROLS = [
     ("WASD", {pygame.K_w: "north", pygame.K_d: "east", pygame.K_s: "south", pygame.K_a: "west"}),
@@ -27,10 +41,12 @@ CONTROLS = [
 ]
 COLOURS = [(0, 220, 255), (255, 120, 0), (120, 255, 80), (255, 60, 200), (255, 230, 60),
            (160, 110, 255), (255, 80, 80), (80, 255, 200)]
+COLOUR_NAMES = ["cyan", "orange", "green", "pink", "yellow", "purple", "red", "mint"]
 BACKGROUND = (12, 14, 22)
 GRID = (22, 25, 36)
 TEXT = (230, 230, 230)
 HEADER = 56
+MARGIN = 80     # pixels left free around a board fitted to the screen
 MAX_QUEUED = 3  # key presses remembered per human, one is used per turn
 
 
@@ -50,38 +66,126 @@ def load_players(specs):
     return players
 
 
+def fit_cell(size, screen):
+    """The largest cell size, in pixels, that shows a size² board and the header on this screen."""
+    width, height = screen
+    return max(2, min((height - HEADER - MARGIN) // size, (width - MARGIN) // size))
+
+
 class App:
     def __init__(self, args):
         self.args = args
-        self.players = load_players(args.players)
-        self.cell = args.cell
-        self.width = args.size * self.cell
+        self.replaying = R.load(args.replay) if args.replay else None
+        if self.replaying:
+            self.players = [(f"P{i + 1} {p}", None, None) for i, p in enumerate(self.replaying["players"])]
+            self.size = self.replaying["size"]
+        else:
+            self.players = load_players(args.players)
+            self.size = args.size
         pygame.init()
-        pygame.display.set_caption("Tron")
+        info = pygame.display.Info()
+        self.cell = args.cell or fit_cell(self.size, (info.current_w, info.current_h))
+        self.width = self.size * self.cell
+        pygame.display.set_caption("Tron replay" if self.replaying else "Tron")
         self.screen = pygame.display.set_mode((self.width, self.width + HEADER))
         self.font = pygame.font.SysFont("menlo,consolas,monospace", 16)
         self.big_font = pygame.font.SysFont("menlo,consolas,monospace", 28, bold=True)
         self.clock = pygame.time.Clock()
-        self.seed = args.seed
-        self.new_game()
+        self.seed = args.seed if args.seed is not None else random.randrange(2 ** 31)   # always replayable
+        self.overlay = True
+        self.record = None
+        self.space = None
+        self.elapsed = 0.0
+        self.pending = {}
+        self.pool = None
+        if not self.replaying and args.turn_based and any(play for _, play, _ in self.players):
+            self.pool = ProcessPoolExecutor(args.workers or os.process_cpu_count() or 1, mp_context=get_context("spawn"))
+        if self.replaying:
+            self.show_turn(0)
+        else:
+            self.new_game()
 
     def new_game(self):
-        self.game = TronGame(n_riders=len(self.players), size=self.args.size,
-                             max_turns=self.args.max_turns, seed=self.seed,
-                             names=[name for name, _, _ in self.players])
-        if self.seed is not None:
-            self.seed += 1  # a new, still reproducible, layout on restart
+        self.save_record()
+        self.record = R.new_record(self.args.players, self.size, self.args.max_turns, self.seed)
+        self.game = R.replay(self.record)
+        for rider, (name, _, _) in zip(self.game.riders, self.players):
+            rider.name = name
+        self.seed += 1  # a new, still reproducible, layout on restart
         self.queues = [deque(maxlen=MAX_QUEUED) for _ in self.players]
         self.started = False
         self.paused = False
+        self.repaint()
+        self.start_thinking()
+
+    def start_thinking(self):
+        """Turn-based: every living agent starts on this turn's move in the pool."""
+        self.pending = {}
+        if self.pool is None or self.game.over:
+            return
+        for rider in self.game.alive:
+            play = self.players[rider.index][1]
+            if play is not None:
+                self.pending[rider.index] = self.pool.submit(think, play, self.game.observation(rider.index),
+                                                             self.args.timeout)
+
+    def humans(self):
+        """Indices of the riders steered from the keyboard."""
+        return [] if self.replaying else [i for i, (_, play, _) in enumerate(self.players) if play is None]
+
+    def start_lines(self):
+        lines = ["Press a direction key or SPACE"]
+        for i in self.humans():
+            keys = self.players[i][0].split(" ", 1)[1]
+            lines.append(f"You are P{i + 1} ({COLOUR_NAMES[i % len(COLOURS)]}, marked YOU): {keys}")
+        return lines + ["SPACE pause · R restart · ESC quit"]
+
+    def agents_ready(self):
+        return all(f.done() for f in self.pending.values())
+
+    def humans_ready(self):
+        return all(self.queues[r.index] for r in self.game.alive if self.players[r.index][1] is None)
+
+    def close(self):
+        if self.pool is not None:
+            self.pool.shutdown(wait=False, cancel_futures=True)
+            self.pool = None
+
+    def save_record(self):
+        """Write the game so far (finished or not) to --record-dir, once per turn count."""
+        if self.record is None or not self.record["moves"] or self.args.no_record:
+            return
+        if self.record.get("_written") == len(self.record["moves"]):
+            return
+        R.finish(self.record, self.game)
+        written = {k: v for k, v in self.record.items() if k != "_written"}
+        R.save(written, self.args.record_dir)
+        self.record["saved"] = written["saved"]
+        self.record["_written"] = len(self.record["moves"])
+
+    def show_turn(self, turn):
+        """Replay mode: the saved game after `turn` turns."""
+        last = len(self.replaying["moves"])
+        turn = max(0, min(last, turn))
+        if getattr(self, "game", None) is not None and turn == self.game.turn + 1:
+            codes = self.replaying["moves"][self.game.turn]
+            self.game.step({i: R.MOVES.get(c, c) for i, c in enumerate(codes) if c != R.DEAD})
+        elif getattr(self, "game", None) is None or turn != self.game.turn:
+            self.game = R.replay(self.replaying, turn)
+        self.space = R.territories(self.game)
+        self.started = True
+        self.paused = True
+        self.repaint()
+
+    def repaint(self):
         self.trails = pygame.Surface((self.width, self.width))
         self.trails.fill(BACKGROUND)
         if self.cell >= 4:
-            for i in range(self.args.size):
+            for i in range(self.size):
                 pygame.draw.line(self.trails, GRID, (i * self.cell, 0), (i * self.cell, self.width))
                 pygame.draw.line(self.trails, GRID, (0, i * self.cell), (self.width, i * self.cell))
-        for rider in self.game.riders:
-            self.paint_cell(rider.row, rider.col, rider.index)
+        for row, col in zip(*(self.game.owner >= 0).nonzero()):
+            self.paint_cell(row, col, int(self.game.owner[row, col]))
 
     def paint_cell(self, row, col, owner):
         rect = (col * self.cell, row * self.cell, self.cell, self.cell)
@@ -89,7 +193,23 @@ class App:
 
     def handle_key(self, key):
         if key == pygame.K_ESCAPE:
+            self.save_record()
             return False
+        if key == pygame.K_h:
+            self.overlay = not self.overlay
+            return True
+        if self.replaying:
+            steps = {pygame.K_RIGHT: 1, pygame.K_LEFT: -1, pygame.K_UP: 10, pygame.K_DOWN: -10,
+                     pygame.K_PAGEUP: 100, pygame.K_PAGEDOWN: -100}
+            if key in steps:
+                self.show_turn(self.game.turn + steps[key])
+            elif key == pygame.K_HOME:
+                self.show_turn(0)
+            elif key == pygame.K_END:
+                self.show_turn(len(self.replaying["moves"]))
+            elif key == pygame.K_SPACE:
+                self.paused = not self.paused
+            return True
         if key == pygame.K_r:
             self.new_game()
         elif key == pygame.K_SPACE:
@@ -115,14 +235,47 @@ class App:
 
     def tick(self):
         moves = {}
-        for rider in self.game.alive:
+        for rider in ([] if self.replaying else self.game.alive):
             play = self.players[rider.index][1]
-            moves[rider.index] = (self.human_move(rider) if play is None
-                                  else ask_agent(play, self.game, rider.index)[0])
+            if play is None:
+                moves[rider.index] = self.human_move(rider)
+                if self.pool is not None:
+                    self.queues[rider.index].clear()      # one turn per press: the next waits for a new one
+            elif rider.index in self.pending:
+                move = self.pending[rider.index].result()[0]
+                if move is None:                          # an incident, as ask_agent counts it
+                    rider.incidents += 1
+                    move = "forward"
+                moves[rider.index] = move
+            else:
+                moves[rider.index] = ask_agent(play, self.game, rider.index, self.args.timeout)[0]
+        if self.replaying:
+            self.show_turn(self.game.turn + 1)
+            self.paused = self.game.turn >= len(self.replaying["moves"])
+            return
+        R.add_turn(self.record, moves, len(self.players))
         self.game.step(moves)
+        if self.game.over:
+            self.save_record()
         for index in moves:
             rider = self.game.riders[index]
             self.paint_cell(rider.row, rider.col, self.game.owner[rider.row, rider.col])
+        self.start_thinking()
+
+    def update(self, seconds):
+        """One frame, `seconds` after the last: at most one turn, so slow agents never stop the window drawing."""
+        if not self.started or self.paused or self.game.over:
+            self.elapsed = 0.0
+            return
+        if self.pool is not None:
+            if self.humans_ready() and self.agents_ready():
+                self.tick()
+            return
+        self.elapsed += seconds
+        period = 1 / self.args.speed
+        if self.elapsed >= period:
+            self.tick()
+            self.elapsed = min(self.elapsed - period, period)
 
     def draw(self):
         self.screen.fill(BACKGROUND)
@@ -137,16 +290,21 @@ class App:
             else:
                 pygame.draw.line(self.screen, TEXT, (x - radius, y - radius), (x + radius, y + radius), 2)
                 pygame.draw.line(self.screen, TEXT, (x - radius, y + radius), (x + radius, y - radius), 2)
+            if rider.index in self.humans():
+                pygame.draw.circle(self.screen, TEXT, (x, y), radius * 3, 2)
+                label = self.font.render("YOU", True, TEXT)
+                self.screen.blit(label, (x - label.get_width() // 2, y - radius * 3 - label.get_height()))
         self.draw_header()
-        if not self.started:
-            self.banner(["Press a direction key or SPACE",
-                         "SPACE pause · R restart · ESC quit"])
+        if not self.overlay or self.replaying:
+            pass
+        elif not self.started:
+            self.banner(self.start_lines())
         elif self.game.over:
             lines = ["Game over"]
             for rider, rank in self.game.ranking():
                 status = "alive" if rider.alive else f"out on turn {rider.death_turn}"
                 lines.append(f"#{rank:g}  {rider.name}  {status}")
-            lines.append("SPACE or R to play again")
+            lines.append("SPACE or R to play again · H hide this")
             self.banner(lines)
         elif self.paused:
             self.banner(["Paused"])
@@ -154,12 +312,20 @@ class App:
 
     def draw_header(self):
         pygame.draw.rect(self.screen, (28, 31, 44), (0, 0, self.width, HEADER))
-        turn_text = self.font.render(f"Turn {self.game.turn}/{self.game.max_turns}", True, TEXT)
+        title = (f"Replay turn {self.game.turn}/{len(self.replaying['moves'])}"
+                 f"  ←/→ 1  ↑/↓ 10  PgUp/PgDn 100  SPACE play" if self.replaying
+                 else f"Turn {self.game.turn}/{self.game.max_turns}")
+        if self.pool is not None and not self.game.over:
+            done = sum(f.done() for f in self.pending.values())
+            title += (f"   agents thinking {done}/{len(self.pending)}" if done < len(self.pending)
+                      else "   your move" if not self.humans_ready() else "")
+        turn_text = self.font.render(title, True, TEXT)
         self.screen.blit(turn_text, (10, 8))
         x = 10
         for rider in self.game.riders:
             colour = COLOURS[rider.index % len(COLOURS)]
-            surface = self.font.render(rider.name, True, colour if rider.alive else dim(colour, 0.35))
+            label = rider.name if self.space is None else f"{rider.name} {self.space[rider.index]}"
+            surface = self.font.render(label, True, colour if rider.alive else dim(colour, 0.35))
             self.screen.blit(surface, (x, 32))
             x += surface.get_width() + 20
 
@@ -179,34 +345,42 @@ class App:
 
     def run(self):
         running = True
-        elapsed = 0.0
         while running:
-            elapsed += self.clock.tick(120) / 1000
+            seconds = self.clock.tick(120) / 1000
             for event in pygame.event.get():
                 if event.type == pygame.QUIT:
+                    self.save_record()
                     running = False
                 elif event.type == pygame.KEYDOWN:
                     running = self.handle_key(event.key)
-            if self.started and not self.paused and not self.game.over:
-                while elapsed >= 1 / self.args.speed and not self.game.over:
-                    elapsed -= 1 / self.args.speed
-                    self.tick()
-            else:
-                elapsed = 0.0
+            self.update(seconds)
             self.draw()
+        self.close()
         pygame.quit()
 
 
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="Tron light-cycles.")
-    parser.add_argument("players", nargs="*", default=["human", "human"],
+    parser.add_argument("players", nargs="*", default=None,
                         help='"human" or a module with play(); default: human human')
     parser.add_argument("--size", type=int, default=128, help="board side in cells (default: 128)")
     parser.add_argument("--max-turns", type=int, default=2000, help="turn limit (default: 2000)")
     parser.add_argument("--speed", type=float, default=15, help="turns per second (default: 15)")
-    parser.add_argument("--cell", type=int, default=6, help="cell size in pixels (default: 6)")
-    parser.add_argument("--seed", type=int, default=None, help="seed for starting positions")
+    parser.add_argument("--cell", type=int, default=None, help="cell size in pixels (default: fit the screen)")
+    parser.add_argument("--seed", type=int, default=None, help="seed for starting positions (default: random)")
+    parser.add_argument("--record-dir", default="recordings", help="where every game is saved")
+    parser.add_argument("--no-record", action="store_true", help="save nothing")
+    parser.add_argument("--replay", metavar="FILE", help="step through a saved game instead of playing")
+    parser.add_argument("--turn-based", action="store_true",
+                        help="each turn waits for every human's key; agents think meanwhile, in parallel")
+    parser.add_argument("--workers", type=int, default=None, help="processes for the agents (turn-based; default: the CPUs)")
+    parser.add_argument("--timeout", type=float, default=1.0, help="an agent's limit per move in seconds (default: 1)")
     args = parser.parse_args(argv)
+    if args.replay:
+        if args.players:
+            parser.error("--replay takes no players: they are in the file")
+        return args
+    args.players = args.players or ["human", "human"]
     if len(args.players) < 2:
         parser.error("need at least two players")
     if args.players.count("human") > len(CONTROLS):

@@ -1,0 +1,6 @@
+{
+ "agents.mcts.play:play": "MCTS-net0",
+ "agents.mcts.play:play_b": "MCTS-net1",
+ "agents.mcts.play:play_c": "MCTS-net2",
+ "agents.mcts.play:play_d": "MCTS-no-net"
+}

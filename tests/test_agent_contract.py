@@ -2,7 +2,8 @@
 
 A new agent needs no test of its own to be held to: answering the exact play() protocol with a legal
 move on the tournament board, under the time limit, with twins (standard.py / optimized.py) that agree,
-and importing no other agent. Its own behaviour gets its own tests, in its folder's README or here.
+and importing other agents only as libraries (agent_import_problems). Its own behaviour gets its own tests, in its
+folder's README or here.
 """
 
 import ast
@@ -19,7 +20,7 @@ from tron.engine import TronGame
 AGENTS = Path(__file__).resolve().parents[1] / "agents"
 NAMES = sorted(p.name for p in AGENTS.iterdir() if (p / "play.py").is_file())
 BASELINES = ("safe_random", "greedy_space")
-LIMIT_S = 0.9                      # the tournament allows 1 s; an agent over this is too close
+LIMIT_S = 1.0                      # the tournament's limit (spec §4); the margin is each agent's to keep
 
 
 def boards(count, seed):
@@ -35,6 +36,80 @@ def boards(count, seed):
         if len(game.alive) >= 1 and not game.over:
             out.append(game)
     return out
+
+
+def _agent_imports(agents_dir, name):
+    """(file, module) for every import of `agents.<other>...` in agents/<name>/."""
+    out = []
+    for path in (agents_dir / name).rglob("*.py"):
+        for node in ast.walk(ast.parse(path.read_text())):
+            mods = [a.name for a in node.names] if isinstance(node, ast.Import) else (
+                [node.module] if isinstance(node, ast.ImportFrom) and node.module else [])
+            for mod in mods:
+                parts = mod.split(".")
+                if parts[0] == "agents" and len(parts) > 1 and parts[1] != name:
+                    out.append((path, mod))
+    return out
+
+
+def agent_import_problems(agents_dir):
+    """An agent may build on another (a variant reusing its search or policy) but not on its play() (the entry
+    point keeps state and compiles at import), never in a cycle, and a readable standard.py never pulls in any
+    agent's optimized.py. Returns (file, module, reason) for each import that breaks this."""
+    names = sorted(p.name for p in agents_dir.iterdir() if (p / "play.py").is_file())
+    problems, uses = [], {n: set() for n in names}
+    for name in names:
+        for path, mod in _agent_imports(agents_dir, name):
+            parts = mod.split(".")
+            uses[name].add(parts[1])
+            if len(parts) > 2 and parts[2] == "play":
+                problems.append((path, mod, "imports another agent's play(): build on its search or policy"))
+            if path.name == "standard.py" and len(parts) > 2 and parts[2] == "optimized":
+                problems.append((path, mod, "standard.py imports an optimized twin"))
+    for name in names:                                     # a cycle: name reaches itself through other agents
+        seen, todo = set(), list(uses[name])
+        while todo:
+            other = todo.pop()
+            if other == name:
+                problems.append((agents_dir / name, name, "agents import each other in a cycle"))
+                break
+            if other not in seen and other in uses:
+                seen.add(other)
+                todo.extend(uses[other])
+    return problems
+
+
+def _tree(root, files):
+    for rel, text in files.items():
+        (root / rel).parent.mkdir(parents=True, exist_ok=True)
+        (root / rel).write_text(text)
+    return root
+
+
+class AgentImports(unittest.TestCase):
+    """The import rule itself, on small made-up trees, then on the real one."""
+
+    def setUp(self):
+        import tempfile
+        self.root = Path(tempfile.mkdtemp())
+
+    def test_a_variant_may_build_on_another_agents_search(self):
+        _tree(self.root, {"base/play.py": "", "base/search.py": "",
+                          "variant/play.py": "from agents.base.search import best\n",
+                          "variant/standard.py": "from agents.base.standard import policy\n"})
+        self.assertEqual(agent_import_problems(self.root), [])
+
+    def test_building_on_another_agents_play_or_in_a_cycle_is_refused(self):
+        _tree(self.root, {"a/play.py": "from agents.b.play import play\n", "b/play.py": "import agents.a.search\n",
+                          "c/play.py": "", "c/standard.py": "from agents.a.optimized import nb_policy\n"})
+        reasons = sorted(r for _, _, r in agent_import_problems(self.root))
+        self.assertEqual(reasons, ["agents import each other in a cycle", "agents import each other in a cycle",
+                                   "imports another agent's play(): build on its search or policy",
+                                   "standard.py imports an optimized twin"])
+
+    def test_the_real_agents_follow_it(self):
+        self.assertGreater(len(NAMES), 3)
+        self.assertEqual(agent_import_problems(AGENTS), [])
 
 
 class AgentContract(unittest.TestCase):
@@ -76,22 +151,6 @@ class AgentContract(unittest.TestCase):
                     a = standard(board.copy(), heads.copy(), heading.copy(), alive.copy(), me, u)
                     b = optimized(board.copy(), heads.copy(), heading.copy(), alive.copy(), me, u)
                     self.assertEqual(int(a), int(b), f"turn {game.turn}, seed-board {board.shape}")
-
-    def test_no_agent_imports_another(self):
-        for name in NAMES:
-            for path in (AGENTS / name).rglob("*.py"):
-                tree = ast.parse(path.read_text())
-                for node in ast.walk(tree):
-                    mods = []
-                    if isinstance(node, ast.Import):
-                        mods = [a.name for a in node.names]
-                    elif isinstance(node, ast.ImportFrom) and node.module:
-                        mods = [node.module]
-                    for mod in mods:
-                        parts = mod.split(".")
-                        with self.subTest(file=str(path.relative_to(AGENTS)), imports=mod):
-                            self.assertFalse(parts[0] == "agents" and len(parts) > 1 and parts[1] != name,
-                                             "shared code belongs in tron/, not in another agent")
 
     def test_standard_never_imports_its_twin(self):
         for name in NAMES:

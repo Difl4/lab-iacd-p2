@@ -38,14 +38,15 @@ class PlayProtocol(unittest.TestCase):
             board, position, opponents = game.observation(index)
             self.assertIn(play.play(board, position, opponents), ("forward", "left", "right"))
 
-    def test_a_move_takes_well_under_the_second(self):
+    def test_every_move_returns_before_the_second(self):
+        """The submitted agent may search up to its budget, so the limit is the tournament's 1 s, not a speed."""
         game = TronGame(n_riders=14, size=128, seed=1)
         board, position, opponents = game.observation(0)
         play.play(board, position, opponents)
-        start = time.perf_counter()
-        for _ in range(20):
+        for _ in range(3):
+            start = time.perf_counter()
             play.play(board.copy(), position, opponents)
-        self.assertLess((time.perf_counter() - start) / 20, 0.25)
+            self.assertLess(time.perf_counter() - start, 1.0)
 
 
 if __name__ == "__main__":

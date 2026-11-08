@@ -15,6 +15,8 @@ from tron.engine import TronGame
 def plain_search(monkeypatch):
     """These tests watch the plain search's clock, chunks and reuse; play()'s default net would route around it."""
     monkeypatch.setenv("MCTS_NET", "")
+    from agents.mcts import play as P
+    P.warm(with_net=False)            # compiled before any clock starts, as the import does for the default
 
 
 def positions(count, seed):

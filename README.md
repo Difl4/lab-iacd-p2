@@ -167,8 +167,10 @@ dentro de `play()`. O `tests/test_agent_contract.py` encontra cada pasta sozinho
 jogadas legais num 128×128, o tempo (< 0,9 s) e que os dois gémeos escolhem a mesma jogada.
 
 Qualquer agente com `optimized.py` pode ser adversário no treino: `VecTron(..., opponents="agents.<nome>")`.
-O `play.py` da raiz é uma linha que importa o agente vencedor da competição interna (por agora,
-`greedy_space`).
+O `play.py` da raiz é uma linha que importa o agente vencedor da competição interna: o MCTS com a
+rede `net1` (`agents.mcts.play`; ranking em `experiments/ranking/ranking.ipynb`). O
+`tests/test_submission.py` confirma que é esse o agente na raiz, que responde à chamada exata a tempo e que o
+`packages.txt` está bem formado.
 
 ## Requisitos (secção 3 do enunciado) e onde estão
 

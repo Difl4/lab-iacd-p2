@@ -164,14 +164,24 @@ def _remember(tree, b, heads, heading, move):
                         int(b.sum()), move)
 
 
-def _warm_up():
-    """Compile (or load the cache) now, at import, never inside play()."""
+def warm(with_net):
+    """Compile (or load the cache for) the search with priors, or the plain one, before anything times it."""
     b = np.zeros((8, 8), np.uint8)
     heads = np.array([[1, 1], [5, 5]], np.int32)
     heading, alive = np.zeros(2, np.int8), np.ones(2, np.bool_)
     tree = new_forest(2, 8, 1)
-    search(tree, b, heads, heading, alive, 0, 4)
-    search_net(tree, b, heads, heading, alive, 0, 4, _no_weights(), 1, 1.0, 1)
+    if with_net:
+        search_net(tree, b, heads, heading, alive, 0, 4, _no_weights(), 1, 1.0, 1)
+    else:
+        search(tree, b, heads, heading, alive, 0, 4)
+    return tree, b, heads, heading, alive
+
+
+def _warm_up():
+    """Compile (or load the cache) now, at import, never inside play(): everything the agent as configured can
+    call during a game. The other search variant and the alone policy (no opponent alive, so the game is over)
+    are left out, which halves a cold first import; warm() compiles a variant when an experiment switches."""
+    tree, b, heads, heading, alive = warm(net() is not None)
     best_move(tree)
     reroot(tree, int(best_move(tree)))
     sync_roots(tree)
@@ -179,7 +189,6 @@ def _warm_up():
     _forest["trees"] = new_forest(threads(), CAPACITY, 0)
     endgame_move(b, heads, heading, alive, 0)
     leaf_value(b, heads, alive, alive, 0, 2)
-    policy(b, heads, heading, alive, 0, 0.0)
 
 
 def _no_weights():

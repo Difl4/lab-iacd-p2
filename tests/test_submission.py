@@ -28,3 +28,61 @@ def test_packages_txt_names_nix_python_packages_and_numba():
     lines = [line.strip() for line in (ROOT / "packages.txt").read_text().splitlines() if line.strip()]
     assert lines and all(line.startswith("python313Packages.") for line in lines)
     assert "python313Packages.numba" in lines
+
+
+_NO_COMPILE = r'''
+import json, sys
+import numpy as np
+import play
+import agents.mcts.optimized as O
+from tron.engine import TronGame
+dispatchers = {n: f for m in (O,) for n, f in vars(m).items() if hasattr(f, "signatures")}
+if not dispatchers:
+    print(json.dumps({"skip": "no numba"})); sys.exit()
+before = {n: len(f.signatures) for n, f in dispatchers.items()}
+play.play(*TronGame(n_riders=17, size=128, seed=11).observation(0))         # open play: the net search
+board = np.ones((128, 128), np.uint8)
+board[40:50, 40:50] = 0                                                       # our rider alone in 100 cells
+board[90:100, 90:100] = 0
+board[45, 45] = board[95, 95] = 1
+play.play(board, (45, 45, "north"), [(95, 95, "south")])                      # sealed off: the fill
+play.play(*TronGame(n_riders=17, size=128, seed=12).observation(5))         # a new game
+grown = {n: len(f.signatures) - before[n] for n, f in dispatchers.items() if len(f.signatures) != before[n]}
+print(json.dumps({"compiled_during_moves": grown}))
+'''
+
+
+def test_the_default_agent_compiles_nothing_after_import():
+    """Everything a tournament move can need is compiled at import (a compile inside a move is a timeout).
+    Checked in a fresh interpreter, so no other test has compiled anything first."""
+    import json
+    import os
+    import subprocess
+    import sys
+    env = {k: v for k, v in os.environ.items() if not k.startswith("MCTS_")}
+    out = subprocess.run([sys.executable, "-c", _NO_COMPILE], cwd=ROOT, env={**env, "PYTHONPATH": str(ROOT)},
+                         capture_output=True, text=True, timeout=600)
+    assert out.returncode == 0, out.stderr[-2000:]
+    result = json.loads(out.stdout.strip().splitlines()[-1])
+    if "skip" in result:
+        import pytest
+        pytest.skip(result["skip"])
+    assert result["compiled_during_moves"] == {}
+
+
+def test_the_import_compiles_only_what_the_default_agent_uses():
+    """The cold first import compiles; the search without a net and the alone policy (no opponent alive: the
+    game is over) are not the default agent's, so they are left until something asks for them."""
+    import json
+    import os
+    import subprocess
+    import sys
+    code = ("import json, play, agents.mcts.optimized as O\n"
+            "print(json.dumps({n: len(getattr(O, n).signatures) for n in ('nb_forest_search', 'nb_policy')"
+            " if hasattr(getattr(O, n), 'signatures')}))")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("MCTS_")}
+    out = subprocess.run([sys.executable, "-c", code], cwd=ROOT, env={**env, "PYTHONPATH": str(ROOT)},
+                         capture_output=True, text=True, timeout=600)
+    assert out.returncode == 0, out.stderr[-2000:]
+    compiled = json.loads(out.stdout.strip().splitlines()[-1])
+    assert compiled == {} or all(v == 0 for v in compiled.values()), compiled

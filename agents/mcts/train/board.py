@@ -14,10 +14,13 @@ from tron.optimized.features import CHANNELS, nb_rider_window
 from tron.optimized.rules import nb_step
 
 
-def replay(seed, moves, size):
-    """(turn, board, heads, heading, alive) before every turn of the game `seed` that played `moves` (T, R).
+def replay(seed, moves, size, obstacles=None):
+    """(turn, board, heads, heading, alive) before every turn of the game `seed` that played `moves` (T, R),
+    on the cells it started with filled (`obstacles`, as generate.py stores them; None: the empty board).
     The arrays are reused: read them before taking the next item."""
     board, heads, heading, alive, death = from_game(TronGame(n_riders=moves.shape[1], size=size, seed=seed))
+    if obstacles is not None:
+        board |= obstacles.astype(board.dtype)
     turn = 0
     for row in moves:
         yield turn, board, heads, heading, alive
@@ -40,7 +43,7 @@ def coarse_maps(seed, game, size, cells=32):
     by_turn = {}
     for s, t in enumerate(game["turn"]):
         by_turn.setdefault(int(t), []).append(s)
-    for turn, board, heads, heading, alive in replay(seed, game["moves"], size):
+    for turn, board, heads, heading, alive in replay(seed, game["moves"], size, game.get("obstacles")):
         for s in by_turn.get(turn, ()):
             view = whole_board(board, heads, heading, alive, int(game["rider"][s]))
             out[s] = view.reshape(CHANNELS, cells, f, cells, f).sum(axis=(2, 4))

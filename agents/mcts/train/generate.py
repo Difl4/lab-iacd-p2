@@ -14,7 +14,8 @@ move where the rider searched (moves the endgame fill played are not samples):
     iterations (N,) int32          the searching rider's budget: a cheap search's visits are a poor label
 
 and per game: moves (T, R) int8 every rider's move each turn, isolated (T, R) bool, final_ranks (R,),
-budgets (R,) each rider's iterations per move, and who played it: net (the weights file the search took
+budgets (R,) each rider's iterations per move, obstacles (n, n) uint8 the cells filled before turn 0 with their
+obstacle_kind (agents/mcts/train/obstacles.py; "none": the empty torus), and who played it: net (the weights file the search took
 its PUCT priors from, "" for none), puct, and opponents (the radius within which simulated opponents
 moved by the net; 0: at random).
 
@@ -35,6 +36,7 @@ import numpy as np
 from agents.mcts.optimized import (nb_best_move, nb_endgame_move, nb_leaf_value, nb_search, nb_search_net,
                                    new_tree)
 from agents.mcts.standard import load_net
+from agents.mcts.train.obstacles import layout
 from tron.engine import TronGame
 from tron.encoding import from_game
 from tron.optimized.batch import CHANNELS, nb_batch_windows
@@ -61,12 +63,14 @@ def rider_budgets(seed, riders, iterations, budgets=None, weak=None):
 
 
 def play_game(seed, riders=17, size=128, iterations=800, window=31, max_turns=2000, net=None, puct=1.0,
-              opponents=0, budgets=None, weak=None):
+              opponents=0, budgets=None, weak=None, obstacles="none", obstacle_games=None):
     budget = rider_budgets(seed, riders, iterations, budgets, weak)
     if not net:
         puct, opponents = 0.0, 0
     weights, crop = (load_net(net)[::-1]) if net else (None, 0)
     board, heads, heading, alive, death = from_game(TronGame(n_riders=riders, size=size, seed=seed))
+    obstacles, filled = layout(obstacles, seed, size, heads, obstacle_games)
+    board |= filled
     done = np.zeros(1, np.bool_)
     windows = np.zeros((1, riders, CHANNELS, window, window), np.uint8)
     moves = np.zeros(riders, np.int32)
@@ -122,6 +126,8 @@ def play_game(seed, riders=17, size=128, iterations=800, window=31, max_turns=20
     out["isolated"] = np.asarray(isolated, np.bool_).reshape(-1, riders)
     out["final_ranks"] = final
     out["budgets"] = budget
+    out["obstacles"] = filled
+    out["obstacle_kind"] = np.str_(obstacles)
     out["net"] = np.str_(net or "")
     out["puct"] = np.float64(puct)
     out["opponents"] = np.int64(opponents)
@@ -155,9 +161,12 @@ def main():
     ap.add_argument("--budgets", type=int, nargs=2, metavar=("LOW", "HIGH"),
                     help="each rider's iterations drawn log-uniformly from [LOW, HIGH] (default: --iterations)")
     ap.add_argument("--weak", type=int, help="only this many riders (picked by the seed) take --budgets")
+    ap.add_argument("--obstacles", default="none", help="cells filled at the start: none, ring, rooms:g:d, walls[:k], trails or mix (agents/mcts/train/obstacles.py)")
+    ap.add_argument("--obstacle-games", help="stored games whose real trails `trails` and `mix` start from")
     a = ap.parse_args()
     kw = dict(riders=a.riders, size=a.size, iterations=a.iterations, window=a.window, net=a.net, puct=a.puct,
-              opponents=a.opponents, budgets=a.budgets, weak=a.weak)
+              opponents=a.opponents, budgets=a.budgets, weak=a.weak, obstacles=a.obstacles,
+              obstacle_games=a.obstacle_games)
     generate(range(*a.seeds), a.out, a.workers, **kw)
 
 

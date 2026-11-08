@@ -41,7 +41,10 @@ serviria a um mapa do tabuleiro inteiro em coordenadas fixas.
 - `train/generate.py` gera partidas (`--net` para jogar com uma rede); `train/train.py` treina e exporta
   para `weights/*.npz`; `train/loop.py` corre as gerações (retoma onde parou).
 - `MCTS_NET=agents/mcts/weights/net0.npz` liga as probabilidades a priori em `play()` (`MCTS_PUCT` a
-  constante, 1,0 por omissão); sem ela a procura é UCB1 como acima.
+  constante, 1,0 por omissão). Por omissão (`MCTS_NET` não definida) `play()` usa a `net0` com os adversários a
+  até 7 casas movidos por ela (`MCTS_OPPONENTS=7`): a configuração que ficou em primeiro no torneio de 128
+  partidas (17 riders, 128², 1 s; entre as três redes a diferença está dentro do ruído, todas batem a procura
+  sem rede). `MCTS_NET=` (vazia) dá a procura UCB1 como acima.
 
 Medido no piloto (65 partidas de 17 riders, MCTS a 800 iterações; 7 partidas inteiras de teste):
 

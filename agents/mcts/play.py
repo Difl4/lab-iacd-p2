@@ -11,8 +11,9 @@ clock, at the slowest rate seen. Read at every call: MCTS_BUDGET_S pins a fixed 
 MCTS_ITERATIONS pins the iterations per move and tree
 instead (evaluations on a loaded machine, self-play), MCTS_THREADS the number of trees (default: the cores), MCTS_SYNC=1 pools the trees' root statistics at every checkpoint, MCTS_RESERVE_S sets the reserve, MCTS_ENDGAME=0 turns the fill off and MCTS_REUSE=1 the tree reuse on (ablations).
 MCTS_NET names a policy net (agents.mcts.train.train.export) whose move probabilities lead the search
-as PUCT priors, with MCTS_PUCT its constant; without it the search is plain UCB1. With a net,
-MCTS_OPPONENTS=r makes the simulated opponents within r cells move by it too (0, the default: at random).
+as PUCT priors, with MCTS_PUCT its constant; unset, play() uses DEFAULT_NET, and set empty the search is
+plain UCB1. With a net, MCTS_OPPONENTS=r makes the simulated opponents within r cells move by it too
+(DEFAULT_OPPONENTS with the default net, 0 otherwise: at random).
 
 Tree reuse (as PopOut's), off unless MCTS_REUSE=1 (with random opponents it did not help; see the README): after a search the tree is kept, and on the next call, if the position continues
 the last one (our head where the chosen move put it, the board only grown), the played move's subtree
@@ -21,6 +22,7 @@ becomes the new root. Anything else (a new game, a module reloaded between moves
 
 import os
 import time
+from pathlib import Path
 
 import numpy as np
 
@@ -114,15 +116,24 @@ def reuse_on():
 _nets = {}
 
 
+DEFAULT_NET = ("weights", "net0.npz")   # the 128-game tournament's best (2026-11-08), next to this file
+DEFAULT_OPPONENTS = 7                   # the radius it was measured with
+
+
 def net(variable="MCTS_NET"):
-    """(weights, crop, puct, opponent radius) of the net named in `variable`, loaded once per path; None: no net."""
+    """(weights, crop, puct, opponent radius) of the net named in `variable`, loaded once per path; None: no net.
+    play()'s own variable, unset, means DEFAULT_NET with opponents DEFAULT_OPPONENTS; set empty, no net."""
     path = os.environ.get(variable)
+    default = path is None and variable == "MCTS_NET"
+    if default:
+        path = str(Path(__file__).parent.joinpath(*DEFAULT_NET))
     if not path:
         return None
     if path not in _nets:
         crop, weights = load_net(path)
         _nets[path] = (weights, crop)
-    return (*_nets[path], float(os.environ.get("MCTS_PUCT", "1.0")), int(os.environ.get("MCTS_OPPONENTS", "0")))
+    radius = os.environ.get("MCTS_OPPONENTS", str(DEFAULT_OPPONENTS) if default else "0")
+    return (*_nets[path], float(os.environ.get("MCTS_PUCT", "1.0")), int(radius))
 
 
 def _search(tree, b, heads, heading, alive, iterations, with_net):

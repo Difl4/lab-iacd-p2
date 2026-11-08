@@ -11,6 +11,12 @@ from tron.encoding import DC, DR, TURN, from_game, from_protocol
 from tron.engine import TronGame
 
 
+@pytest.fixture(autouse=True)
+def plain_search(monkeypatch):
+    """These tests watch the plain search's clock, chunks and reuse; play()'s default net would route around it."""
+    monkeypatch.setenv("MCTS_NET", "")
+
+
 def positions(count, seed):
     rng = np.random.default_rng(seed)
     out = []

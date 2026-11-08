@@ -1,6 +1,8 @@
 """The network inside the search: the inputs it sees are the training inputs, and its forward pass in
 NumPy and Numba equals torch's."""
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -215,10 +217,23 @@ def test_every_extra_entry_point_searches_with_its_own_net(monkeypatch, tmp_path
     assert [P.play(*observation), extra(*observation), P.play(*observation)] == ["left", "right", "left"]
 
 
-def test_play_searches_without_a_net_unless_asked(monkeypatch):
+def test_play_searches_with_the_tournament_net_unless_told_otherwise(monkeypatch, tmp_path):
+    """The default is what the 128-game tournament measured best: net0, opponents within 7 cells moved by it."""
     from agents.mcts import play as P
+    from agents.mcts.standard import load_net
     monkeypatch.delenv("MCTS_NET", raising=False)
-    assert P.net() is None
+    monkeypatch.delenv("MCTS_OPPONENTS", raising=False)
+    monkeypatch.chdir(tmp_path)                                    # found next to play.py, from any folder
+    weights, crop, puct, radius = P.net()
+    want_crop, want = load_net(Path(P.__file__).parent / "weights" / "net0.npz")
+    assert crop == want_crop and all((a == b).all() for a, b in zip(weights, want))
+    assert (puct, radius) == (1.0, 7)
+    monkeypatch.setenv("MCTS_OPPONENTS", "0")
+    assert P.net()[3] == 0
+    monkeypatch.setenv("MCTS_NET", "")
+    assert P.net() is None                                         # empty: the plain search
+    monkeypatch.delenv("MCTS_NET_B", raising=False)
+    assert P.net("MCTS_NET_B") is None                             # the extra seats keep no net by default
 
 
 def test_a_move_with_the_real_net_compiles_nothing(monkeypatch):

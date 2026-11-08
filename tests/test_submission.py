@@ -4,6 +4,8 @@ play(board, position, opponent_heads), and packages.txt with the extra Nix packa
 import time
 from pathlib import Path
 
+import numpy as np
+
 ROOT = Path(__file__).resolve().parents[1]
 SUBMITTED = "agents.mcts.play"          # the internal competition's winner (experiments/ranking)
 
@@ -19,9 +21,12 @@ def test_the_root_play_answers_the_exact_call_in_time():
     game = TronGame(n_riders=17, size=128, seed=3)
     board, position, opponents = game.observation(0)
     assert board.shape == (128, 128) and len(position) == 3 and len(opponents) == 16
+    board = np.asarray(board, dtype=np.int64)          # the staff's announcement: shape (128, 128), dtype int64
+    before = board.copy()
     start = time.perf_counter()
-    move = play.play(board, position, opponents)
+    move = play.play(board, tuple(position), [tuple(o) for o in opponents])
     assert move in ("forward", "left", "right") and time.perf_counter() - start < 1.0
+    assert (board == before).all()                     # the caller's board is left as it was
 
 
 def test_packages_txt_names_nix_python_packages_and_numba():

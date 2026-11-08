@@ -162,15 +162,18 @@ def test_only_the_weak_riders_take_the_budgets():
 # --- playout caps: full searches on a share of the moves become the policy examples ----------------------------
 
 CAPS = dict(full=0.4, fast=10, opening=60, later=30)
+PHASES = dict(seed=5, riders=8, size=32, iterations=30, window=15)      # with CAPS, 37 full later-phase moves
+SPLIT = dict(PHASES, seed=3)                                             # with full=(1, 0), 38 later-phase moves
 
 
 def test_with_caps_each_strong_move_is_full_or_fast_and_says_which():
     from agents.mcts.train.generate import FAST, FULL
-    d = play_game(**GAME, caps=CAPS)
+    d = play_game(**PHASES, caps=CAPS)
     kind, it, alive = d["kind"], d["iterations"], d["alive_count"]
     assert set(np.unique(kind)) <= {FAST, FULL}
     np.testing.assert_array_equal(it[kind == FAST], CAPS["fast"])
-    opening = alive >= GAME["riders"] - 2
+    opening = alive >= PHASES["riders"] - 2
+    assert ((kind == FULL) & opening).any() and ((kind == FULL) & ~opening).any()   # both phases are checked
     np.testing.assert_array_equal(it[(kind == FULL) & opening], CAPS["opening"])
     np.testing.assert_array_equal(it[(kind == FULL) & ~opening], CAPS["later"])
     np.testing.assert_array_equal(d["visits"].sum(axis=1), it)                  # every search ran its budget
@@ -196,3 +199,11 @@ def test_the_same_seed_draws_the_same_caps():
     a, b = play_game(**GAME, caps=CAPS), play_game(**GAME, caps=CAPS)
     np.testing.assert_array_equal(a["kind"], b["kind"])
     np.testing.assert_array_equal(a["moves"], b["moves"])
+
+
+def test_the_share_of_full_searches_can_differ_between_opening_and_later():
+    from agents.mcts.train.generate import FAST, FULL
+    d = play_game(**SPLIT, caps={**CAPS, "full": (1.0, 0.0)})
+    opening = d["alive_count"] >= SPLIT["riders"] - 2
+    assert opening.any() and (~opening).any()
+    assert (d["kind"][opening] == FULL).all() and (d["kind"][~opening] == FAST).all()

@@ -27,7 +27,7 @@ from [low, high] by the seed: every rider, or with `weak=k` only k riders the se
 rider searches `iterations`.
 
 With `caps` (playout caps, as KataGo's playout cap randomisation) a strong rider's move is a full search with
-probability caps["full"], drawn from the seed, the turn and the rider: caps["opening"] iterations while at most
+probability caps["full"] (one share, or a pair: in the opening, later), drawn from the seed, the turn and the rider: caps["opening"] iterations while at most
 two riders have died, caps["later"] after; every other move is a fast search of caps["fast"] that only moves the
 game on. Each sample says which (`kind`), so training takes its policy targets from full searches only. The
 openings get more search because that is where a cheap search disagrees most with a deep one.
@@ -103,8 +103,10 @@ def play_game(seed, riders=17, size=128, iterations=800, window=31, max_turns=20
                 continue
             b, kind = int(budget[i]), WEAK if weak_rider[i] else FULL
             if caps and not weak_rider[i]:
-                if np.random.default_rng([seed, turn, i, 0xCA95]).random() < caps["full"]:
-                    b = caps["opening"] if alive.sum() >= riders - 2 else caps["later"]
+                opening = alive.sum() >= riders - 2
+                share = caps["full"] if np.isscalar(caps["full"]) else caps["full"][0 if opening else 1]
+                if np.random.default_rng([seed, turn, i, 0xCA95]).random() < share:
+                    b = caps["opening"] if opening else caps["later"]
                 else:
                     b, kind = caps["fast"], FAST
             tree = new_tree(CAPACITY, _tree_seed(seed, turn, i))
@@ -185,11 +187,14 @@ def main():
     ap.add_argument("--obstacle-games", help="stored games whose real trails `trails` and `mix` start from")
     ap.add_argument("--caps", type=float, nargs=4, metavar=("FULL", "FAST", "OPENING", "LATER"),
                     help="playout caps: share of full searches, fast budget, full budget in the opening and later")
+    ap.add_argument("--caps-later-share", type=float, help="with --caps: a different share of full searches after the opening")
     a = ap.parse_args()
     kw = dict(riders=a.riders, size=a.size, iterations=a.iterations, window=a.window, net=a.net, puct=a.puct,
               opponents=a.opponents, budgets=a.budgets, weak=a.weak, obstacles=a.obstacles,
               obstacle_games=a.obstacle_games,
-              caps=dict(zip(("full", "fast", "opening", "later"), (a.caps[0], *map(int, a.caps[1:])))) if a.caps else None)
+              caps=dict(zip(("full", "fast", "opening", "later"),
+                            (a.caps[0] if a.caps_later_share is None else (a.caps[0], a.caps_later_share),
+                             *map(int, a.caps[1:])))) if a.caps else None)
     generate(range(*a.seeds), a.out, a.workers, **kw)
 
 

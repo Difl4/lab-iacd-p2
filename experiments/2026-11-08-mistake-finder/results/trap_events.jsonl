@@ -1,0 +1,94 @@
+{"seed": 2000002, "rider": 8, "seal": 253, "region": 36, "kind": "closed", "closers": [2], "moves": ["F"]}
+{"seed": 2000002, "rider": 3, "seal": 278, "region": 15, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 2000011, "rider": 12, "seal": 380, "region": 5, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 2000011, "rider": 13, "seal": 529, "region": 40, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 2000011, "rider": 3, "seal": 556, "region": 8, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 2000013, "rider": 7, "seal": 527, "region": 24, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 2000017, "rider": 6, "seal": 115, "region": 7, "kind": "closed", "closers": [7], "moves": ["R"]}
+{"seed": 2000018, "rider": 9, "seal": 329, "region": 41, "kind": "closed", "closers": [12], "moves": ["R"]}
+{"seed": 2000018, "rider": 2, "seal": 475, "region": 36, "kind": "closed", "closers": [4], "moves": ["F"]}
+{"seed": 2000022, "rider": 15, "seal": 328, "region": 7, "kind": "closed", "closers": [16], "moves": ["F"]}
+{"seed": 2000024, "rider": 9, "seal": 348, "region": 0, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 2000027, "rider": 7, "seal": 390, "region": 3, "kind": "closed", "closers": [15], "moves": ["R"]}
+{"seed": 2000037, "rider": 8, "seal": 601, "region": 1, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 1000001, "rider": 12, "seal": 427, "region": 11, "kind": "closed", "closers": [2], "moves": ["F"]}
+{"seed": 1000002, "rider": 16, "seal": 362, "region": 25, "kind": "closed", "closers": [3], "moves": ["L"]}
+{"seed": 1000004, "rider": 2, "seal": 392, "region": 9, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 1000013, "rider": 14, "seal": 488, "region": 43, "kind": "closed", "closers": [6], "moves": ["L"]}
+{"seed": 1000013, "rider": 7, "seal": 502, "region": 0, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 1000018, "rider": 7, "seal": 437, "region": 17, "kind": "closed", "closers": [13], "moves": ["F"]}
+{"seed": 1000021, "rider": 6, "seal": 241, "region": 32, "kind": "closed", "closers": [16], "moves": ["F"]}
+{"seed": 1000021, "rider": 7, "seal": 336, "region": 22, "kind": "closed", "closers": [1], "moves": ["F"]}
+{"seed": 1000022, "rider": 13, "seal": 365, "region": 42, "kind": "closed", "closers": [12], "moves": ["F"]}
+{"seed": 1000022, "rider": 7, "seal": 371, "region": 0, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 1000022, "rider": 15, "seal": 489, "region": 32, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 1000024, "rider": 11, "seal": 313, "region": 28, "kind": "closed", "closers": [4], "moves": ["F"]}
+{"seed": 1000026, "rider": 4, "seal": 407, "region": 0, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 1000028, "rider": 6, "seal": 350, "region": 48, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 1000029, "rider": 1, "seal": 411, "region": 41, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 1000034, "rider": 10, "seal": 334, "region": 17, "kind": "closed", "closers": [7], "moves": ["L"]}
+{"seed": 1000036, "rider": 16, "seal": 410, "region": 27, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 1000037, "rider": 3, "seal": 506, "region": 12, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 1000038, "rider": 16, "seal": 416, "region": 42, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 1000043, "rider": 16, "seal": 339, "region": 19, "kind": "closed", "closers": [3], "moves": ["F"]}
+{"seed": 1000043, "rider": 15, "seal": 374, "region": 38, "kind": "closed", "closers": [4], "moves": ["F"]}
+{"seed": 1000044, "rider": 5, "seal": 291, "region": 17, "kind": "closed", "closers": [7], "moves": ["L"]}
+{"seed": 1000047, "rider": 1, "seal": 393, "region": 23, "kind": "closed", "closers": [8], "moves": ["F"]}
+{"seed": 1000048, "rider": 1, "seal": 397, "region": 11, "kind": "closed", "closers": [10], "moves": ["F"]}
+{"seed": 1000058, "rider": 13, "seal": 413, "region": 17, "kind": "closed", "closers": [15], "moves": ["L"]}
+{"seed": 1000059, "rider": 7, "seal": 322, "region": 41, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 1000064, "rider": 9, "seal": 468, "region": 8, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 1000066, "rider": 3, "seal": 365, "region": 33, "kind": "closed", "closers": [1], "moves": ["L"]}
+{"seed": 1000069, "rider": 13, "seal": 359, "region": 11, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 1000071, "rider": 10, "seal": 392, "region": 8, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 1000073, "rider": 7, "seal": 392, "region": 20, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 1000078, "rider": 8, "seal": 456, "region": 28, "kind": "closed", "closers": [12], "moves": ["F"]}
+{"seed": 1000081, "rider": 5, "seal": 291, "region": 29, "kind": "closed", "closers": [10], "moves": ["L"]}
+{"seed": 1000083, "rider": 11, "seal": 407, "region": 36, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 1000086, "rider": 4, "seal": 599, "region": 45, "kind": "closed", "closers": [16], "moves": ["R"]}
+{"seed": 1000088, "rider": 7, "seal": 331, "region": 32, "kind": "closed", "closers": [16], "moves": ["F"]}
+{"seed": 1000098, "rider": 14, "seal": 445, "region": 42, "kind": "closed", "closers": [13], "moves": ["F"]}
+{"seed": 2000114, "rider": 15, "seal": 497, "region": 48, "kind": "closed", "closers": [6], "moves": ["F"]}
+{"seed": 2000117, "rider": 1, "seal": 337, "region": 3, "kind": "closed", "closers": [14], "moves": ["R"]}
+{"seed": 2000117, "rider": 11, "seal": 402, "region": 13, "kind": "closed", "closers": [14], "moves": ["R"]}
+{"seed": 2000118, "rider": 5, "seal": 464, "region": 0, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 2000122, "rider": 9, "seal": 108, "region": 0, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 2000122, "rider": 4, "seal": 381, "region": 19, "kind": "closed", "closers": [11], "moves": ["R"]}
+{"seed": 2000123, "rider": 1, "seal": 497, "region": 6, "kind": "closed", "closers": [8], "moves": ["R"]}
+{"seed": 2000123, "rider": 8, "seal": 497, "region": 18, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 2000126, "rider": 7, "seal": 254, "region": 0, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 2000129, "rider": 1, "seal": 499, "region": 37, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 2000137, "rider": 12, "seal": 415, "region": 46, "kind": "closed", "closers": [9], "moves": ["F"]}
+{"seed": 2000141, "rider": 12, "seal": 264, "region": 0, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 2000142, "rider": 8, "seal": 294, "region": 25, "kind": "closed", "closers": [4], "moves": ["R"]}
+{"seed": 2000148, "rider": 15, "seal": 340, "region": 2, "kind": "closed", "closers": [13], "moves": ["L"]}
+{"seed": 2000154, "rider": 3, "seal": 368, "region": 43, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 2000154, "rider": 16, "seal": 429, "region": 24, "kind": "closed", "closers": [11], "moves": ["F"]}
+{"seed": 2000156, "rider": 0, "seal": 428, "region": 48, "kind": "closed", "closers": [1], "moves": ["F"]}
+{"seed": 2000158, "rider": 1, "seal": 360, "region": 39, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 2000158, "rider": 4, "seal": 681, "region": 24, "kind": "closed", "closers": [2], "moves": ["F"]}
+{"seed": 2000159, "rider": 12, "seal": 242, "region": 1, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 2000163, "rider": 0, "seal": 491, "region": 37, "kind": "closed", "closers": [13], "moves": ["F"]}
+{"seed": 2000164, "rider": 7, "seal": 399, "region": 45, "kind": "closed", "closers": [2], "moves": ["F"]}
+{"seed": 2000169, "rider": 13, "seal": 449, "region": 0, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 2000174, "rider": 14, "seal": 309, "region": 27, "kind": "closed", "closers": [8], "moves": ["F"]}
+{"seed": 2000176, "rider": 10, "seal": 433, "region": 42, "kind": "closed", "closers": [8], "moves": ["F"]}
+{"seed": 2000181, "rider": 12, "seal": 360, "region": 22, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 2000183, "rider": 10, "seal": 373, "region": 36, "kind": "closed", "closers": [13], "moves": ["F"]}
+{"seed": 2000187, "rider": 14, "seal": 319, "region": 7, "kind": "closed", "closers": [16], "moves": ["F"]}
+{"seed": 2000188, "rider": 4, "seal": 341, "region": 18, "kind": "closed", "closers": [10], "moves": ["L"]}
+{"seed": 2000194, "rider": 13, "seal": 343, "region": 1, "kind": "closed", "closers": [1], "moves": ["F"]}
+{"seed": 2000197, "rider": 8, "seal": 276, "region": 0, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 2000198, "rider": 1, "seal": 435, "region": 19, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 2000084, "rider": 9, "seal": 387, "region": 16, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 2000096, "rider": 16, "seal": 357, "region": 4, "kind": "closed", "closers": [12], "moves": ["F"]}
+{"seed": 2000097, "rider": 16, "seal": 205, "region": 0, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 2000097, "rider": 5, "seal": 397, "region": 23, "kind": "closed", "closers": [13], "moves": ["R"]}
+{"seed": 2000097, "rider": 10, "seal": 606, "region": 28, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 2000099, "rider": 2, "seal": 281, "region": 0, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 2000099, "rider": 8, "seal": 424, "region": 10, "kind": "closed", "closers": [9], "moves": ["F"]}
+{"seed": 2000101, "rider": 15, "seal": 357, "region": 34, "kind": "closed", "closers": [13], "moves": ["F"]}
+{"seed": 2000102, "rider": 14, "seal": 401, "region": 1, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 2000107, "rider": 13, "seal": 442, "region": 41, "kind": "closed", "closers": [3], "moves": ["F"]}
+{"seed": 2000108, "rider": 8, "seal": 455, "region": 34, "kind": "our own move cut the region (no trapper)", "near": []}
+{"seed": 2000109, "rider": 5, "seal": 502, "region": 30, "kind": "our own move cut the region (no trapper)", "near": []}

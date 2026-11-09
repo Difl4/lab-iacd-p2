@@ -27,6 +27,7 @@ class Data:
     scalars: np.ndarray          # (N, S) float32: alive riders / 17[, territory]
     seed: np.ndarray             # (N,) the game each sample came from
     iterations: np.ndarray       # (N,) the search's budget; -1 in files from before budgets were recorded
+    kind: np.ndarray             # (N,) generate.WEAK/FAST/FULL with playout caps; -1 in files from before kinds
 
 
 def _crop(window, crop):
@@ -64,7 +65,8 @@ def load(folders, crop, test_every=10, target="rank", territory_input=False):
             parts[seed % test_every == 0].append(Data(np.ascontiguousarray(_crop(d["window"], crop)),
                                                       d["visits"], value, d["territory"], scalars,
                                                       np.full(n, seed),
-                                                      d["iterations"] if "iterations" in d else np.full(n, -1)))
+                                                      d["iterations"] if "iterations" in d else np.full(n, -1),
+                                                      d["kind"] if "kind" in d else np.full(n, -1, np.int8)))
     def cat(items):
         if not items:
             return None
@@ -98,8 +100,13 @@ def _device():
 
 
 def policy_mask(data, min_iterations=0):
-    """Samples whose visits are a policy label: searched with at least `min_iterations` (or unrecorded)."""
-    return (data.iterations < 0) | (data.iterations >= min_iterations)
+    """Samples whose visits are a policy label: where the sample says its kind (playout caps), a full search, or a
+    fast one searched with at least `min_iterations` > 0; else one searched with at least `min_iterations` (or with
+    no budget recorded)."""
+    from agents.mcts.train.generate import FAST, FULL
+    by_budget = (data.iterations < 0) | (data.iterations >= min_iterations)
+    fast_enough = (data.kind == FAST) & (min_iterations > 0) & (data.iterations >= min_iterations)
+    return np.where(data.kind >= 0, (data.kind == FULL) | fast_enough, by_budget)
 
 
 def fit(train, hidden=(64, 64), epochs=5, batch=1024, lr=1e-3, seed=0, policy_min_iterations=0):

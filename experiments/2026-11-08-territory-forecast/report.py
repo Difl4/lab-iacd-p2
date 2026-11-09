@@ -135,8 +135,8 @@ turnos e no fim (as células que cada um ainda vai ocupar).</li>
 <li><b>Rede</b> (<code>p1train.py</code>): uma rede convolucional partilhada por todos os riders, no referencial do
 tabuleiro, com as bordas do toro. Começa exatamente no território de agora (corrige-o), por isso nunca parte de
 pior.</li>
-<li><b>Três resoluções do mapa</b> foram planeadas (32², 64², 128²). Correram 32² e duas variantes de 128². As
-corridas de 64² e 128² no portátil usaram só uma amostra pequena (1 partida de teste) e não contam.</li>
+<li><b>Três resoluções do mapa</b> foram planeadas (32², 64², 128²). Correram 32² e duas variantes de 128². Duas
+corridas de ensaio, de 64² e 128², usaram só uma amostra pequena (1 partida de teste) e não contam.</li>
 </ul>
 
 <h2>2. Resultados (30 partidas de teste do ciclo)</h2>

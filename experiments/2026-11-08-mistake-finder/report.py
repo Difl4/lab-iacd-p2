@@ -148,9 +148,7 @@ def summary_table():
            "<th>jogou a fuga e mesmo assim foi fechado</th></tr>"]
     tot = Counter()
     for name, label in (("mistake_loop_gen1.jsonl.gz", "geração 1 (100 partidas)"),
-                        ("mistake_loop_desktop.jsonl.gz", "geração 2, desktop"),
-                        ("mistake_loop_laptop.jsonl.gz", "geração 2, portátil (1)"),
-                        ("mistake_loop_laptop2.jsonl.gz", "geração 2, portátil (2)")):
+                        ("mistake_loop_gen2.jsonl.gz", "geração 2 (200 partidas)")):
         r = rows(name)
         found = [x for x in r if not x["lost_early"]]
         real = [x for x in found if x["label"] != x["played"]]
@@ -272,7 +270,7 @@ def main():
     teachers = Counter(x["teacher"] for x in robust)
 
     exploit = next(x for x in rob if (x["seed"], x["rider"]) == (2000013, 6))
-    finder = next(r for r in rows("mistake_loop_desktop.jsonl.gz") if (r["seed"], r["rider"], r["seal"]) == (2000013, 6, exploit["seal"]))
+    finder = next(r for r in rows("mistake_loop_gen2.jsonl.gz") if (r["seed"], r["rider"], r["seal"]) == (2000013, 6, exploit["seal"]))
     t = exploit["mistake_turn"]
     esc = next(r for r in finder["tested"][str(t)]["runs"] if r["escaped"])
     fail = exploit["runs"][0]

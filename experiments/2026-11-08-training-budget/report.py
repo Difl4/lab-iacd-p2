@@ -40,7 +40,7 @@ def num(x, d=3):
 
 
 def curve_table():
-    rows = load("budget_part0.jsonl") + load("budget_part1.jsonl") + load("budget_part2.jsonl")
+    rows = load("budget_curve.jsonl")
     budgets = sorted((k for k in rows[0]["moves"] if k != "50000"), key=int)
     out = ["<div class='scroll'><table><tr><th>fase</th><th>posições</th>" + "".join(f"<th>{int(b):,}</th>".replace(",", " ") for b in budgets)
            + "<th>teto: a referência consigo própria</th></tr>"]

@@ -13,8 +13,8 @@ morte) e armadilhas (fechado em < 50 células).
 ## Resultados (razão para o 128² vazio, pelo mesmo cálculo)
 
 - Exemplos de treino: iguais em todos (~1 100 por milhão de iterações).
-- 64²: 3,3× os colapsos em 10 turnos, 9,5× as armadilhas. 96²: 1,6× e 2,1×.
-- Rastos reais: 1,9× e 1,8×. Construtores: 1,2–1,5× e 1,1–1,5×. (12 partidas por tipo de obstáculo.)
+- 64²: 3,3× os colapsos em 10 turnos, 9,6× as armadilhas. 96²: 1,6× e 2,2×.
+- Rastos reais: 1,9× e 1,9×. Construtores: 1,2–1,5× e 1,1–1,5×. (12 partidas por tipo de obstáculo.)
 - Por medir: se treinar nestas partidas melhora o jogo no 128² vazio. O fatorial da geração 3 usa 64² 40%,
   construtores quase fechado 20% (passagens para fechar), rastos reais 20% e 96² 20%; o "fechado" só separa os
   riders em 7 de 12 partidas e ficou de fora.

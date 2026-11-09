@@ -80,15 +80,15 @@ razão para o 128² vazio.</li>
 </ul>
 
 <h2>2. Resultados</h2>
-<div class='scroll'><table><tr><th>tabuleiro</th><th>partidas</th><th>turnos</th><th>milhões de iterações por partida</th><th>exemplos de treino por M it.</th><th>colapsos em 10 turnos por M it.</th><th>colapsos em 30 por M it.</th><th>armadilhas (&lt; 50 células) por M it.</th></tr><tr><td>128² vazio (o do torneio)</td><td>31</td><td>1136</td><td>4,26</td><td>1093,5</td><td>12,1</td><td>37,4</td><td>0,7</td></tr><tr><td>96², vazio</td><td>24</td><td>646</td><td>2,54</td><td>1091,4 (1,0×)</td><td>19,8 (1,6×)</td><td>60,2 (1,6×)</td><td>1,6 (2,1×)</td></tr><tr><td>64², vazio</td><td>24</td><td>266</td><td>1,24</td><td>1090,0 (1,0×)</td><td>39,7 (3,3×)</td><td>105,9 (2,8×)</td><td>6,9 (9,5×)</td></tr><tr><td>128² com rastos reais</td><td>12</td><td>718</td><td>2,06</td><td>1071,6 (1,0×)</td><td>22,9 (1,9×)</td><td>66,8 (1,8×)</td><td>1,3 (1,8×)</td></tr><tr><td>128², construtores, aberto</td><td>12</td><td>988</td><td>3,69</td><td>1103,3 (1,0×)</td><td>14,5 (1,2×)</td><td>43,8 (1,2×)</td><td>1,0 (1,4×)</td></tr><tr><td>128², construtores, quase fechado</td><td>12</td><td>922</td><td>2,71</td><td>1076,2 (1,0×)</td><td>18,0 (1,5×)</td><td>53,6 (1,4×)</td><td>1,1 (1,5×)</td></tr><tr><td>128², construtores, fechado</td><td>12</td><td>924</td><td>2,93</td><td>1101,1 (1,0×)</td><td>17,2 (1,4×)</td><td>51,6 (1,4×)</td><td>0,8 (1,1×)</td></tr></table></div>
+<div class='scroll'><table><tr><th>tabuleiro</th><th>partidas</th><th>turnos</th><th>milhões de iterações por partida</th><th>exemplos de treino por M it.</th><th>colapsos em 10 turnos por M it.</th><th>colapsos em 30 por M it.</th><th>armadilhas (&lt; 50 células) por M it.</th></tr><tr><td>128² vazio (o do torneio)</td><td>24</td><td>1146</td><td>4,26</td><td>1096,8</td><td>12,1</td><td>37,7</td><td>0,7</td></tr><tr><td>96², vazio</td><td>24</td><td>646</td><td>2,54</td><td>1091,4 (1,0×)</td><td>19,8 (1,6×)</td><td>60,2 (1,6×)</td><td>1,6 (2,2×)</td></tr><tr><td>64², vazio</td><td>24</td><td>266</td><td>1,24</td><td>1090,0 (1,0×)</td><td>39,7 (3,3×)</td><td>105,9 (2,8×)</td><td>6,9 (9,6×)</td></tr><tr><td>128² com rastos reais</td><td>12</td><td>718</td><td>2,06</td><td>1071,6 (1,0×)</td><td>22,9 (1,9×)</td><td>66,8 (1,8×)</td><td>1,3 (1,9×)</td></tr><tr><td>128², construtores, aberto</td><td>12</td><td>988</td><td>3,69</td><td>1103,3 (1,0×)</td><td>14,5 (1,2×)</td><td>43,8 (1,2×)</td><td>1,0 (1,4×)</td></tr><tr><td>128², construtores, quase fechado</td><td>12</td><td>922</td><td>2,71</td><td>1076,2 (1,0×)</td><td>18,0 (1,5×)</td><td>53,6 (1,4×)</td><td>1,1 (1,5×)</td></tr><tr><td>128², construtores, fechado</td><td>12</td><td>924</td><td>2,93</td><td>1101,1 (1,0×)</td><td>17,2 (1,4×)</td><td>51,6 (1,4×)</td><td>0,8 (1,1×)</td></tr></table></div>
 <ul>
 <li><b>Exemplos de treino: o mesmo em todos</b> (1072–1103 por M it.). Os tabuleiros
 mudam o tipo de posição, não a quantidade.</li>
 <li><b>O 64² é a fonte mais forte de situações apertadas:</b> 3,3× os colapsos em 10 turnos e
-9,5× as armadilhas do 128², pelo mesmo cálculo. O 96²: 1,6× e
-2,1×.</li>
+9,6× as armadilhas do 128², pelo mesmo cálculo. O 96²: 1,6× e
+2,2×.</li>
 <li><b>Os rastos reais estão ao nível do 96²:</b> 1,9× os colapsos e
-1,8× as armadilhas. <b>Os construtores dão menos:</b> 1,2–1,5× os
+1,9× as armadilhas. <b>Os construtores dão menos:</b> 1,2–1,5× os
 colapsos e 1,1–1,5× as armadilhas.</li>
 <li><b>Amostra pequena nos obstáculos</b> (12 partidas por tipo): as razões são estimativas, sem intervalos.</li>
 <li><b>Por medir:</b> se treinar nestas partidas melhora o jogo no 128² vazio. É a segunda pergunta do fatorial da

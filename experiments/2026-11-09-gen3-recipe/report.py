@@ -254,7 +254,7 @@ limite inferior &gt; 0.</li>
 <h3>Como são as variantes</h3>
 <p>Os tabuleiros mais densos e os obstáculos servem para produzir mais situações apertadas (fechos, armadilhas) por
 cálculo. Medido em <code>experiments/2026-11-08-board-variants</code>, pelo mesmo número de iterações: o 64² dá 3,3
-vezes os colapsos e 9,5 vezes as armadilhas do 128² vazio; o 96² e os rastos reais cerca de 2 vezes; os construtores
+vezes os colapsos e 9,6 vezes as armadilhas do 128² vazio; o 96² e os rastos reais cerca de 2 vezes; os construtores
 1,1–1,5 vezes. Partidas dessa medição (<code>net2</code>, 800 iterações):</p>
 """
     body += variant_clip("board-variants/64", "<b>64² (40% das variantes):</b> os mesmos 17 riders com um quarto do espaço.")

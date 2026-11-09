@@ -15,8 +15,8 @@ semente e jogadas diferentes têm `id`s diferentes. A semente e a origem ficam n
 `id`, `source` (de onde vem: `loop/gen_002`, `gen3-recipe/run1`, `board-variants/64`, `weekly/2026-11-09`, …),
 `seed` (a semente do nosso motor; nas partidas da equipa docente, `staff_seed`, que não é nossa), `size`, `riders`,
 `turns`, `ranks` (lugar final de cada rider; 1 = ganhou), `date`, `file`, e conforme a origem: `seats` (quem jogou em
-cada lugar), `net`, `budgets` (iterações de cada rider), `layout` (obstáculos), `settings`, `stop_sealed`,
-`training_file` (o ficheiro de treino completo, fora do repositório).
+cada lugar), `nets`, `net`, `budgets` (iterações de cada rider), `iterations` (o custo da partida), `layout`
+(obstáculos), `settings`, `stop_sealed`.
 
 ## Usar
 
@@ -32,15 +32,23 @@ start=(game["starts"][:, :2], game["starts"][:, 2]))`).
 
 ## Acrescentar partidas
 
-`python data/import_games.py` lê as pastas de partidas (`--lab`, por omissão `~/lab-iacd-data`) e acrescenta as
-novas; pode correr-se as vezes que for preciso. Cada partida é repetida para encontrar quando cada rider morreu (as
-jogadas depois da morte não contam para o `id`); numa partida de treino, os lugares da repetição têm de ser iguais aos
-guardados no ficheiro. As fontes estão listadas no início do script.
+`data/import_games.py`, com o nome da origem e as pastas ou ficheiros a ler:
+
+```bash
+python data/import_games.py training loop/gen_003 --size 128 PASTA... --note "como foram geradas"
+python data/import_games.py paired gen3-recipe/run4 FICHEIRO... --nets play=net1 play_b=N1R
+python data/import_games.py transcripts weekly/2026-11-16 transcricoes.zip
+```
+
+`training`: os `.npz` de `agents/mcts/train/generate.py`; `paired`: os ficheiros de `tron.evaluate --out` (com
+jogadas); `transcripts`: o zip da equipa docente. Pode correr-se as vezes que for preciso: uma partida já guardada
+mantém a sua linha. Cada partida é repetida para encontrar quando cada rider morreu (as jogadas depois da morte não
+contam para o `id`); numa partida de treino, os lugares da repetição têm de ser iguais aos guardados no ficheiro.
 
 ## O que não está aqui
 
-- Os ficheiros de treino completos (cada posição procurada, com as visitas da procura): ~530 MB, fora do git. O
-  índice diz qual é o de cada partida (`training_file`).
+- Os ficheiros de treino completos (cada posição procurada, com as visitas da procura): ~530 MB, fora do git;
+  encontram-se pela origem e pela semente.
 - O torneio interno de 7 de novembro: esses ficheiros só têm resultados, não jogadas (estão em
   `experiments/ranking`).
 

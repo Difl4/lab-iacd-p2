@@ -8,7 +8,7 @@ riders, sobretudo na abertura?
 
 **Método.** 300 partidas do ciclo e 64 do torneio interno, uma posição a cada 20 turnos; teste = sementes divisíveis
 por 10. Uma rede convolucional partilhada por todos os riders, no referencial do tabuleiro, que começa no território
-de agora e o corrige. Três corridas válidas: 32² e duas variantes de 128² (as corridas de 64² e 128² do portátil só
+de agora e o corrige. Três corridas válidas: 32² e duas variantes de 128² (duas corridas de ensaio, de 64² e 128², só
 tinham 1 partida de teste e não contam).
 
 ## Resultados (30 partidas de teste do ciclo)

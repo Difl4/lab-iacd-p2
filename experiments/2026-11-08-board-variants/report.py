@@ -42,7 +42,7 @@ def cost(source):
 
 
 def main():
-    stats = [json.loads(line) for f in ("variant_stats_laptop.jsonl", "variant_stats_desktop.jsonl", "obstacle_stats.jsonl")
+    stats = [json.loads(line) for f in ("variant_stats.jsonl", "obstacle_stats.jsonl")
              for line in open(HERE / "results" / f)]
     rows, base = [], None
     for key_, size, folder, name in BOARDS:

@@ -253,8 +253,12 @@ o mesmo cálculo (~144 partidas de A, ~630 milhões de iterações):</p>
 <ul>
 <li><b>Orçamento:</b> (3 + 4) contra (1 + 2). "Mais procura" dá alvos melhores em 40% das posições; "Mais partidas"
 dá 3,6 vezes mais partidas pelo mesmo custo. É a pergunta "qualidade ou quantidade".</li>
-<li><b>Tabuleiros:</b> (2 + 4) contra (1 + 3). As variantes dividem os 25% em partes iguais de cálculo: 64², 96²,
-rastos de construtores (aberto, quase fechado, fechado) e rastos reais da geração 2. Só obstáculos com forma de rasto.</li>
+<li><b>Tabuleiros:</b> (2 + 4) contra (1 + 3). O objetivo é que a rede aprenda a competir em espaço apertado: a
+fechar passagens e a não ser fechada. Os 25% dividem-se pelo que cada tabuleiro mediu (situações apertadas pelo mesmo
+cálculo): <b>64² 40%</b> (a fonte mais forte), <b>construtores, quase fechado 20%</b> (corredores e estrangulamentos:
+passagens para fechar), <b>rastos reais 20%</b>, <b>96² 20%</b>. Ficam de fora os construtores "aberto" (quase igual
+ao tabuleiro vazio) e "fechado" (em 5 de 12 partidas medidas não chega a separar ninguém). Só obstáculos com forma de
+rasto.</li>
 <li><b>Juízo:</b> uma execução emparelhada com as quatro redes, só no 128² vazio, 17 riders, 1 s. A regra é a mesma:
 limite inferior &gt; 0.</li>
 </ul>
@@ -264,15 +268,15 @@ cálculo. Medido em <code>experiments/2026-11-08-board-variants</code>, pelo mes
 vezes os colapsos e 9,7 vezes as armadilhas do 128² vazio; o 96² e os rastos reais cerca de 2 vezes; os construtores
 1,1–1,5 vezes. Partidas dessa medição (<code>net2</code>, 800 iterações):</p>
 """
-    body += variant_clip("variants/size64", 64, "<b>64²:</b> os mesmos 17 riders com um quarto do espaço.")
-    body += variant_clip("variants/size96", 96, "<b>96²:</b> cerca de metade do espaço por rider.")
-    body += variant_clip("obstacles/size128_built_closed", 128,
-                         "<b>Construtores, fechado:</b> antes da partida, riders baratos desenham rastos que ficam como paredes; "
-                         "o tabuleiro fica dividido em salas com vários riders cada.")
-    body += variant_clip("obstacles/size128_built_open", 128, "<b>Construtores, aberto:</b> rastos curtos e espalhados.")
+    body += variant_clip("variants/size64", 64, "<b>64² (40% das variantes):</b> os mesmos 17 riders com um quarto do espaço.")
+    body += variant_clip("obstacles/size128_built_almost", 128,
+                         "<b>Construtores, quase fechado (20%):</b> antes da partida, riders baratos desenham rastos que ficam como "
+                         "paredes: corredores e estrangulamentos, sem fechar ninguém. Passagens para fechar e para não deixar fechar.")
     body += variant_clip("obstacles/size128_trails", 128,
-                         "<b>Rastos reais:</b> os rastos de uma partida da geração 2 a meio, deslocados e rodados; "
-                         "as partidas começam já no meio-jogo.")
+                         "<b>Rastos reais (20%):</b> os rastos de uma partida da geração 2 num turno a 15–50% da sua duração, deslocados e "
+                         "rodados: as partidas começam já no meio-jogo. Nas 12 partidas medidas ficam ocupados 15–44% do tabuleiro (média 27%); "
+                         "em 9 os 17 riders começam na mesma região, em 3 em 2–3 regiões, nunca um rider sozinho.")
+    body += variant_clip("variants/size96", 96, "<b>96² (20%):</b> cerca de metade do espaço por rider.")
     body += """
 <h2>6. Reproduzir</h2>
 <ul>

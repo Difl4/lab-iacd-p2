@@ -30,7 +30,8 @@ resultados.
    os rótulos entram no ciclo (N1L ou N1LT contra N1R, limite inferior > 0).
 2. **Fatorial**, gerado pela rede escolhida: "Mais partidas" (800 em todas, ~144 partidas) contra "Mais procura"
    (40% das jogadas com 4 árvores × 1 600, as outras com 800), cada um com e sem 25% de tabuleiros alternativos
-   (64², 96², construtores, rastos reais). Quatro redes, a mesma regra.
+   (pelo que cada um mediu de situações apertadas: 64² 40%, construtores quase fechado 20%, rastos reais 20%,
+   96² 20%). Quatro redes, a mesma regra.
 
 ## Ficheiros
 

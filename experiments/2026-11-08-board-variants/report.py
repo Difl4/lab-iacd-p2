@@ -85,8 +85,9 @@ mudam o tipo de posição, não a quantidade.</li>
 colapsos e {lo("traps")}–{hi("traps")}× as armadilhas.</li>
 <li><b>Amostra pequena nos obstáculos</b> (12 partidas por tipo): as razões são estimativas, sem intervalos.</li>
 <li><b>Por medir:</b> se treinar nestas partidas melhora o jogo no 128² vazio. É a segunda pergunta do fatorial da
-geração 3 (<code>experiments/2026-11-09-gen3-recipe</code>), com 25% do cálculo dividido igualmente entre 64², 96²,
-construtores e rastos reais.</li>
+geração 3 (<code>experiments/2026-11-09-gen3-recipe</code>), com 25% do cálculo em 64² (40%), construtores quase fechado
+(20%: passagens para fechar), rastos reais (20%) e 96² (20%).</li>
+<li><b>O construtor "fechado" nem sempre fecha:</b> em 5 das 12 partidas medidas os 17 riders começam na mesma região.</li>
 </ul>"""
     clips = "".join(training_clip(sorted(glob.glob(str(LIB / folder / "seed_*.npz")))[0], size, f"<b>{name}.</b>")
                     for _, size, folder, name in BOARDS if glob.glob(str(LIB / folder / "seed_*.npz")))

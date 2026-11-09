@@ -221,6 +221,25 @@ def key(name, label):
     return f'<span class="key" style="background: var(--{name})"></span>{label}'
 
 
+def starting_regions(seed, size, obstacles):
+    """The separate regions the riders start in on a pre-filled board: "1 região com os 17 riders (13 396 células)",
+    or each region's riders and cells."""
+    from tron.encoding import from_game
+    from tron.engine import TronGame
+    from tron.optimized.fill import nb_region
+    board, heads, *_ = from_game(TronGame(n_riders=17, size=size, seed=seed))
+    board = board | np.asarray(obstacles).astype(board.dtype)
+    regions = {}
+    for i in range(len(heads)):
+        mask = nb_region(board, int(heads[i, 0]), int(heads[i, 1]))
+        regions.setdefault(int(np.flatnonzero(mask.ravel())[0]), [int(mask.sum()), 0])[1] += 1
+    parts = sorted(regions.values(), key=lambda v: -v[1])
+    cells = lambda c: f"{c:,}".replace(",", " ")  # noqa: E731
+    if len(parts) == 1:
+        return f"1 região com os {parts[0][1]} riders ({cells(parts[0][0])} células)"
+    return f"{len(parts)} regiões separadas: " + ", ".join(f"{r} riders em {cells(c)} células" for c, r in parts)
+
+
 def training_clip(path, size, caption, **kw):
     """A whole stored training game (agents/mcts/train/generate.py's .npz): each strong rider (800 iterations or
     more) its own colour, the weak riders grey, the starting obstacles dark."""
@@ -235,7 +254,10 @@ def training_clip(path, size, caption, **kw):
     strong = [i for i, b in enumerate(budgets) if b >= 800]
     weak = [int(b) for b in budgets if b < 800]
     colours = {i: f"hsl({round(360 * k / len(strong))}, 62%, 52%)" for k, i in enumerate(strong)}
-    text = (f"{caption} Semente {seed}, obstáculos: <code>{layout}</code>; a partida inteira, {len(moves)} turnos. "
+    start = ""
+    if obstacles is not None and np.asarray(obstacles).any():
+        start = f" No início: {np.asarray(obstacles).mean():.0%} do tabuleiro ocupado; " + starting_regions(seed, size, obstacles) + "."
+    text = (f"{caption} Semente {seed}, obstáculos: <code>{layout}</code>; a partida inteira, {len(moves)} turnos.{start} "
             f"A cores: os {len(strong)} riders de 800 iterações, um por cor; a cinzento: os {len(weak)} riders fracos"
             + (f" ({min(weak)}–{max(weak)} iterações nesta partida)" if weak else "") + "; a escuro: os obstáculos.")
     return player(data, colours=colours, per_tick=max(1, len(moves) // 300), tick_ms=40, caption=text, **kw)

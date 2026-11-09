@@ -2,9 +2,8 @@
 # generator: run 4's rule (choose_generator.py) over both machines' 48 run-4 games (the laptop pushes its own to
 # paired4_laptop), waited for here.
 # HQ = 40% of strong moves 4x1600 (6400), the rest one tree of 800 (policy labels from 800 up); A = 800 everywhere.
-# Mix arms: 75% plain 128² + 25% variants split by compute: 64², 96², builder trails (open/almost/closed), real trails.
-# Desktop: HQ plain 9550016-39; A variants (64² 9560000+32, 96² 9565000+15, trails 9570000+19, built 9575000/9576000/
-# 9577000 +4/+5/+4); A plain 9500096-143 if net1 generates (its 40 games 9500000-39 exist), else 9500072-143 into
+# Mix arms: 75% plain 128² + 25% variants by compute, weighted by measured tightness: 64² 40%, builders almost closed 20% (gaps to close), real trails 20%, 96² 20%.
+# Desktop: HQ plain 9550016-39; A variants (64² 9560000+51, 96² 9565000+12, trails 9570000+15, almost 9576000+12); A plain 9500096-143 if net1 generates (its 40 games 9500000-39 exist), else 9500072-143 into
 # exp_<net>/. SMOKE=1: 1 game each, tiny budgets, NEED/P4/... overridable.
 cd ~/lab-iacd-work; export PYTHONPATH=~/lab-iacd-work NUMBA_NUM_THREADS=1
 L=~/leafbench; P4=${P4:-"$L/paired4 $L/paired4_laptop"}; NEED=${NEED:-48}
@@ -25,9 +24,7 @@ g() { local arm=$1 s=$2 n=$3; shift 3
   echo "$(date +%s) end $arm"; }
 g HQ 9550016 24 $HQ
 g A $A_FIRST $A_N
-g A64 9560000 32 --size 64
-g A96 9565000 15 --size 96
-g Atrails 9570000 19 --obstacles trails --obstacle-games $LIB
-g Abuilt_open 9575000 4 --obstacles built:open
-g Abuilt_almost 9576000 5 --obstacles built:almost
-g Abuilt_closed 9577000 4 --obstacles built:closed
+g A64 9560000 51 --size 64
+g A96 9565000 12 --size 96
+g Atrails 9570000 15 --obstacles trails --obstacle-games $LIB
+g Abuilt_almost 9576000 12 --obstacles built:almost

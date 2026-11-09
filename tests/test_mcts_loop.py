@@ -20,9 +20,14 @@ def test_the_paired_difference_is_old_rank_minus_new_rank():
     assert d["games"] == 4 and d["low"] <= d["mean"] <= d["high"]
 
 
-@pytest.mark.parametrize("mean, accepted", [(0.5, True), (0.0, False), (-0.2, False)])
-def test_a_candidate_is_kept_only_when_it_ranks_better(tmp_path, monkeypatch, mean, accepted):
-    monkeypatch.setattr(L, "gate", lambda *a, **k: {"mean": mean, "low": -1, "high": 1, "games": 2})
+@pytest.mark.parametrize("mean, low, accepted", [
+    (0.5, 0.1, True),
+    (0.5, -1.0, False),        # better on average but the interval includes no gain: not promoted
+    (0.0, -0.5, False),
+    (-0.2, -1.0, False),
+])
+def test_a_candidate_is_kept_only_when_its_interval_shows_it_ranks_better(tmp_path, monkeypatch, mean, low, accepted):
+    monkeypatch.setattr(L, "gate", lambda *a, **k: {"mean": mean, "low": low, "high": 1, "games": 2})
     state = L.run_generation(tmp_path, 1, best="", seed_data=[], **TINY)
     assert (state["best"] == str(tmp_path / "gen_001" / "candidate.npz")) == accepted
     assert json.loads((tmp_path / "state.json").read_text()) == state
@@ -245,3 +250,46 @@ def test_the_training_window_comes_from_the_settings(tmp_path, settings, expecte
     if settings is not None:
         (tmp_path / "settings.json").write_text(json.dumps(settings))
     assert L.train_window(tmp_path) == expected
+
+
+
+def test_the_head_to_head_gate_can_play_by_the_clock_in_a_mixed_field_until_all_are_sealed(tmp_path, monkeypatch):
+    """The promotion test the tournament implies: 1 s per move (no pinned iterations), one tree per seat, a field
+    of other agents, and the open game only (--stop-sealed)."""
+    seen = []
+    def run(cmd, env, **kwargs):
+        seats = [s for s in cmd[cmd.index("tron.evaluate") + 1:] if ":" in s]
+        seen.append((cmd, env, seats))
+        games = int(cmd[cmd.index("--games") + 1])
+        from pathlib import Path
+        Path(cmd[cmd.index("--out") + 1]).write_text(json.dumps({"lineup": seats, "results": [
+            [{"rank": i + 1} for i in range(len(seats))] for _ in range(games)]}))
+    monkeypatch.setattr(L.subprocess, "run", run)
+    field = ["agents.mm_paranoid.play:play", "agents.greedy_space.play:play"]
+    L.head_to_head("best.npz", "cand.npz", tmp_path, range(100, 104), size=24, pairs=2, field=field, iterations=10,
+                   threads=1, puct=1.0, workers=1, opponents=7, clock=True, stop_sealed=True)
+    for cmd, env, seats in seen:
+        assert "MCTS_ITERATIONS" not in env and "MCTS_BUDGET_S" not in env and env["MCTS_THREADS"] == "1"
+        assert "--stop-sealed" in cmd
+        assert sorted(s for s in seats if not s.startswith("agents.mcts.")) == sorted(field)
+
+
+@pytest.mark.parametrize("settings, gate, options", [
+    ({"gate": {"pairs": 8, "field": 1}}, (8, 1), {}),
+    ({"gate": {"pairs": 4, "field": ["agents.mm_paranoid.play:play"], "clock": True, "stop_sealed": True}},
+     (4, ["agents.mm_paranoid.play:play"]), {"clock": True, "stop_sealed": True}),
+])
+def test_the_gate_settings_carry_the_clock_the_field_and_the_open_game(tmp_path, settings, gate, options):
+    (tmp_path / "settings.json").write_text(json.dumps(settings))
+    assert L.gate_settings(tmp_path) == gate and L.gate_options(tmp_path) == options
+
+
+def test_a_generation_passes_the_gate_options_to_the_head_to_head(tmp_path, monkeypatch):
+    seen = {}
+    def h2h(best, candidate, folder, seeds, size, pairs, field, *a, **k):
+        seen.update(k)
+        return {"mean": 0.5, "low": 0.1, "high": 0.9, "games": len(seeds)}
+    monkeypatch.setattr(L, "head_to_head", h2h)
+    L.run_generation(tmp_path, 1, best="", seed_data=[], head_to_head_gate=(4, 1),
+                     gate_options={"clock": True, "stop_sealed": True}, **TINY)
+    assert seen["clock"] and seen["stop_sealed"]

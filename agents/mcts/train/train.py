@@ -100,11 +100,13 @@ def _device():
 
 
 def policy_mask(data, min_iterations=0):
-    """Samples whose visits are a policy label: a full search where the sample says its kind (playout caps), else
-    one searched with at least `min_iterations` (or with no budget recorded)."""
-    from agents.mcts.train.generate import FULL
+    """Samples whose visits are a policy label: where the sample says its kind (playout caps), a full search, or a
+    fast one searched with at least `min_iterations` > 0; else one searched with at least `min_iterations` (or with
+    no budget recorded)."""
+    from agents.mcts.train.generate import FAST, FULL
     by_budget = (data.iterations < 0) | (data.iterations >= min_iterations)
-    return np.where(data.kind >= 0, data.kind == FULL, by_budget)
+    fast_enough = (data.kind == FAST) & (min_iterations > 0) & (data.iterations >= min_iterations)
+    return np.where(data.kind >= 0, (data.kind == FULL) | fast_enough, by_budget)
 
 
 def fit(train, hidden=(64, 64), epochs=5, batch=1024, lr=1e-3, seed=0, policy_min_iterations=0):

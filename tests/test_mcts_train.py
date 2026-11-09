@@ -109,15 +109,17 @@ def test_files_without_budgets_count_as_policy_labels(tmp_path):
     assert T.policy_mask(data, 800).all()
 
 
-def test_with_kinds_the_policy_takes_its_targets_from_full_searches_only(tmp_path):
-    """Playout caps record each sample's kind: a fast move is no policy label whatever its budget, a full one is."""
+def test_with_kinds_a_full_search_teaches_and_a_fast_one_only_from_the_policy_budget_up(tmp_path):
+    """Playout caps record each sample's kind: a full search is a policy label; a fast one is when its budget reaches
+    the policy minimum (a hybrid with fast moves at 800), never without a minimum; a weak rider's never is."""
     from agents.mcts.train.generate import FAST, FULL, WEAK
     d = _shard(1, 9)
-    d["iterations"] = np.array([800, 800, 800, 200, 200, 200, 1600, 50, 50], np.int32)
+    d["iterations"] = np.array([800, 800, 6400, 200, 200, 200, 1600, 50, 900], np.int32)
     d["kind"] = np.array([FULL, FAST, FULL, FAST, FULL, FAST, FULL, WEAK, WEAK], np.int8)
     np.savez(tmp_path / "seed_000001.npz", **d)
     data, _ = T.load(tmp_path, crop=7, test_every=1000)
-    np.testing.assert_array_equal(T.policy_mask(data, 800), d["kind"] == FULL)
+    np.testing.assert_array_equal(T.policy_mask(data, 800), [1, 1, 1, 0, 1, 0, 1, 0, 0])
+    np.testing.assert_array_equal(T.policy_mask(data, 0), d["kind"] == FULL)
 
 
 def test_files_without_kinds_keep_the_budget_rule(tmp_path):

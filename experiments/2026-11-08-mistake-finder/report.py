@@ -18,7 +18,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
-from experiments.gameview import frames, key, page, player  # noqa: E402
+from experiments.gameview import frames, key, page, player, rider_colours, budgets_of  # noqa: E402
 
 LIB = Path(os.environ.get("TRON_GAMES", Path.home() / "lab-iacd-data"))
 RES = HERE / "results"
@@ -51,6 +51,33 @@ def heads_at(seed, moves, turn):
     raise ValueError(turn)
 
 
+def state(seed, moves, turn):
+    """(board, heads, heading, alive) before turn `turn` is played (copies)."""
+    from agents.mcts.train.board import replay
+    for t, board, heads, heading, alive in replay(seed, moves[:turn + 1], 128):
+        if t == turn:
+            return board.copy(), heads.copy(), heading.copy(), alive.copy()
+    raise ValueError(turn)
+
+
+def move_cell(heads, heading, me, move):
+    """The cell rider `me` enters with `move` (0 forward, 1 left, 2 right)."""
+    from tron.encoding import DC, DR, TURN
+    h = (int(heading[me]) + int(TURN[move])) % 4
+    return ((int(heads[me, 0]) + int(DR[h])) % 128) * 128 + (int(heads[me, 1]) + int(DC[h])) % 128
+
+
+def region_cells(seed, moves, turn, me):
+    """The cells of rider `me`'s region before turn `turn`."""
+    from tron.optimized.fill import nb_region
+    board, heads, _, _ = state(seed, moves, turn)
+    return [int(x) for x in np.flatnonzero(nb_region(board, int(heads[me, 0]), int(heads[me, 1])).ravel())]
+
+
+def head_cell(heads, me):
+    return int(heads[me, 0]) * 128 + int(heads[me, 1])
+
+
 def nearest(heads, alive, me, k=2):
     d = [(min(abs(int(heads[j, 0]) - int(heads[me, 0])), 128 - abs(int(heads[j, 0]) - int(heads[me, 0])))
           + min(abs(int(heads[j, 1]) - int(heads[me, 1])), 128 - abs(int(heads[j, 1]) - int(heads[me, 1]))), j)
@@ -58,18 +85,20 @@ def nearest(heads, alive, me, k=2):
     return [j for _, j in sorted(d)[:k]]
 
 
-def clip(seed, moves, me, centre_turn, first, last, notes, caption, others=None):
+def clip(seed, moves, me, centre_turn, first, last, notes, caption, others=None, events=None):
     """A window of the game around rider `me`'s head at `centre_turn`: `me` blue, the two nearest opponents there
-    orange and purple (the ones the escape tests simulate), everyone else grey."""
+    orange and purple (the ones the escape tests simulate), every other rider its own paler colour."""
     heads, alive = heads_at(seed, moves, centre_turn)
     near = others if others is not None else nearest(heads, alive, me)
-    colours = {me: "us", **{j: c for j, c in zip(near, ("them", "k4"))}}
+    with np.load(LIB / ("loop_gen1" if seed < 2_000_000 else "gen2_games") / f"seed_{seed}.npz") as d:
+        budgets = budgets_of(d)
+    colours = rider_colours(budgets, {me: "us", **{j: c for j, c in zip(near, ("them", "k4"))}})
     r0, c0 = (int(heads[me, 0]) - CROP // 2) % 128, (int(heads[me, 1]) - CROP // 2) % 128
     data = frames(seed, moves, 128, first=max(0, first), last=last)
     legend = " · ".join([key("us", f"o rider {me}")] + [key(c, f"rider {j}") for j, c in zip(near, ("them", "k4"))]
-                        + [key("trail", "os outros")])
+                        + ["os outros riders, cada um na sua cor (nestas partidas todos procuram 800 iterações)"])
     span = last - max(0, first)
-    return player(data, crop=(r0, c0, CROP, CROP), colours=colours, notes=notes, tick_ms=180 if span <= 120 else 60,
+    return player(data, crop=(r0, c0, CROP, CROP), colours=colours, notes=notes, tick_ms=180 if span <= 120 else 60, events=events,
                   per_tick=max(1, span // 300),
                   caption=f"{caption} Semente {seed}, turnos {max(0, first)}–{last}, janela de {CROP}×{CROP} à volta "
                           f"do rider no turno {centre_turn}. {legend}")
@@ -83,19 +112,30 @@ def pair(label, title, why):
     rescued = np.concatenate([moves[:t], codes(run["moves"])])
     last = t + len(run["moves"])
     played, lab = MOVE[label["played"]], MOVE[label["label"]]
-    real = clip(seed, moves, me, t, t - 20, len(moves),
-                {t - 20: "A partida real.", t: f"Turno {t} (decisivo): a rede joga {played}.",
+    _, hd, hg, _ = state(seed, moves, t)
+    bad, good = move_cell(hd, hg, me, label["played"]), move_cell(hd, hg, me, label["label"])
+    decision = {"turn": t, "short": "a decisão", "bad": [bad], "good": [good], "focus": [head_cell(hd, me)],
+                "label": f"a decisão: a rede joga {played} (vermelho); a fuga era {lab} (verde)"}
+    sealed = {"turn": seal, "short": "o fecho", "area": region_cells(seed, moves, seal, me), "span": 60,
+              "label": f"fechado: a região a azul tem {label['region']} células e mais ninguém entra"}
+    real_events = [decision, sealed]
+    real = clip(seed, moves, me, t, t - 20, len(moves), events=real_events, notes={t - 20: "A partida real.", t: f"Turno {t} (decisivo): a rede joga {played}.",
                  seal: f"Turno {seal}: fechado numa região de {label['region']} células (lugar final {final[me]:g} de 17).",
                  len(moves): f"Turno {len(moves)}: fim da partida."},
-                "<b>Real, até ao fim da partida.</b>")
+                caption="<b>Real, até ao fim da partida.</b>")
     teacher = {"minimax": "o minimax paranoico", "mcts": "a procura MCTS sem rede"}[label["teacher"]]
+    escape = {"turn": t, "short": "a fuga", "good": [good], "focus": [head_cell(hd, me)],
+              "label": f"a fuga: joga {lab} (verde) em vez de {played}"}
+    _, he, _, _ = state(seed, rescued, last - 1)
+    out = {"turn": last - 1, "short": "escapou", "focus": [head_cell(he, me)], "span": 5,
+           "label": "escapou: vivo numa região de 500 células ou mais (o círculo marca a cabeça)"}
     fixed = clip(seed, rescued, me, t, t - 20, last,
                  {t - 20: "A mesma partida até ao turno decisivo.",
                   t: f"Turno {t}: joga {lab} (o rótulo); depois {teacher} por 20 jogadas, depois a rede.",
                   t + 20: "Os 2 adversários mais próximos procuram com a rede (3 200 iterações); os outros repetem a partida real.",
                   last: f"Turno {last}: vivo, numa região de pelo menos 500 células."},
                  "<b>Resgatada.</b> A repetição guardada acaba aqui: o teste de fuga joga até 20 turnos depois do fecho "
-                 "original, e o resto não foi jogado.")
+                 "original, e o resto não foi jogado.", events=[escape, out])
     return (f"<h3>{title}</h3><p>{why} Semente {seed}, rider {me}: decisão no turno {t}, fecho no turno {seal} "
             f"({label['before_seal']} turnos depois), região {label['region']} células. A rede jogou <b>{played}</b>; "
             f"a fuga confirmada é <b>{lab}</b> (encontrada por {teacher}; escapou nas {sum(r['escaped'] for r in label['runs'])} "
@@ -153,12 +193,18 @@ def trapper_section():
     ex = min((x for x in closed if x["seed"] >= 2_000_000), key=lambda x: (x["region"] < 5, -x["region"] if x["region"] < 40 else x["region"]))
     moves, final = game(ex["seed"])
     s, me, j = ex["seal"], ex["rider"], ex["closers"][0]
-    anim = clip(ex["seed"], moves, me, s - 2, s - 30, len(moves),
+    _, h1, _, _ = state(ex["seed"], moves, s - 1)
+    pocket = region_cells(ex["seed"], moves, s, me)
+    plug = {"turn": s - 1, "short": "a passagem tapada", "bad": [head_cell(h1, j)], "area": pocket, "span": 1,
+            "label": f"o rider {j} (laranja) entra na única saída (vermelho) da bolsa onde está o rider {me} (a azul)"}
+    shut = {"turn": s, "short": "fechado", "area": pocket, "span": 60,
+            "label": f"o rider {me} fica isolado: {ex['region']} células, mais ninguém entra"}
+    anim = clip(ex["seed"], moves, me, s - 2, s - 30, len(moves), events=[plug, shut], notes=
                 {s - 30: f"O rider {me} (azul) ainda está ligado ao resto do tabuleiro.",
                  s - 2: f"Turno {s - 2}: o rider {j} (laranja) entra na passagem e tapa-a ({MOVE['FLR'.index(ex['moves'][0])]}).",
                  s: f"Turno {s}: o rider {me} fica isolado numa região de {ex['region']} células.",
                  len(moves): f"Turno {len(moves)}: fim da partida (lugar final do rider {me}: {final[me]:g} de 17)."},
-                "<b>Quem fecha</b>, até ao fim da partida.", others=[j])
+                caption="<b>Quem fecha</b>, até ao fim da partida.", others=[j])
     return f"""
 <p>Em {len(ev)} eventos (fora das partidas de teste) a nossa rede jogou a fuga e mesmo assim ficou fechada. Quem
 fechou: num rider isolado no turno s, procura-se o adversário cuja cabeça entrou, no turno s−2→s−1, numa casa da
@@ -195,13 +241,20 @@ def selfseal_section():
     s, me = ex["seal"], ex["rider"]
     alt = max(ex["alts"], key=lambda a: a["region"])
     played = moves[s - 1][me]
-    anim = clip(ex["seed"], moves, me, s - 1, s - 25, len(moves),
+    _, hs, gs, _ = state(ex["seed"], moves, s - 1)
+    cut = {"turn": s - 1, "short": "o auto-fecho", "bad": [move_cell(hs, gs, me, int(played))],
+           "good": [move_cell(hs, gs, me, "FLR".index(alt["move"]))], "focus": [head_cell(hs, me)],
+           "label": f"joga {MOVE[int(played)]} (vermelho) e fecha-se; {MOVE['FLR'.index(alt['move'])]} (verde) dava para "
+                    f"uma zona de {alt['region']} células, ainda aberta"}
+    pocket = {"turn": s, "short": "a bolsa", "area": region_cells(ex["seed"], moves, s, me), "span": ex["survived_after"] + 1,
+              "label": f"a bolsa que escolheu: {ex['region']} células"}
+    anim = clip(ex["seed"], moves, me, s - 1, s - 25, len(moves), events=[cut, pocket], notes=
                 {s - 25: f"O rider {me} (azul) ainda partilha o espaço com os vizinhos.",
                  s - 1: f"Turno {s - 1}: joga {MOVE[int(played)]} e fecha-se a si próprio numa região de {ex['region']} células; "
                         f"{MOVE['FLR'.index(alt['move'])]} entrava numa zona de {alt['region']} células ainda aberta aos adversários.",
                  s + ex["survived_after"]: f"Turno {s + ex['survived_after']}: morre (lugar final {final[me]:g} de 17).",
                  len(moves): f"Turno {len(moves)}: fim da partida."},
-                "<b>Auto-fecho</b>, até ao fim da partida.")
+                caption="<b>Auto-fecho</b>, até ao fim da partida.")
     return games, len(r), len(own), table, anim, ex
 
 
@@ -226,15 +279,22 @@ def main():
     moves, final = game(2000013)
     first_line = np.concatenate([moves[:t], codes(esc["moves"])])
     strong_line = np.concatenate([moves[:t], codes(fail["moves"])])
+    _, hx, gx, _ = state(2000013, moves, t)
+    jump = {"turn": t, "short": "a jogada", "good": [move_cell(hx, gx, 6, exploit["label"])], "focus": [head_cell(hx, 6)],
+            "label": f"a mesma jogada nos dois testes: {MOVE[exploit['label']]} (verde)"}
     ex_a = clip(2000013, first_line, 6, t, t - 15, t + len(esc["moves"]),
                 {t: f"Turno {t}: joga {MOVE[exploit['label']]}; os 2 adversários mais próximos jogam a jogada de topo da rede, sem procurar.",
                  t + len(esc["moves"]): "Escapou: vivo numa região de pelo menos 500 células; o detetor marcou esta jogada como fuga."},
-                "<b>Teste do detetor</b> (acaba onde o teste acaba).")
+                "<b>Teste do detetor</b> (acaba onde o teste acaba).", events=[jump])
+    _, hf, _, af = state(2000013, strong_line, t + len(fail["moves"]) - 1)
+    caught = {"turn": t + len(fail["moves"]) - 1, "short": "não escapou", "focus": [head_cell(hf, 6)], "span": 5,
+              "area": region_cells(2000013, strong_line, t + len(fail["moves"]) - 1, 6),
+              "label": "com os adversários a procurar, não escapou"}
     ex_b = clip(2000013, strong_line, 6, t, t - 15, t + len(fail["moves"]),
                 {t: f"Turno {t}: a mesma jogada; agora os 2 adversários mais próximos procuram (3 200 iterações).",
                  t + len(fail["moves"]): "Não escapou (não acaba vivo numa região de 500 células ou mais), nem nas outras 2 "
                                          "repetições: o rótulo é uma exploração e não entra no banco de erros."},
-                "<b>Teste de robustez</b> (acaba onde o teste acaba).")
+                "<b>Teste de robustez</b> (acaba onde o teste acaba).", events=[jump, caught])
 
     trap = trapper_section()
     games, seals, own, ss_table, ss_anim, ss_ex = selfseal_section()

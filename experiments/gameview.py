@@ -73,20 +73,26 @@ def frames(seed, moves, size, obstacles=None, first=0, last=None, start=None):
     return {"n": size, "first": min(first, last), "start": begin, "riders": len(begin), "base": base, "steps": steps}
 
 
-def player(data, crop=None, colours=None, notes=None, scale=None, tick_ms=60, per_tick=1, caption=""):
+def player(data, crop=None, colours=None, notes=None, scale=None, tick_ms=60, per_tick=1, caption="", events=None):
     """One game for the page: `crop` (row, col, height, width) on the torus, default the whole board; `colours`
     {rider: "us" | "them" | "ally" | "k1".."k5" | a CSS colour}, every other rider grey; `notes` {turn: text} shown from that turn
-    on; `per_tick` turns per frame while playing."""
+    on; `per_tick` turns per frame while playing. `events`: the moments to see, each {"turn", "label", and cell lists
+    "bad" (outlined red), "good" (outlined green), "focus" (outlined blue), "area" (tinted)}: drawn on the board from
+    that turn for "span" turns (default 40), playing pauses on it, and a button jumps to it."""
     n = data["n"]
     crop = crop or (0, 0, n, n)
     scale = scale or max(2, min(12, 520 // max(crop[2], crop[3])))
-    cfg = {"crop": list(crop), "scale": scale, "ms": tick_ms, "per": per_tick,
+    cfg = {"crop": list(crop), "scale": scale, "ms": tick_ms, "per": per_tick, "zoomed": list(crop) != [0, 0, n, n],
+           "full_scale": max(2, min(12, 520 // n)),
            "colours": {str(k): v for k, v in (colours or {}).items()},
-           "notes": {str(k): v for k, v in (notes or {}).items()}}
-    return (f'<figure class="game"><canvas></canvas><div class="anim-controls"><button type="button" class="g-play">▶</button>'
+           "notes": {str(k): v for k, v in (notes or {}).items()},
+           "events": sorted(events or [], key=lambda e: e["turn"])}
+    return (f'<figure class="game"><div class="g-event" hidden></div><canvas></canvas><div class="anim-controls"><button type="button" class="g-play">▶</button>'
             f'<button type="button" class="g-back">◀</button><button type="button" class="g-fwd">▶|</button>'
             f'<input type="range" class="g-step" min="0" value="0" aria-label="turno">'
-            f'<span class="g-turn"></span></div><p class="g-note"></p>'
+            f'<span class="g-turn"></span><button type="button" class="g-view" hidden></button></div>'
+            f'<div class="g-jumps"></div><p class="g-note"></p><p class="g-torus">O tabuleiro é um toro: quem sai por um lado '
+            f'entra pelo lado oposto.</p>'
             + (f"<figcaption>{caption}</figcaption>" if caption else "")
             + f'<script type="application/json">{json.dumps({"game": data, "cfg": cfg}, separators=(",", ":"))}</script></figure>')
 
@@ -97,12 +103,25 @@ PLAYER_JS = """<script>
   const NAMED = {us: "--us", them: "--them", ally: "--ally", k1: "--k1", k2: "--k2", k3: "--k3", k4: "--k4", k5: "--k5"};
   document.querySelectorAll("figure.game").forEach(el => {
     const {game, cfg} = JSON.parse(el.querySelector("script").textContent);
-    const n = game.n, [r0, c0, h, w] = cfg.crop, s = cfg.scale;
+    const n = game.n, zoom = cfg.crop;
+    let [r0, c0, h, w] = zoom, s = cfg.scale, full = false;
     const cv = el.querySelector("canvas"), ctx = cv.getContext("2d");
-    cv.width = w * s; cv.height = h * s; cv.style.maxWidth = "100%";
+    const size = () => { cv.width = w * s; cv.height = h * s; cv.style.maxWidth = "100%"; cv.style.height = "auto"; };
+    size();
+    const view = el.querySelector(".g-view");
+    if (cfg.zoomed) {
+      view.hidden = false; view.textContent = "ver o tabuleiro inteiro";
+      view.onclick = () => {
+        full = !full;
+        [r0, c0, h, w] = full ? [0, 0, n, n] : zoom; s = full ? cfg.full_scale : cfg.scale;
+        view.textContent = full ? "ver o zoom" : "ver o tabuleiro inteiro";
+        size(); draw();
+      };
+    }
     const slider = el.querySelector(".g-step"), label = el.querySelector(".g-turn"), note = el.querySelector(".g-note");
-    const play = el.querySelector(".g-play");
+    const play = el.querySelector(".g-play"), banner = el.querySelector(".g-event"), jumps = el.querySelector(".g-jumps");
     slider.max = game.steps.length;
+    let hold = null;
     const notes = Object.entries(cfg.notes).map(([t, x]) => [Number(t), x]).sort((a, b) => a[0] - b[0]);
     let k = 0, timer = null;
     const colour = who => {
@@ -135,18 +154,58 @@ PLAYER_JS = """<script>
         if (!dead.has(Number(who))) cell(idx, cfg.colours[who] ? css("--fg") : css("--muted"), true);
       });
       const turn = game.first + k;
+      let active = null;
+      cfg.events.forEach(e => {
+        if (turn < e.turn || turn >= e.turn + (e.span || 40)) return;
+        active = e;
+        ctx.globalAlpha = .38;
+        (e.area || []).forEach(idx => cell(idx, css("--accent")));
+        ctx.globalAlpha = 1;
+        const lw = Math.max(2, s * .28);
+        [["bad", "--no"], ["good", "--do"], ["focus", "--accent"]].forEach(([kind, col]) => (e[kind] || []).forEach(idx => {
+          const p = pos(idx); if (!p) return;
+          ctx.strokeStyle = css(col); ctx.lineWidth = lw;
+          ctx.strokeRect(p[1] * s - lw, p[0] * s - lw, s + 2 * lw, s + 2 * lw);
+          ctx.beginPath(); ctx.arc(p[1] * s + s / 2, p[0] * s + s / 2, s * 2.2, 0, 2 * Math.PI); ctx.lineWidth = lw * .6; ctx.stroke();
+        }));
+      });
+      if (cfg.zoomed && full) {                    // where the zoom window sits
+        ctx.setLineDash([6, 4]); ctx.strokeStyle = css("--accent"); ctx.lineWidth = 2;
+        ctx.strokeRect(zoom[1] * s, zoom[0] * s, zoom[3] * s, zoom[2] * s); ctx.setLineDash([]);
+      }
+      if (cfg.zoomed && !full) {
+        ctx.font = `600 ${Math.max(11, s * 1.1)}px system-ui`; ctx.fillStyle = css("--fg"); ctx.globalAlpha = .7;
+        ctx.fillText(`zoom ${zoom[3]}×${zoom[2]} de ${n}×${n}`, 6, Math.max(14, s * 1.4)); ctx.globalAlpha = 1;
+      }
+      banner.hidden = !active; banner.textContent = active ? `turno ${active.turn}: ${active.label}` : "";
       label.textContent = `turno ${turn}`; slider.value = k;
       const shown = notes.filter(([t]) => t <= turn).pop();
       note.textContent = shown ? shown[1] : "";
     };
-    const stop = () => { clearInterval(timer); timer = null; play.textContent = "▶"; };
+    const stop = () => { clearInterval(timer); clearTimeout(hold); timer = null; hold = null; play.textContent = "▶"; };
+    const at = t => Math.max(0, Math.min(game.steps.length, t - game.first));
     slider.oninput = () => { stop(); k = Number(slider.value); draw(); };
     play.onclick = () => {
       if (timer) return stop();
       if (k >= game.steps.length) k = 0;
       play.textContent = "❚❚";
-      timer = setInterval(() => { if (k >= game.steps.length) return stop(); k = Math.min(game.steps.length, k + cfg.per); draw(); }, cfg.ms);
+      const tick = () => {
+        if (k >= game.steps.length) return stop();
+        const next = Math.min(game.steps.length, k + cfg.per);
+        const ev = cfg.events.find(e => at(e.turn) > k && at(e.turn) <= next);
+        k = ev ? at(ev.turn) : next; draw();
+        if (ev) {                                   // pause on the moment, then go on
+          clearInterval(timer);
+          hold = setTimeout(() => { hold = null; if (play.textContent === "❚❚") timer = setInterval(tick, cfg.ms); }, 1800);
+        }
+      };
+      timer = setInterval(tick, cfg.ms);
     };
+    cfg.events.forEach(e => {
+      const b = document.createElement("button"); b.type = "button"; b.textContent = `ir para: ${e.short || e.label}`;
+      b.onclick = () => { stop(); k = at(e.turn); draw(); };
+      jumps.appendChild(b);
+    });
     el.querySelector(".g-back").onclick = () => { stop(); k = Math.max(0, k - 1); draw(); };
     el.querySelector(".g-fwd").onclick = () => { stop(); k = Math.min(game.steps.length, k + 1); draw(); };
     draw();
@@ -200,6 +259,13 @@ STYLE = """<style>
   figure.game canvas { display: block; margin: 0 auto; image-rendering: pixelated; border-radius: 4px; }
   figure.game figcaption { color: var(--muted); font-size: .88rem; margin-top: 6px; }
   .g-note { min-height: 1.5em; font-size: .93rem; margin: 6px 0 0; }
+  .g-torus { color: var(--muted); font-size: .8rem; margin: 2px 0 0; }
+  .g-view { margin-left: auto; }
+  .g-event { background: var(--no-bg); color: var(--no); border: 1px solid var(--no); border-radius: 6px; font-weight: 600;
+             font-size: .92rem; padding: 6px 10px; margin-bottom: 8px; }
+  .g-jumps { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .g-jumps button { border: 1px solid var(--line); background: var(--card); color: var(--accent); border-radius: 6px;
+                    padding: 2px 8px; cursor: pointer; font-size: .82rem; }
   .anim-controls { display: flex; align-items: center; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
   .anim-controls button { border: 1px solid var(--line); background: var(--bg); color: var(--fg); border-radius: 6px;
                           padding: 4px 10px; cursor: pointer; font-size: .9rem; }
@@ -219,6 +285,31 @@ def page(title, meta, body):
 def key(name, label):
     """A colour swatch for the text: name is "us", "them", "ally", "k1".."k5", "trail" or "wall"."""
     return f'<span class="key" style="background: var(--{name})"></span>{label}'
+
+
+def budgets_of(d):
+    """Each rider's search budget in a stored training game: the file's `budgets`; in older files, the largest
+    budget among the rider's own samples (`iterations`), or before that field, its largest root visit total (equal
+    to the search's iterations)."""
+    if "budgets" in d.files:
+        return [int(b) for b in d["budgets"]]
+    per = d["iterations"] if "iterations" in d.files else d["visits"].sum(axis=1)
+    out = np.zeros(d["moves"].shape[1], np.int64)
+    np.maximum.at(out, d["rider"].astype(np.int64), np.asarray(per, np.int64))
+    return [int(b) for b in out]
+
+
+def rider_colours(budgets, fixed=None):
+    """A colour for every rider: `fixed` {rider: name} first (e.g. {7: "us"}), then each other rider its own hue
+    (blues and oranges left to the fixed ones), strong riders (800+ iterations) saturated, weak ones pale."""
+    fixed = dict(fixed or {})
+    rest = [i for i in range(len(budgets)) if i not in fixed]
+    hues = [h for h in range(0, 360, 360 // max(1, len(rest)) or 1) if not (190 <= h <= 235 or 15 <= h <= 40)] or [0]
+    out = {}
+    for k, i in enumerate(rest):
+        h = hues[k % len(hues)] + (k // len(hues)) * 7
+        out[i] = f"hsl({h}, 60%, 50%)" if budgets[i] >= 800 else f"hsl({h}, 30%, 68%)"
+    return {**out, **fixed}
 
 
 def starting_regions(seed, size, obstacles):
@@ -253,11 +344,11 @@ def training_clip(path, size, caption, **kw):
     data = frames(seed, moves, size, obstacles=obstacles)
     strong = [i for i, b in enumerate(budgets) if b >= 800]
     weak = [int(b) for b in budgets if b < 800]
-    colours = {i: f"hsl({round(360 * k / len(strong))}, 62%, 52%)" for k, i in enumerate(strong)}
+    colours = rider_colours(budgets)
     start = ""
     if obstacles is not None and np.asarray(obstacles).any():
         start = f" No início: {np.asarray(obstacles).mean():.0%} do tabuleiro ocupado; " + starting_regions(seed, size, obstacles) + "."
     text = (f"{caption} Semente {seed}, obstáculos: <code>{layout}</code>; a partida inteira, {len(moves)} turnos.{start} "
-            f"A cores: os {len(strong)} riders de 800 iterações, um por cor; a cinzento: os {len(weak)} riders fracos"
+            f"Cada rider tem a sua cor: os {len(strong)} de 800 iterações em cores fortes, os {len(weak)} riders fracos em tons claros"
             + (f" ({min(weak)}–{max(weak)} iterações nesta partida)" if weak else "") + "; a escuro: os obstáculos.")
     return player(data, colours=colours, per_tick=max(1, len(moves) // 300), tick_ms=40, caption=text, **kw)

@@ -17,7 +17,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
-from experiments.gameview import frames, key, page, player  # noqa: E402
+from experiments.gameview import frames, key, page, player, rider_colours, budgets_of  # noqa: E402
 
 RES = HERE / "results"
 LIB = Path(os.environ.get("TRON_GAMES", Path.home() / "lab-iacd-data"))
@@ -113,6 +113,7 @@ def example():
     seed, turn, me = r["seed"], r["turn"], r["rider"]
     with np.load(LIB / "gen2_games" / f"seed_{seed}.npz") as d:
         moves = d["moves"]
+        budgets = budgets_of(d)
     pt = {"forward": "frente", "left": "esquerda", "right": "direita"}
     said = "; ".join(f"{int(b):,}".replace(",", " ") + ": " + ", ".join(pt[m] for m in r["moves"][b])
                      for b in sorted(r["moves"], key=int))
@@ -122,13 +123,27 @@ def example():
         if t == turn:
             h = heads[me].copy()
     data = frames(seed, moves, 128, first=turn - 15)
+    from tron.encoding import DC, DR, TURN
+    for t, board, heads_t, heading_t, alive in replay(seed, moves[:turn + 1], 128):
+        if t == turn:
+            hd, hg = heads_t.copy(), heading_t.copy()
+    def cell_for(name):
+        m = ("forward", "left", "right").index(name)
+        d = (int(hg[me]) + int(TURN[m])) % 4
+        return ((int(hd[me, 0]) + int(DR[d])) % 128) * 128 + (int(hd[me, 1]) + int(DC[d])) % 128
+    top = lambda ms: max(set(ms), key=ms.count)  # noqa: E731
+    c800, cc = top(r["moves"]["800"]), top(comp[(seed, turn, me)])
+    event = {"turn": turn, "short": "a posição medida", "focus": [int(hd[me, 0]) * 128 + int(hd[me, 1])],
+             "good": [cell_for(cc)], "bad": [] if c800 == cc else [cell_for(c800)], "span": 20,
+             "label": (f"a posição medida: verde = a jogada mais escolhida pelo agente do torneio ({pt[cc]})"
+                       + ("" if c800 == cc else f"; vermelho = a mais escolhida com 800 iterações ({pt[c800]})"))}
     played = "FLR"[moves[turn][me]]
-    return player(data, crop=((int(h[0]) - 24) % 128, (int(h[1]) - 24) % 128, 48, 48), colours={me: "us"}, tick_ms=60, per_tick=max(1, (len(moves) - turn) // 300),
+    return player(data, crop=((int(h[0]) - 24) % 128, (int(h[1]) - 24) % 128, 48, 48), colours=rider_colours(budgets, {me: "us"}), events=[event], tick_ms=60, per_tick=max(1, (len(moves) - turn) // 300),
                   notes={turn - 15: "A partida real (geração 2, jogada com 800 iterações).",
                          turn: f"Turno {turn}, a posição medida. Cada procura, por semente: {said}. Na partida jogou "
                                f"{ {'F': 'frente', 'L': 'esquerda', 'R': 'direita'}[played] }.",
                          len(moves): f"Turno {len(moves)}: fim da partida."},
-                  caption=f"Semente {seed}, rider {me} ({key('us', 'azul')}), do turno {turn - 15} ao fim da partida ({len(moves)}), janela de 48×48. "
+                  caption=f"Semente {seed}, rider {me} ({key('us', 'azul')}; os outros cada um na sua cor; nesta partida todos procuram 800 iterações), do turno {turn - 15} ao fim da partida ({len(moves)}), janela de 48×48. "
                           f"A posição em que as procuras mais discordam entre as {len(knee)} medidas: um exemplo do que se "
                           f"mede, não uma prova de qual jogada é melhor.")
 

@@ -66,6 +66,31 @@ def seal_turn(g, data):
     return None, None
 
 
+def board_at(data, turn):
+    n = data["n"]
+    board = np.zeros(n * n, np.uint8)
+    heads = list(data["start"])
+    for idx, _ in data["base"]:
+        board[idx] = 1
+    for step in data["steps"][:turn]:
+        c = step["cells"]
+        for who, idx in zip(c[::2], c[1::2]):
+            board[idx] = 1
+            heads[who] = idx
+    return board.reshape(n, n), heads
+
+
+def region_of(g, data, turn):
+    from tron.standard.fill import region
+    board, heads = board_at(data, turn)
+    me, n = g["teams"].index(US), data["n"]
+    return [int(x) for x in np.flatnonzero(region(board, heads[me] // n, heads[me] % n).ravel())]
+
+
+def last_head(data, me, turn):
+    return board_at(data, turn)[1][me]
+
+
 def game_section(g):
     from experiments.gameview import moves_from_record
     rows, me = g["rows"], g["teams"].index(US)
@@ -87,13 +112,20 @@ def game_section(g):
     else:
         notes[us["survived"]] = f"Turno {us['survived']}: morremos ({us['end'].replace('crashed into', 'contra o rasto de')}); lugar {us['rank']}."
     colours = {i: COLOUR[t] for i, t in enumerate(g["teams"])}
+    events = []
+    if seal:
+        events.append({"turn": seal, "short": "isolados", "area": region_of(g, data, seal), "span": 80,
+                       "label": f"ficamos isolados: a nossa região (azul claro) tem {cells} células; daqui em diante só enchemos"})
+    if "survived" not in us["end"]:
+        events.append({"turn": us["survived"], "short": "morremos", "focus": [last_head(data, me, us["survived"])], "span": 10,
+                       "label": f"morremos ({us['end'].replace('crashed into', 'contra o rasto de')}); lugar {us['rank']}"})
     legend = " · ".join(key(COLOUR[t], t) for t in g["teams"])
     table = ("<div class='scroll'><table><tr><th>lugar</th><th>equipa</th><th>sobreviveu</th><th>ms por jogada (média / máx.)</th><th>fim</th></tr>"
              + "".join(f"<tr><td>{rows[t]['rank']}</td><td>{'<b>' + t + '</b>' if t == US else t}</td><td>{rows[t]['survived']}</td>"
                        f"<td>{rows[t]['avg_ms']:.1f} / {rows[t]['max_ms']:.0f}</td><td>{rows[t]['end']}</td></tr>"
                        for t in sorted(g["teams"], key=lambda t: rows[t]["rank"])).replace(".", ",")
              + "</table></div>")
-    anim = player(data, colours=colours, notes=notes, per_tick=max(1, len(g["moves"]) // 300), tick_ms=40,
+    anim = player(data, colours=colours, notes=notes, events=events, per_tick=max(1, len(g["moves"]) // 300), tick_ms=40,
                   caption=f"Partida {g['game']:02d}, a partida inteira ({len(g['moves'])} turnos). {legend}")
     return (f"<h3>Partida {g['game']:02d}: lugar {us['rank']}</h3>{table}{anim}",
             {"game": g["game"], "rank": us["rank"], "seal": seal, "cells": cells, "fast": fast,

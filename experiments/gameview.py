@@ -81,16 +81,21 @@ def player(data, crop=None, colours=None, notes=None, scale=None, tick_ms=60, pe
     that turn for "span" turns (default 40), playing pauses on it, and a button jumps to it."""
     n = data["n"]
     crop = crop or (0, 0, n, n)
-    scale = scale or max(2, min(12, 520 // max(crop[2], crop[3])))
-    cfg = {"crop": list(crop), "scale": scale, "ms": tick_ms, "per": per_tick, "zoomed": list(crop) != [0, 0, n, n],
-           "full_scale": max(2, min(12, 520 // n)),
+    zoomed = list(crop) != [0, 0, n, n]
+    width = 384 if zoomed else 520                    # side by side: the whole board and the zoom
+    scale = scale or max(2, min(12, width // max(crop[2], crop[3])))
+    cfg = {"crop": list(crop), "scale": scale, "ms": tick_ms, "per": per_tick, "zoomed": zoomed,
+           "full_scale": max(2, min(12, width // n)),
            "colours": {str(k): v for k, v in (colours or {}).items()},
            "notes": {str(k): v for k, v in (notes or {}).items()},
            "events": sorted(events or [], key=lambda e: e["turn"])}
-    return (f'<figure class="game"><div class="g-event" hidden></div><canvas></canvas><div class="anim-controls"><button type="button" class="g-play">▶</button>'
+    views = ('<div class="g-views"><div><canvas class="g-full"></canvas><span>o tabuleiro inteiro; a tracejado, a janela ampliada</span></div>'
+             f'<div><canvas class="g-zoom"></canvas><span>a janela ampliada ({crop[3]}×{crop[2]} de {n}×{n})</span></div></div>'
+             if zoomed else '<div class="g-views"><div><canvas class="g-zoom"></canvas></div></div>')
+    return (f'<figure class="game"><div class="g-event" hidden></div>{views}<div class="anim-controls"><button type="button" class="g-play">▶</button>'
             f'<button type="button" class="g-back">◀</button><button type="button" class="g-fwd">▶|</button>'
             f'<input type="range" class="g-step" min="0" value="0" aria-label="turno">'
-            f'<span class="g-turn"></span><button type="button" class="g-view" hidden></button></div>'
+            f'<span class="g-turn"></span></div>'
             f'<div class="g-jumps"></div><p class="g-note"></p><p class="g-torus">O tabuleiro é um toro: quem sai por um lado '
             f'entra pelo lado oposto.</p>'
             + (f"<figcaption>{caption}</figcaption>" if caption else "")
@@ -104,20 +109,14 @@ PLAYER_JS = """<script>
   document.querySelectorAll("figure.game").forEach(el => {
     const {game, cfg} = JSON.parse(el.querySelector("script").textContent);
     const n = game.n, zoom = cfg.crop;
-    let [r0, c0, h, w] = zoom, s = cfg.scale, full = false;
-    const cv = el.querySelector("canvas"), ctx = cv.getContext("2d");
-    const size = () => { cv.width = w * s; cv.height = h * s; cv.style.maxWidth = "100%"; cv.style.height = "auto"; };
-    size();
-    const view = el.querySelector(".g-view");
-    if (cfg.zoomed) {
-      view.hidden = false; view.textContent = "ver o tabuleiro inteiro";
-      view.onclick = () => {
-        full = !full;
-        [r0, c0, h, w] = full ? [0, 0, n, n] : zoom; s = full ? cfg.full_scale : cfg.scale;
-        view.textContent = full ? "ver o zoom" : "ver o tabuleiro inteiro";
-        size(); draw();
-      };
-    }
+    const views = [];
+    const add = (sel, crop, scale) => {
+      const cv = el.querySelector(sel); if (!cv) return;
+      cv.width = crop[3] * scale; cv.height = crop[2] * scale; cv.style.maxWidth = "100%"; cv.style.height = "auto";
+      views.push({cv, ctx: cv.getContext("2d"), crop, s: scale, full: sel === ".g-full"});
+    };
+    add(".g-full", [0, 0, n, n], cfg.full_scale);
+    add(".g-zoom", zoom, cfg.scale);
     const slider = el.querySelector(".g-step"), label = el.querySelector(".g-turn"), note = el.querySelector(".g-note");
     const play = el.querySelector(".g-play"), banner = el.querySelector(".g-event"), jumps = el.querySelector(".g-jumps");
     slider.max = game.steps.length;
@@ -130,53 +129,58 @@ PLAYER_JS = """<script>
       if (!c) return css("--trail");
       return NAMED[c] ? css(NAMED[c]) : c;
     };
-    const pos = idx => {
+    const pos = (v, idx) => {
+      const [r0, c0, h, w] = v.crop;
       const r = (Math.floor(idx / n) - r0 + n) % n, c = (idx % n - c0 + n) % n;
       return r < h && c < w ? [r, c] : null;
     };
-    const cell = (idx, fill, big) => {
-      const p = pos(idx); if (!p) return;
-      ctx.fillStyle = fill;
-      const pad = big ? -Math.max(1, s * .25) : 0;
-      ctx.fillRect(p[1] * s + pad, p[0] * s + pad, s - 2 * pad, s - 2 * pad);
+    const cell = (v, idx, fill, big) => {
+      const p = pos(v, idx); if (!p) return;
+      v.ctx.fillStyle = fill;
+      const pad = big ? -Math.max(1, v.s * .25) : 0;
+      v.ctx.fillRect(p[1] * v.s + pad, p[0] * v.s + pad, v.s - 2 * pad, v.s - 2 * pad);
     };
-    const draw = () => {
-      ctx.fillStyle = css("--free"); ctx.fillRect(0, 0, cv.width, cv.height);
+    const drawView = (v, turn) => {
+      const ctx = v.ctx, s = v.s;
+      ctx.fillStyle = css("--free"); ctx.fillRect(0, 0, v.cv.width, v.cv.height);
       const heads = {}, dead = new Set();
       game.start.forEach((idx, who) => { heads[who] = idx; });
-      game.base.forEach(([idx, who]) => cell(idx, colour(who)));
+      game.base.forEach(([idx, who]) => cell(v, idx, colour(who)));
       for (let t = 0; t < k; t++) {
         const st = game.steps[t];
-        for (let j = 0; j < st.cells.length; j += 2) { cell(st.cells[j + 1], colour(st.cells[j])); heads[st.cells[j]] = st.cells[j + 1]; }
+        for (let j = 0; j < st.cells.length; j += 2) { cell(v, st.cells[j + 1], colour(st.cells[j])); heads[st.cells[j]] = st.cells[j + 1]; }
         st.dead.forEach(d => dead.add(d));
       }
       Object.entries(heads).forEach(([who, idx]) => {
-        if (!dead.has(Number(who))) cell(idx, cfg.colours[who] ? css("--fg") : css("--muted"), true);
+        if (!dead.has(Number(who))) cell(v, idx, cfg.colours[who] ? css("--fg") : css("--muted"), true);
       });
-      const turn = game.first + k;
       let active = null;
       cfg.events.forEach(e => {
         if (turn < e.turn || turn >= e.turn + (e.span || 40)) return;
         active = e;
         ctx.globalAlpha = .38;
-        (e.area || []).forEach(idx => cell(idx, css("--accent")));
+        (e.area || []).forEach(idx => cell(v, idx, css("--accent")));
         ctx.globalAlpha = 1;
-        const lw = Math.max(2, s * .28);
+        const lw = Math.max(1.5, s * .28);
         [["bad", "--no"], ["good", "--do"], ["focus", "--accent"]].forEach(([kind, col]) => (e[kind] || []).forEach(idx => {
-          const p = pos(idx); if (!p) return;
+          const p = pos(v, idx); if (!p) return;
           ctx.strokeStyle = css(col); ctx.lineWidth = lw;
           ctx.strokeRect(p[1] * s - lw, p[0] * s - lw, s + 2 * lw, s + 2 * lw);
-          ctx.beginPath(); ctx.arc(p[1] * s + s / 2, p[0] * s + s / 2, s * 2.2, 0, 2 * Math.PI); ctx.lineWidth = lw * .6; ctx.stroke();
+          ctx.beginPath(); ctx.arc(p[1] * s + s / 2, p[0] * s + s / 2, Math.max(8, s * 2.2), 0, 2 * Math.PI); ctx.lineWidth = lw * .7; ctx.stroke();
         }));
       });
-      if (cfg.zoomed && full) {                    // where the zoom window sits
-        ctx.setLineDash([6, 4]); ctx.strokeStyle = css("--accent"); ctx.lineWidth = 2;
-        ctx.strokeRect(zoom[1] * s, zoom[0] * s, zoom[3] * s, zoom[2] * s); ctx.setLineDash([]);
+      if (v.full && cfg.zoomed) {                    // where the zoom window sits (it may wrap around the torus)
+        ctx.setLineDash([5, 3]); ctx.strokeStyle = css("--accent"); ctx.lineWidth = 2;
+        for (const dr of [0, -n]) for (const dc of [0, -n])
+          ctx.strokeRect((zoom[1] + dc) * s, (zoom[0] + dr) * s, zoom[3] * s, zoom[2] * s);
+        ctx.setLineDash([]);
       }
-      if (cfg.zoomed && !full) {
-        ctx.font = `600 ${Math.max(11, s * 1.1)}px system-ui`; ctx.fillStyle = css("--fg"); ctx.globalAlpha = .7;
-        ctx.fillText(`zoom ${zoom[3]}×${zoom[2]} de ${n}×${n}`, 6, Math.max(14, s * 1.4)); ctx.globalAlpha = 1;
-      }
+      return active;
+    };
+    const draw = () => {
+      const turn = game.first + k;
+      let active = null;
+      views.forEach(v => { active = drawView(v, turn) || active; });
       banner.hidden = !active; banner.textContent = active ? `turno ${active.turn}: ${active.label}` : "";
       label.textContent = `turno ${turn}`; slider.value = k;
       const shown = notes.filter(([t]) => t <= turn).pop();
@@ -256,11 +260,13 @@ STYLE = """<style>
   .do { color: var(--do); } .no { color: var(--no); }
   .box { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin: 14px 0; }
   figure.game { margin: 16px 0; background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
-  figure.game canvas { display: block; margin: 0 auto; image-rendering: pixelated; border-radius: 4px; }
+  figure.game canvas { display: block; margin: 0 auto; image-rendering: pixelated; border-radius: 4px; border: 1px solid var(--line); }
   figure.game figcaption { color: var(--muted); font-size: .88rem; margin-top: 6px; }
   .g-note { min-height: 1.5em; font-size: .93rem; margin: 6px 0 0; }
   .g-torus { color: var(--muted); font-size: .8rem; margin: 2px 0 0; }
-  .g-view { margin-left: auto; }
+  .g-views { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+  .g-views > div { display: flex; flex-direction: column; align-items: center; gap: 4px; flex: 1 1 300px; max-width: 384px; }
+  .g-views span { color: var(--muted); font-size: .78rem; text-align: center; }
   .g-event { background: var(--no-bg); color: var(--no); border: 1px solid var(--no); border-radius: 6px; font-weight: 600;
              font-size: .92rem; padding: 6px 10px; margin-bottom: 8px; }
   .g-jumps { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }

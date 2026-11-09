@@ -2,8 +2,7 @@
 
     python report.py        # reads results/, replays the source games, writes report.html
 
-The source games (the loop's self-play games, generations 1 and 2) are outside the repo: TRON_GAMES=folder with
-loop_gen1/ and gen2_games/ (default ~/lab-iacd-data).
+The source games (the loop's self-play games, generations 1 and 2) come from the archive (data/games).
 """
 
 import gzip
@@ -18,9 +17,8 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
-from experiments.gameview import frames, key, page, player, rider_colours, budgets_of  # noqa: E402
+from experiments.gameview import archive_game, frames, key, page, player, rider_colours  # noqa: E402
 
-LIB = Path(os.environ.get("TRON_GAMES", Path.home() / "lab-iacd-data"))
 RES = HERE / "results"
 MOVE = {0: "em frente", 1: "esquerda", 2: "direita"}
 CROP = 48
@@ -33,10 +31,13 @@ def rows(name):
         return [json.loads(line) for line in f if line.strip()]
 
 
+def source(seed):
+    return "loop/gen_001" if seed < 2_000_000 else "loop/gen_002"
+
+
 def game(seed):
-    folder = LIB / ("loop_gen1" if seed < 2_000_000 else "gen2_games")
-    with np.load(folder / f"seed_{seed}.npz") as d:
-        return d["moves"].astype(np.int8), d["final_ranks"].copy()
+    g = archive_game(source(seed), seed)
+    return g["moves"].astype(np.int8), np.array(g["ranks"])
 
 
 def codes(lines):
@@ -90,8 +91,7 @@ def clip(seed, moves, me, centre_turn, first, last, notes, caption, others=None,
     orange and purple (the ones the escape tests simulate), every other rider its own paler colour."""
     heads, alive = heads_at(seed, moves, centre_turn)
     near = others if others is not None else nearest(heads, alive, me)
-    with np.load(LIB / ("loop_gen1" if seed < 2_000_000 else "gen2_games") / f"seed_{seed}.npz") as d:
-        budgets = budgets_of(d)
+    budgets = archive_game(source(seed), seed)["budgets"]
     colours = rider_colours(budgets, {me: "us", **{j: c for j, c in zip(near, ("them", "k4"))}})
     r0, c0 = (int(heads[me, 0]) - CROP // 2) % 128, (int(heads[me, 1]) - CROP // 2) % 128
     data = frames(seed, moves, 128, first=max(0, first), last=last)
@@ -379,14 +379,13 @@ o teste de fuga teria de decidir.</p>
 
 <h2>8. Reproduzir</h2>
 <ul>
-<li><code>mistake_loop.py</code> (o detetor nas partidas do ciclo), <code>mistake.py</code> (a versão para
-partidas do torneio interno), <code>mistake_lost.py</code> (segunda passagem pelos eventos perdidos),
-<code>robust.py</code>, <code>blunder.py</code>, <code>proof.py</code> (o nível 1, minimax profundo),
-<code>puzzle_run.py</code> (o puzzle da porta, <code>tron/puzzles.py</code>).</li>
+<li><code>mistake_loop.py</code> (o detetor), <code>mistake_lost.py</code> (segunda passagem pelos eventos
+"perdidos": com a continuação do rider a procurar em vez de jogar a jogada de topo da rede, 19 de 120 tinham fuga),
+<code>robust.py</code>, <code>blunder.py</code>.</li>
 <li>Para treino: <code>labels_build.py</code> (rótulos de fuga) e <code>trap_build.py</code> (exemplos de fecho);
 <code>selfseal_scan.py</code> (auto-fechos).</li>
 <li><code>results/</code>: cada evento com todas as linhas de teste (cada jogada de cada rider), comprimido.</li>
-<li><code>python report.py</code> regenera esta página (precisa das partidas do ciclo: <code>TRON_GAMES=pasta</code>).</li>
+<li><code>python report.py</code> regenera esta página.</li>
 </ul>
 """
     meta = "Detetor de erros · partidas de autojogo das gerações 1 e 2 · gerado por <code>report.py</code>"

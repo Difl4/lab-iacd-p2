@@ -22,6 +22,6 @@ torneio tal como joga.
 
 ## Ficheiros
 
-- `budget.py` (posições e procura), `compet.py` (o agente do torneio), `laptop-078-label-splits.sh` (as divisões
-  em árvores, como correu; o script `splits.py` perdeu-se numa pasta temporária).
+- `budget.py` (posições e procura), `compet.py` (o agente do torneio), as divisões em árvores
+  (o script `splits.py` perdeu-se numa pasta temporária; ficou o resultado).
 - `results/`: a jogada escolhida em cada posição, orçamento e semente.

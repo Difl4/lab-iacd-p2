@@ -1,9 +1,9 @@
 """Writes report.html: do denser boards or pre-filled obstacles give more tight situations per unit of search?
 
-    python report.py        # reads results/, and one stored game per board for the animations (TRON_GAMES)
+    python report.py        # reads results/ and the archive (data/games, sources board-variants/*)
 
-Rates are per million search iterations: a game's cost is the iterations of every searched move in it, measured on
-the stored games of each board (COST, from the .npz files' `iterations`).
+Rates are per million search iterations: a game's cost is the iterations of every searched move in it (the archive's
+`iterations` of each game).
 """
 
 import glob
@@ -17,17 +17,17 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
-from experiments.gameview import page, training_clip  # noqa: E402
+from experiments.gameview import archive_clip, page  # noqa: E402
+from tron import archive  # noqa: E402
 
-LIB = Path(os.environ.get("TRON_GAMES", Path.home() / "lab-iacd-data"))
 BOARDS = [  # (key in the stats, size, folder of stored games, name)
-    (128, 128, "variants/size128", "128² vazio (o do torneio)"),
-    (96, 96, "variants/size96", "96², vazio"),
-    (64, 64, "variants/size64", "64², vazio"),
-    ("trails", 128, "obstacles/size128_trails", "128² com rastos reais"),
-    ("built_open", 128, "obstacles/size128_built_open", "128², construtores, aberto"),
-    ("built_almost", 128, "obstacles/size128_built_almost", "128², construtores, quase fechado"),
-    ("built_closed", 128, "obstacles/size128_built_closed", "128², construtores, fechado"),
+    (128, 128, "board-variants/128", "128² vazio (o do torneio)"),
+    (96, 96, "board-variants/96", "96², vazio"),
+    (64, 64, "board-variants/64", "64², vazio"),
+    ("trails", 128, "board-variants/trails", "128² com rastos reais"),
+    ("built_open", 128, "board-variants/built_open", "128², construtores, aberto"),
+    ("built_almost", 128, "board-variants/built_almost", "128², construtores, quase fechado"),
+    ("built_closed", 128, "board-variants/built_closed", "128², construtores, fechado"),
 ]
 
 
@@ -35,12 +35,9 @@ def num(x, d=1):
     return f"{x:.{d}f}".replace(".", ",")
 
 
-def cost(folder):
-    """Mean iterations per game over the stored games of a board, in millions."""
-    its = []
-    for f in sorted(glob.glob(str(LIB / folder / "seed_*.npz"))):
-        with np.load(f) as d:
-            its.append(int(d["iterations"].astype(np.int64).sum()))
+def cost(source):
+    """Mean iterations per game over the archived games of a board, in millions."""
+    its = [r["iterations"] for r in archive.query(source=source) if "iterations" in r]
     return (st.mean(its) / 1e6, len(its)) if its else (None, 0)
 
 
@@ -89,8 +86,8 @@ geração 3 (<code>experiments/2026-11-09-gen3-recipe</code>), com 25% do cálcu
 (20%: passagens para fechar), rastos reais (20%) e 96² (20%).</li>
 <li><b>O construtor "fechado" nem sempre fecha:</b> em 5 das 12 partidas medidas os 17 riders começam na mesma região.</li>
 </ul>"""
-    clips = "".join(training_clip(sorted(glob.glob(str(LIB / folder / "seed_*.npz")))[0], size, f"<b>{name}.</b>")
-                    for _, size, folder, name in BOARDS if glob.glob(str(LIB / folder / "seed_*.npz")))
+    clips = "".join(archive_clip(archive.load(sorted(archive.query(source=folder), key=lambda r: r["seed"])[0]["id"]), f"<b>{name}.</b>")
+                    for _, size, folder, name in BOARDS)
     body = f"""
 <p class="lead">A rede aprende pouco com situações apertadas (fechos, armadilhas, lutas por uma passagem) porque num
 128² vazio com 17 riders elas são raras. Pergunta: que tabuleiros produzem mais dessas situações <b>pelo mesmo
@@ -123,12 +120,10 @@ razão para o 128² vazio.</li>
 <ul>
 <li>Partidas: <code>agents/mcts/train/generate.py --size 64</code> (tamanhos) e <code>--obstacles built:open|almost|closed</code>
 / <code>--obstacles trails --obstacle-games PASTA</code> (obstáculos, <code>agents/mcts/train/obstacles.py</code>);
-<code>desktop_share.sh</code> e <code>laptop-obstacle_games.sh</code> como correram.</li>
+as partidas estão no arquivo <code>data/games</code> (origens <code>board-variants/*</code>).</li>
 <li><code>variant_stats.py</code>: o resumo por partida (<code>results/*.jsonl</code>); usa a contagem de Voronoi de
-<code>leafbench.py</code>. <code>collapse.py</code>, <code>collapse2.py</code>: a mesma contagem de colapsos noutros
-conjuntos de partidas.</li>
-<li><code>python report.py</code> regenera esta página (custos e animações: <code>TRON_GAMES=pasta</code> com as
-partidas guardadas).</li>
+<code>leafbench.py</code>.</li>
+<li><code>python report.py</code> regenera esta página.</li>
 </ul>
 """
     (HERE / "report.html").write_text(page("Tabuleiros para gerar situações apertadas", "17 riders · net2 · gerado por <code>report.py</code>", body))

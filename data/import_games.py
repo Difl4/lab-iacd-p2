@@ -44,12 +44,11 @@ TRAINING = [  # (source, folders under --lab, board size, settings)
     ("gen3-recipe/arm_W", ["exp/W", "exp_desktop/W"], 128, {**ARM, "search": "800 iterations; 0-8 weak riders per game at 5-100"}),
 ]
 PAIRED = [  # (source, files, what each play entry is)
-    ("gen3-recipe/run1", ["{repo}/experiments/2026-11-09-gen3-recipe/results/run1/seed_*.json.gz", "{lab}/paired1/seed_*.json"],
+    ("gen3-recipe/run1", ["{lab}/paired1/seed_*.json", "{lab}/from_desktop_import/paired1/seed_*.json"],
      {"play": "A", "play_b": "H1", "play_c": "H2", "play_d": "H3"}),
-    ("gen3-recipe/run2", ["{lab}/paired2/seed_*.json"], {"play": "A", "play_b": "AMIX", "play_c": "W", "play_d": "net1"}),
-    ("gen3-recipe/run3", ["{repo}/experiments/2026-11-09-gen3-recipe/results/run3/seed_*.json.gz", "{lab}/paired3/seed_*.json",
-                          "{lab}/from_desktop_import/paired3/seed_*.json"], {"play": "net1", "play_b": "N1R", "play_c": "N1L"}),
-    ("gen3-recipe/run4", ["{lab}/paired4/seed_*.json", "{lab}/paired4_desktop/seed_*.json"],
+    ("gen3-recipe/run2", ["{lab}/paired2/seed_*.json", "{lab}/from_desktop_import/paired2/seed_*.json"], {"play": "A", "play_b": "AMIX", "play_c": "W", "play_d": "net1"}),
+    ("gen3-recipe/run3", ["{lab}/paired3/seed_*.json", "{lab}/from_desktop_import/paired3/seed_*.json"], {"play": "net1", "play_b": "N1R", "play_c": "N1L"}),
+    ("gen3-recipe/run4", ["{lab}/paired4/seed_*.json", "{lab}/from_desktop_import/paired4/seed_*.json"],
      {"play": "net1", "play_b": "N1R", "play_c": "N1L", "play_d": "N1LT"}),
 ]
 WEEKLY = [("weekly/2026-11-09", "{repo}/experiments/2026-11-09-weekly-run1/proj2-transcripts-2026-11-09.zip")]
@@ -91,7 +90,9 @@ def import_training(rows, lab, counts):
                     moves = d["moves"].astype(np.int8)
                     obstacles = d["obstacles"].astype(bool) if "obstacles" in d.files else None
                     stored = d["final_ranks"].astype(float)
+                    work = d["iterations"] if "iterations" in d.files else d["visits"].sum(axis=1)
                     meta = {"seed": seed, "ranks": stored.tolist(), "budgets": budgets_of(d), "date": day(f),
+                            "iterations": int(np.asarray(work, np.int64).sum()),
                             "settings": settings, "training_file": f"{folder}/{Path(f).name}"}
                     if "net" in d.files:
                         meta["net"] = Path(str(d["net"])).name

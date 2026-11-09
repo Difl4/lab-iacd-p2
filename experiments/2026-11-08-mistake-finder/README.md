@@ -28,8 +28,8 @@ os 2 adversários mais próximos a procurar (3 200 iterações), 3 sementes.
 
 ## Ficheiros
 
-- `mistake_loop.py` (partidas do ciclo), `mistake.py` (partidas do torneio interno), `mistake_lost.py`,
-  `robust.py`, `blunder.py`, `proof.py`, `puzzle_run.py`; `labels_build.py`, `trap_build.py` (dados de treino);
-  `selfseal_scan.py`.
+- `mistake_loop.py` (o detetor), `mistake_lost.py` (segunda passagem pelos eventos "perdidos": com a continuação
+  do rider a procurar em vez de jogar a jogada de topo da rede, 19 de 120 tinham fuga, 7 da geração 1 e 12 da 2),
+  `robust.py`, `blunder.py`; `labels_build.py`, `trap_build.py` (dados de treino); `selfseal_scan.py`.
 - `results/`: cada evento com todas as linhas de teste (cada jogada de cada rider desde o turno testado), comprimido.
-- `python report.py` regenera o relatório (precisa das partidas do ciclo: `TRON_GAMES=pasta`).
+- `python report.py` regenera o relatório.

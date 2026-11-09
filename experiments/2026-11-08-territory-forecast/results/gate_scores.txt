@@ -1,0 +1,192 @@
+
+## res 32: best val loss 0.5307, 30.4 ms per position (17 riders, 1 thread), test positions 1998
+
+loop: pair-order accuracy by riders alive (pairs in brackets for the first column)
+predictor | 15-17 | 10-14 | 5-9 | 2-4
+voronoi | 0.667 | 0.928 | 0.968 | 0.997
+mass 10 | 0.669 | 0.923 | 0.956 | 0.987
+mass 30 | 0.669 | 0.922 | 0.950 | 0.987
+mass 100 | 0.672 | 0.915 | 0.934 | 0.971
+mass 300 | 0.666 | 0.889 | 0.916 | 0.957
+mass end | 0.679 | 0.932 | 0.961 | 0.980
+weighted 10 | 0.670 | 0.927 | 0.962 | 0.994
+weighted 30 | 0.671 | 0.925 | 0.949 | 0.987
+weighted 100 | 0.676 | 0.921 | 0.934 | 0.973
+weighted 300 | 0.675 | 0.908 | 0.919 | 0.963
+weighted end | 0.680 | 0.935 | 0.965 | 0.983
+oracle 10 | 0.676 | 0.935 | 0.970 | 0.996
+oracle 30 | 0.694 | 0.942 | 0.969 | 0.989
+oracle 100 | 0.751 | 0.923 | 0.927 | 0.937
+oracle 300 | 0.839 | 0.759 | 0.749 | 0.819
+oracle end | 1.000 | 1.000 | 1.000 | 1.000
+  15-17, weighted 10 - voronoi: +0.003 [+0.002, +0.005] over 30 games
+  15-17, weighted 30 - voronoi: +0.005 [+0.002, +0.008] over 30 games
+  15-17, weighted 100 - voronoi: +0.009 [+0.005, +0.013] over 30 games
+  15-17, weighted 300 - voronoi: +0.008 [+0.003, +0.014] over 30 games
+  15-17, weighted end - voronoi: +0.013 [+0.008, +0.019] over 30 games
+  15-17, mass 10 - voronoi: +0.003 [+0.001, +0.005] over 30 games
+  15-17, mass 30 - voronoi: +0.002 [-0.001, +0.005] over 30 games
+  15-17, mass 100 - voronoi: +0.005 [+0.001, +0.009] over 30 games
+  15-17, mass 300 - voronoi: -0.000 [-0.005, +0.005] over 30 games
+  15-17, mass end - voronoi: +0.012 [+0.006, +0.018] over 30 games
+  collapse within 10: 18432 rows, 3.7% collapse; AUC forecast 0.769, cells now 0.836, trend 0.837
+  collapse within 30: 18363 rows, 12.0% collapse; AUC forecast 0.758, cells now 0.782, trend 0.767
+
+open: pair-order accuracy by riders alive (pairs in brackets for the first column)
+predictor | 15-17 | 10-14 | 5-9 | 2-4
+voronoi | 0.677 | 0.926 | 1.000 | 1.000
+mass 10 | 0.680 | 0.920 | 0.992 | 1.000
+mass 30 | 0.679 | 0.922 | 0.990 | 1.000
+mass 100 | 0.676 | 0.916 | 0.982 | 1.000
+mass 300 | 0.670 | 0.891 | 0.967 | 1.000
+mass end | 0.670 | 0.922 | 0.991 | 0.960
+weighted 10 | 0.681 | 0.924 | 0.995 | 1.000
+weighted 30 | 0.680 | 0.923 | 0.991 | 1.000
+weighted 100 | 0.681 | 0.919 | 0.983 | 1.000
+weighted 300 | 0.678 | 0.899 | 0.969 | 1.000
+weighted end | 0.679 | 0.925 | 0.995 | 0.960
+oracle 10 | 0.691 | 0.934 | 1.000 | 1.000
+oracle 30 | 0.715 | 0.944 | 0.998 | 1.000
+oracle 100 | 0.796 | 0.966 | 0.981 | 0.989
+oracle 300 | 0.916 | 0.898 | 0.877 | 0.915
+oracle end | 1.000 | 1.000 | 1.000 | 1.000
+  15-17, weighted 10 - voronoi: +0.003 [+0.001, +0.006] over 6 games
+  15-17, weighted 30 - voronoi: +0.003 [-0.001, +0.008] over 6 games
+  15-17, weighted 100 - voronoi: +0.003 [-0.006, +0.010] over 6 games
+  15-17, weighted 300 - voronoi: +0.001 [-0.010, +0.008] over 6 games
+  15-17, weighted end - voronoi: +0.002 [-0.008, +0.010] over 6 games
+  15-17, mass 10 - voronoi: +0.003 [-0.001, +0.006] over 6 games
+  15-17, mass 30 - voronoi: +0.002 [-0.006, +0.008] over 6 games
+  15-17, mass 100 - voronoi: -0.001 [-0.006, +0.004] over 6 games
+  15-17, mass 300 - voronoi: -0.007 [-0.014, +0.002] over 6 games
+  15-17, mass end - voronoi: -0.007 [-0.012, -0.002] over 6 games
+  collapse within 10: 3702 rows, 3.8% collapse; AUC forecast 0.684, cells now 0.788, trend 0.795
+  collapse within 30: 3690 rows, 11.7% collapse; AUC forecast 0.669, cells now 0.743, trend 0.770
+
+## res 128: best val loss 0.4038, 2114.8 ms per position (17 riders, 1 thread), test positions 1998
+
+loop: pair-order accuracy by riders alive (pairs in brackets for the first column)
+predictor | 15-17 | 10-14 | 5-9 | 2-4
+voronoi | 0.667 | 0.928 | 0.968 | 0.997
+mass 10 | 0.671 | 0.929 | 0.966 | 0.995
+mass 30 | 0.677 | 0.925 | 0.953 | 0.974
+mass 100 | 0.674 | 0.917 | 0.934 | 0.964
+mass 300 | 0.667 | 0.889 | 0.920 | 0.958
+mass end | 0.686 | 0.945 | 0.970 | 0.910
+weighted 10 | 0.672 | 0.929 | 0.965 | 0.995
+weighted 30 | 0.677 | 0.925 | 0.952 | 0.975
+weighted 100 | 0.681 | 0.924 | 0.933 | 0.965
+weighted 300 | 0.681 | 0.916 | 0.927 | 0.962
+weighted end | 0.680 | 0.944 | 0.970 | 0.910
+oracle 10 | 0.676 | 0.935 | 0.970 | 0.996
+oracle 30 | 0.694 | 0.942 | 0.969 | 0.989
+oracle 100 | 0.751 | 0.923 | 0.927 | 0.937
+oracle 300 | 0.839 | 0.759 | 0.749 | 0.819
+oracle end | 1.000 | 1.000 | 1.000 | 1.000
+  15-17, weighted 10 - voronoi: +0.005 [+0.004, +0.007] over 30 games
+  15-17, weighted 30 - voronoi: +0.010 [+0.007, +0.013] over 30 games
+  15-17, weighted 100 - voronoi: +0.014 [+0.010, +0.018] over 30 games
+  15-17, weighted 300 - voronoi: +0.014 [+0.010, +0.018] over 30 games
+  15-17, weighted end - voronoi: +0.013 [+0.008, +0.018] over 30 games
+  15-17, mass 10 - voronoi: +0.005 [+0.002, +0.007] over 30 games
+  15-17, mass 30 - voronoi: +0.010 [+0.006, +0.013] over 30 games
+  15-17, mass 100 - voronoi: +0.007 [+0.003, +0.011] over 30 games
+  15-17, mass 300 - voronoi: +0.000 [-0.005, +0.005] over 30 games
+  15-17, mass end - voronoi: +0.019 [+0.013, +0.025] over 30 games
+  collapse within 10: 18432 rows, 3.7% collapse; AUC forecast 0.823, cells now 0.836, trend 0.837
+  collapse within 30: 18363 rows, 12.0% collapse; AUC forecast 0.800, cells now 0.782, trend 0.767
+
+open: pair-order accuracy by riders alive (pairs in brackets for the first column)
+predictor | 15-17 | 10-14 | 5-9 | 2-4
+voronoi | 0.677 | 0.926 | 1.000 | 1.000
+mass 10 | 0.681 | 0.927 | 0.999 | 1.000
+mass 30 | 0.675 | 0.927 | 0.991 | 1.000
+mass 100 | 0.680 | 0.924 | 0.984 | 1.000
+mass 300 | 0.680 | 0.923 | 0.979 | 1.000
+mass end | 0.682 | 0.925 | 0.958 | 0.868
+weighted 10 | 0.682 | 0.923 | 0.999 | 1.000
+weighted 30 | 0.684 | 0.921 | 0.991 | 1.000
+weighted 100 | 0.688 | 0.915 | 0.985 | 1.000
+weighted 300 | 0.689 | 0.916 | 0.979 | 1.000
+weighted end | 0.679 | 0.908 | 0.958 | 0.868
+oracle 10 | 0.691 | 0.934 | 1.000 | 1.000
+oracle 30 | 0.715 | 0.944 | 0.998 | 1.000
+oracle 100 | 0.796 | 0.966 | 0.981 | 0.989
+oracle 300 | 0.916 | 0.898 | 0.877 | 0.915
+oracle end | 1.000 | 1.000 | 1.000 | 1.000
+  15-17, weighted 10 - voronoi: +0.005 [-0.001, +0.009] over 6 games
+  15-17, weighted 30 - voronoi: +0.006 [-0.004, +0.016] over 6 games
+  15-17, weighted 100 - voronoi: +0.010 [-0.000, +0.020] over 6 games
+  15-17, weighted 300 - voronoi: +0.011 [+0.003, +0.018] over 6 games
+  15-17, weighted end - voronoi: +0.002 [-0.009, +0.011] over 6 games
+  15-17, mass 10 - voronoi: +0.003 [-0.004, +0.009] over 6 games
+  15-17, mass 30 - voronoi: -0.003 [-0.009, +0.003] over 6 games
+  15-17, mass 100 - voronoi: +0.002 [-0.005, +0.009] over 6 games
+  15-17, mass 300 - voronoi: +0.003 [-0.009, +0.015] over 6 games
+  15-17, mass end - voronoi: +0.004 [-0.015, +0.025] over 6 games
+  collapse within 10: 3702 rows, 3.8% collapse; AUC forecast 0.745, cells now 0.788, trend 0.795
+  collapse within 30: 3690 rows, 11.7% collapse; AUC forecast 0.719, cells now 0.743, trend 0.770
+
+## res 128: best val loss 0.7575, 1673.1 ms per position (17 riders, 1 thread), test positions 1998
+
+loop: pair-order accuracy by riders alive (pairs in brackets for the first column)
+predictor | 15-17 | 10-14 | 5-9 | 2-4
+voronoi | 0.667 | 0.928 | 0.968 | 0.997
+mass 10 | 0.672 | 0.927 | 0.958 | 0.985
+mass 30 | 0.677 | 0.925 | 0.949 | 0.960
+mass 100 | 0.680 | 0.922 | 0.934 | 0.960
+mass 300 | 0.677 | 0.908 | 0.919 | 0.925
+mass end | 0.688 | 0.938 | 0.963 | 0.970
+weighted 10 | 0.671 | 0.928 | 0.957 | 0.985
+weighted 30 | 0.674 | 0.926 | 0.948 | 0.960
+weighted 100 | 0.678 | 0.923 | 0.934 | 0.960
+weighted 300 | 0.678 | 0.912 | 0.919 | 0.924
+weighted end | 0.679 | 0.937 | 0.963 | 0.970
+oracle 10 | 0.676 | 0.935 | 0.970 | 0.996
+oracle 30 | 0.694 | 0.942 | 0.969 | 0.989
+oracle 100 | 0.751 | 0.923 | 0.927 | 0.937
+oracle 300 | 0.839 | 0.759 | 0.749 | 0.819
+oracle end | 1.000 | 1.000 | 1.000 | 1.000
+  15-17, weighted 10 - voronoi: +0.005 [+0.003, +0.006] over 30 games
+  15-17, weighted 30 - voronoi: +0.008 [+0.005, +0.010] over 30 games
+  15-17, weighted 100 - voronoi: +0.012 [+0.008, +0.015] over 30 games
+  15-17, weighted 300 - voronoi: +0.011 [+0.007, +0.015] over 30 games
+  15-17, weighted end - voronoi: +0.013 [+0.007, +0.018] over 30 games
+  15-17, mass 10 - voronoi: +0.005 [+0.004, +0.007] over 30 games
+  15-17, mass 30 - voronoi: +0.010 [+0.007, +0.013] over 30 games
+  15-17, mass 100 - voronoi: +0.013 [+0.010, +0.017] over 30 games
+  15-17, mass 300 - voronoi: +0.010 [+0.006, +0.015] over 30 games
+  15-17, mass end - voronoi: +0.021 [+0.015, +0.027] over 30 games
+  collapse within 10: 18432 rows, 3.7% collapse; AUC forecast 0.837, cells now 0.836, trend 0.837
+  collapse within 30: 18363 rows, 12.0% collapse; AUC forecast 0.809, cells now 0.782, trend 0.767
+
+open: pair-order accuracy by riders alive (pairs in brackets for the first column)
+predictor | 15-17 | 10-14 | 5-9 | 2-4
+voronoi | 0.677 | 0.926 | 1.000 | 1.000
+mass 10 | 0.683 | 0.926 | 0.994 | 1.000
+mass 30 | 0.680 | 0.925 | 0.990 | 1.000
+mass 100 | 0.686 | 0.923 | 0.984 | 1.000
+mass 300 | 0.687 | 0.922 | 0.988 | 1.000
+mass end | 0.688 | 0.931 | 0.991 | 0.844
+weighted 10 | 0.680 | 0.924 | 0.994 | 1.000
+weighted 30 | 0.681 | 0.922 | 0.990 | 1.000
+weighted 100 | 0.685 | 0.917 | 0.984 | 1.000
+weighted 300 | 0.687 | 0.917 | 0.984 | 1.000
+weighted end | 0.682 | 0.922 | 0.991 | 0.847
+oracle 10 | 0.691 | 0.934 | 1.000 | 1.000
+oracle 30 | 0.715 | 0.944 | 0.998 | 1.000
+oracle 100 | 0.796 | 0.966 | 0.981 | 0.989
+oracle 300 | 0.916 | 0.898 | 0.877 | 0.915
+oracle end | 1.000 | 1.000 | 1.000 | 1.000
+  15-17, weighted 10 - voronoi: +0.003 [-0.002, +0.006] over 6 games
+  15-17, weighted 30 - voronoi: +0.003 [-0.005, +0.011] over 6 games
+  15-17, weighted 100 - voronoi: +0.008 [-0.003, +0.020] over 6 games
+  15-17, weighted 300 - voronoi: +0.009 [+0.001, +0.018] over 6 games
+  15-17, weighted end - voronoi: +0.004 [-0.008, +0.017] over 6 games
+  15-17, mass 10 - voronoi: +0.006 [-0.001, +0.012] over 6 games
+  15-17, mass 30 - voronoi: +0.002 [-0.005, +0.009] over 6 games
+  15-17, mass 100 - voronoi: +0.009 [-0.002, +0.020] over 6 games
+  15-17, mass 300 - voronoi: +0.010 [+0.002, +0.017] over 6 games
+  15-17, mass end - voronoi: +0.011 [+0.000, +0.021] over 6 games
+  collapse within 10: 3702 rows, 3.8% collapse; AUC forecast 0.764, cells now 0.788, trend 0.795
+  collapse within 30: 3690 rows, 11.7% collapse; AUC forecast 0.741, cells now 0.743, trend 0.770

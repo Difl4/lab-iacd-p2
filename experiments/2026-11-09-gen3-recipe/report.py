@@ -1,31 +1,25 @@
 """Writes report.html: what decides generation 3's recipe, the paired runs, and real games as animations.
 
-    python report.py        # reads results/ and ../2026-11-08-training-budget/results/, writes report.html
+    python report.py        # writes report.html
 
-The board-variant clips replay stored training games; their folder is LIB below (outside the repo, too large).
+The games come from the archive (data/games, tron/archive.py: sources gen3-recipe/run1, run3, board-variants/...);
+per-move times from results/run*_times.json (data/timings.py); the agreement table from
+../2026-11-08-training-budget/results/.
 """
 
-import glob
-import gzip
 import itertools
 import json
 import math
-import os
 import statistics as st
 import sys
-from collections import Counter
 from pathlib import Path
-
-import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
-from experiments.gameview import frames, key, moves_from_record, page, player, training_clip  # noqa: E402
+from experiments.gameview import archive_clip, archive_frames, archive_game, key, page, player  # noqa: E402
+from tron import archive  # noqa: E402
 
 BUDGET = HERE.parent / "2026-11-08-training-budget" / "results"
-LIB = Path(os.environ.get("TRON_GAMES", Path.home() / "lab-iacd-data"))
-RUN1 = {"play": "A", "play_b": "H1", "play_c": "H2", "play_d": "H3"}
-RUN3 = {"play": "net1", "play_b": "N1R", "play_c": "N1L"}
 NAME = {
     "A": "800 em todas as jogadas (A)",
     "H1": "Caps: 40% completas (H1)",
@@ -54,29 +48,27 @@ def interval(diffs):
     return m, m - h, m + h
 
 
-def load_games(folder):
-    out = []
-    for f in sorted(glob.glob(str(folder / "seed_*.json.gz"))):
-        with gzip.open(f, "rt") as fh:
-            out.append(json.load(fh))
-    return out
+def load_games(source):
+    """The archived games of a paired run, each with its per-move times (results/<run>_times.json)."""
+    times = json.loads((HERE / "results" / f"{source.split('/')[1]}_times.json").read_text())
+    rows = sorted(archive.query(source=source), key=lambda r: r["seed"])
+    return [{**r, "times": times[str(r["seed"])]} for r in rows if str(r["seed"]) in times]
 
 
-def arm_of(entry, names):
-    key_ = entry.split(":")[1] if entry.startswith("agents.mcts.") else "greedy"
-    return names.get(key_, key_)
+def arm_of(seat):
+    return "greedy" if seat == "greedy_space" else seat
 
 
-def paired(games, names, base):
+def paired(games, base):
     """Per game each net's mean rank over its seats; per net the difference base - net, with its interval."""
     per_game, moves, slow, worst = [], 0, 0, 0.0
     for g in games:
         ranks = {}
-        for entry, r in zip(g["lineup"], g["results"][0]):
-            ranks.setdefault(arm_of(entry, names), []).append(r["rank"])
-            moves += len(r["times"])
-            slow += sum(t > 1.0 for t in r["times"])
-            worst = max(worst, max(r["times"], default=0.0))
+        for seat, rank, (n, over, top) in zip(g["seats"], g["ranks"], g["times"]):
+            ranks.setdefault(arm_of(seat), []).append(rank)
+            moves += n
+            slow += over
+            worst = max(worst, top)
         per_game.append({k: st.mean(v) for k, v in ranks.items()})
     arms = sorted({k for g in per_game for k in g}, key=lambda a: (a == "greedy", a != base, a))
     rows = []
@@ -124,33 +116,30 @@ def split_table():
 
 def run1_game(games):
     """The run-1 game of median length, coloured by net."""
-    games = sorted(games, key=lambda g: len(g["moves"][0]))           # tron.evaluate keeps one move list per game
-    g = games[len(games) // 2]
-    colours = {"play": "k1", "play_b": "k2", "play_c": "k3", "play_d": "k4"}
-    cmap = {i: colours.get(e.split(":")[1], "k5") if e.startswith("agents.mcts.") else "k5" for i, e in enumerate(g["lineup"])}
-    data = frames(g["seeds"][0], moves_from_record({"moves": g["moves"][0]}), g["size"])
+    g = sorted(games, key=lambda g: g["turns"])[len(games) // 2]
+    colour = {"A": "k1", "H1": "k2", "H3": "k4", "H2": "k3"}
+    cmap = {i: colour.get(arm_of(seat), "k5") for i, seat in enumerate(g["seats"])}
+    data = archive_frames(archive.load(g["id"]))
     ranks = {}
-    for e, r in zip(g["lineup"], g["results"][0]):
-        ranks.setdefault(arm_of(e, RUN1), []).append(r["rank"])
+    for seat, rank in zip(g["seats"], g["ranks"]):
+        ranks.setdefault(arm_of(seat), []).append(rank)
     here = "; ".join(f"{NAME[a]} {num(st.mean(ranks[a]), 1)}" for a in ("A", "H1", "H2", "H3", "greedy"))
     return g, player(data, colours=cmap, per_tick=3, tick_ms=40,
-                     caption=f"Semente {g['seeds'][0]}: {len(g['moves'][0])} turnos até todos estarem isolados. "
+                     caption=f"Semente {g['seed']}: {g['turns']} turnos até todos estarem isolados. "
                              f"Lugar médio nesta partida (1 = primeiro): {here}. "
                              + " · ".join(key(c, NAME[n]) for c, n in (("k1", "A"), ("k2", "H1"), ("k3", "H2"), ("k4", "H3"), ("k5", "greedy"))))
 
 
-def variant_clip(folder, size, caption):
-    files = sorted(glob.glob(str(LIB / folder / "seed_*.npz")))
-    if not files:
-        return f"<p class='no'>(jogos de {folder} não encontrados em {LIB}; defina TRON_GAMES)</p>"
-    return training_clip(files[0], size, caption)
+def variant_clip(source, caption):
+    rows = sorted(archive.query(source=source), key=lambda r: r["seed"])
+    return archive_clip(archive.load(rows[0]["id"]), caption)
 
 
 def main():
-    run1 = load_games(HERE / "results" / "run1")
-    r1, n1, moves1, slow1, worst1 = paired(run1, RUN1, "A")
-    run3 = load_games(HERE / "results" / "run3")
-    r3 = paired(run3, RUN3, "N1R") if run3 else None
+    run1 = load_games("gen3-recipe/run1")
+    r1, n1, moves1, slow1, worst1 = paired(run1, "A")
+    run3 = load_games("gen3-recipe/run3")
+    r3 = paired(run3, "N1R") if run3 else None
     splits, n_pos = split_table()
     g1, anim1 = run1_game(run1)
 
@@ -265,30 +254,29 @@ limite inferior &gt; 0.</li>
 <h3>Como são as variantes</h3>
 <p>Os tabuleiros mais densos e os obstáculos servem para produzir mais situações apertadas (fechos, armadilhas) por
 cálculo. Medido em <code>experiments/2026-11-08-board-variants</code>, pelo mesmo número de iterações: o 64² dá 3,3
-vezes os colapsos e 9,7 vezes as armadilhas do 128² vazio; o 96² e os rastos reais cerca de 2 vezes; os construtores
+vezes os colapsos e 9,6 vezes as armadilhas do 128² vazio; o 96² e os rastos reais cerca de 2 vezes; os construtores
 1,1–1,5 vezes. Partidas dessa medição (<code>net2</code>, 800 iterações):</p>
 """
-    body += variant_clip("variants/size64", 64, "<b>64² (40% das variantes):</b> os mesmos 17 riders com um quarto do espaço.")
-    body += variant_clip("obstacles/size128_built_almost", 128,
+    body += variant_clip("board-variants/64", "<b>64² (40% das variantes):</b> os mesmos 17 riders com um quarto do espaço.")
+    body += variant_clip("board-variants/built_almost",
                          "<b>Construtores, quase fechado (20%):</b> antes da partida, riders baratos desenham rastos que ficam como "
                          "paredes: corredores e estrangulamentos, sem fechar ninguém. Passagens para fechar e para não deixar fechar.")
-    body += variant_clip("obstacles/size128_trails", 128,
+    body += variant_clip("board-variants/trails",
                          "<b>Rastos reais (20%):</b> os rastos de uma partida da geração 2 num turno a 15–50% da sua duração, deslocados e "
                          "rodados: as partidas começam já no meio-jogo. Nas 12 partidas medidas ficam ocupados 15–44% do tabuleiro (média 27%); "
                          "em 9 os 17 riders começam na mesma região, em 3 em 2–3 regiões, nunca um rider sozinho.")
-    body += variant_clip("variants/size96", 96, "<b>96² (20%):</b> cerca de metade do espaço por rider.")
+    body += variant_clip("board-variants/96", "<b>96² (20%):</b> cerca de metade do espaço por rider.")
     body += """
 <h2>6. Reproduzir</h2>
 <ul>
 <li><code>paired.sh</code>: as partidas emparelhadas (variáveis <code>NETS</code>, <code>REPS</code>, <code>FIRST</code>,
 <code>COUNT</code>, <code>PAR</code>); <code>paired_report.py</code>: a tabela de diferenças.</li>
-<li><code>jobs/</code>: os scripts exatamente como correram em cada PC (prefixo <code>laptop-</code> /
-<code>desktop-</code>; caminhos das máquinas). As partidas de treino e as redes ficam fora do repositório.</li>
-<li><code>results/run1</code>, <code>results/run3</code>: cada partida emparelhada, com as jogadas e os tempos.
+<li>Os comandos de cada braço e execução: o README desta pasta. As redes: <code>data/nets/</code>.</li>
+<li>As partidas: no arquivo de partidas (<code>data/games</code>, origens <code>gen3-recipe/run1</code>,
+<code>gen3-recipe/run3</code>, …); <code>results/run*_times.json</code>: os tempos por jogada de cada lugar.
 <code>results/score_nets.txt</code>: concordância de cada rede nas posições de abertura (o script que a calculou
 perdeu-se numa pasta temporária; o resultado ficou).</li>
-<li><code>python report.py</code> regenera esta página (os clipes das variantes precisam das partidas de treino:
-<code>TRON_GAMES=pasta</code>).</li>
+<li><code>python report.py</code> regenera esta página.</li>
 </ul>
 """
     meta = f"Experiência da geração 3 · {len(run1)} partidas da execução 1 · gerado por <code>report.py</code>"

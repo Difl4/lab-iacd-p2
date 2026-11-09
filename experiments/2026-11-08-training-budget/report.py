@@ -1,6 +1,6 @@
 """Writes report.html: how much search must a training move get for its move to be worth imitating?
 
-    python report.py        # reads results/; the example position replays a stored game (TRON_GAMES)
+    python report.py        # reads results/; the example position replays a game of the archive (data/games)
 
 Agreement of two searches at a position = the share of (seed of one, seed of the other) pairs that pick the same move,
 averaged over positions.
@@ -17,10 +17,9 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
-from experiments.gameview import frames, key, page, player, rider_colours, budgets_of  # noqa: E402
+from experiments.gameview import archive_game, frames, key, page, player, rider_colours  # noqa: E402
 
 RES = HERE / "results"
-LIB = Path(os.environ.get("TRON_GAMES", Path.home() / "lab-iacd-data"))
 PHASES = (("abertura (15–17 vivos)", 15, 17), ("meio (10–14)", 10, 14), ("final (5–9)", 5, 9), ("fim (2–4)", 2, 4))
 
 
@@ -41,7 +40,7 @@ def num(x, d=3):
 
 
 def curve_table():
-    rows = load("budget_part0.jsonl") + load("budget_part1.jsonl") + load("budget_part2.jsonl")
+    rows = load("budget_curve.jsonl")
     budgets = sorted((k for k in rows[0]["moves"] if k != "50000"), key=int)
     out = ["<div class='scroll'><table><tr><th>fase</th><th>posições</th>" + "".join(f"<th>{int(b):,}</th>".replace(",", " ") for b in budgets)
            + "<th>teto: a referência consigo própria</th></tr>"]
@@ -111,9 +110,8 @@ def example():
         return len({m for b, ms in r["moves"].items() for m in ms})
     r = max(knee, key=lambda r: (spread(r), -self_agree(r["moves"]["800"]), -r["seed"]))
     seed, turn, me = r["seed"], r["turn"], r["rider"]
-    with np.load(LIB / "gen2_games" / f"seed_{seed}.npz") as d:
-        moves = d["moves"]
-        budgets = budgets_of(d)
+    g = archive_game("loop/gen_002", seed)
+    moves, budgets = g["moves"], g["budgets"]
     pt = {"forward": "frente", "left": "esquerda", "right": "direita"}
     said = "; ".join(f"{int(b):,}".replace(",", " ") + ": " + ", ".join(pt[m] for m in r["moves"][b])
                      for b in sorted(r["moves"], key=int))
@@ -206,8 +204,7 @@ em partidas: <code>experiments/2026-11-09-gen3-recipe</code>.</li>
 <ul>
 <li><code>budget.py</code>: escolher as posições e procurá-las (a curva e, com outros orçamentos, o joelho; com
 <code>MCTS_NET=</code> vazio, a referência sem rede); <code>compet.py</code>: o agente do torneio nas mesmas posições;
-<code>laptop-078-label-splits.sh</code>: as divisões em árvores, como correu (o script <code>splits.py</code> perdeu-se
-numa pasta temporária; o resultado ficou).</li>
+as divisões em árvores (o script <code>splits.py</code> perdeu-se numa pasta temporária; o resultado ficou).</li>
 <li><code>results/</code>: as jogadas escolhidas em cada posição, orçamento e semente.</li>
 </ul>
 """

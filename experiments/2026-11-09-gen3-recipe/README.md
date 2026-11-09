@@ -37,9 +37,45 @@ resultados.
 
 - `paired.sh`, `paired_report.py`: as partidas emparelhadas e a tabela de diferenças.
 - `choose_generator.py`, `choose_split.py`: as regras de decisão. `arm_w.py`: o braço com riders fracos.
-  `train_labels.sh`, `train_n1lt.sh`: as redes com rótulos.
-- `jobs/`: os scripts exatamente como correram em cada máquina (`laptop-*`, `desktop-*`), com os caminhos delas.
-- `results/run1`, `results/run3`: cada partida emparelhada (jogadas e tempos). `results/score_nets.txt`: a
-  concordância de cada rede nas posições da abertura (o script que a calculou perdeu-se numa pasta temporária).
-- `python report.py` regenera o relatório (os clipes das variantes precisam das partidas de treino, fora do
-  repositório: `TRON_GAMES=pasta`).
+- As partidas: no arquivo `data/games` (origens `gen3-recipe/arm_*` para as partidas de treino dos braços,
+  `gen3-recipe/run*` para as emparelhadas); `results/run*_times.json`: os tempos por jogada de cada lugar.
+  As redes: `data/nets/`.
+- `results/score_nets.txt`: a concordância de cada rede nas posições da abertura (o script que a calculou perdeu-se
+  numa pasta temporária).
+
+## Como correu
+
+Partidas de treino dos braços (40 por braço, `net1`, 17 riders, 128², 8 riders fracos):
+
+```bash
+python -m agents.mcts.train.generate --seeds S S+40 --out exp/BRAÇO --net agents/mcts/weights/net1.npz \
+  --iterations 800 --budgets 25 400 --weak 8 --opponents 7 [opções do braço]
+```
+
+| braço | sementes | opções |
+|---|---|---|
+| A | 9500000+ | — |
+| H1 | 9510000+ | `--caps 0.4 200 1600 800` |
+| H2 | 9520000+ | `--caps 0.5 200 1600 800 --caps-later-share 0.25` |
+| H3 | 9530000+ | `--caps 0.4 200 1600 800 --caps-trees 4` |
+| W | 9540000+ | `python arm_w.py 9540000 9540040 exp/W net1.npz` (0–8 riders fracos por partida, 5–100 iterações) |
+
+Uma rede por braço, sempre com as mesmas definições:
+
+```bash
+python -m agents.mcts.train.train --data PASTA --crop 15 --hidden 256 128 --epochs 5 --policy-min-iterations 800 --save REDE.npz
+```
+
+N1R: os dados da `net1` (piloto + geração 1); N1L: os mesmos + os rótulos de `labels_build.py`; N1LT: N1L + os
+exemplos de `trap_build.py` (os dois em `experiments/2026-11-08-mistake-finder`).
+
+Partidas emparelhadas (4 redes × 4 lugares + 1 `greedy_space`, ou 3 × 5 + 2):
+
+```bash
+CODE=. PY=python NETS="a.npz|b.npz|c.npz|d.npz" REPS=4 OUT=pasta FIRST=SEMENTE COUNT=40 PAR=16 bash paired.sh
+```
+
+Sementes: execução 1 9600000+, execução 2 9800000+, execução 3 9700000+, execução 4 9900000+. O fatorial:
+"Mais procura" = `--caps 0.4 800 6400 6400 --caps-trees 4`; as variantes com `--size 64|96`,
+`--obstacles built:almost` e `--obstacles trails --obstacle-games PASTA`.
+- `python report.py` regenera o relatório.

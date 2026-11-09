@@ -358,3 +358,55 @@ def training_clip(path, size, caption, **kw):
             f"Cada rider tem a sua cor: os {len(strong)} de 800 iterações em cores fortes, os {len(weak)} riders fracos em tons claros"
             + (f" ({min(weak)}–{max(weak)} iterações nesta partida)" if weak else "") + "; a escuro: os obstáculos.")
     return player(data, colours=colours, per_tick=max(1, len(moves) // 300), tick_ms=40, caption=text, **kw)
+
+
+def archive_game(source, seed):
+    """A game of the archive (tron/archive.py) by its source and seed."""
+    from tron import archive
+    rows = archive.query(source=source, seed=seed)
+    if not rows:
+        raise KeyError(f"{source} seed {seed} is not in the archive (python data/import_games.py)")
+    return archive.load(rows[0]["id"])
+
+
+def archive_frames(game, first=0, last=None):
+    """frames() for an archived game: its own starts and obstacles."""
+    starts = np.asarray(game["starts"])
+    return frames(None, game["moves"], game["size"], obstacles=game["obstacles"], first=first, last=last,
+                  start=(starts[:, :2], starts[:, 2]))
+
+
+def archive_clip(game, caption, **kw):
+    """A whole archived training game: each strong rider (800+ iterations) a strong colour, weak riders paler,
+    starting obstacles dark, and the regions the riders start in."""
+    data = archive_frames(game)
+    budgets = game.get("budgets") or [800] * game["riders"]
+    strong = [b for b in budgets if b >= 800]
+    weak = [b for b in budgets if b < 800]
+    start = ""
+    if game["obstacles"] is not None:
+        start = (f" No início: {game['obstacles'].mean():.0%} do tabuleiro ocupado; "
+                 + regions_at_start(game["starts"], game["size"], game["obstacles"]) + ".")
+    text = (f"{caption} Semente {game.get('seed')}, obstáculos: <code>{game.get('layout', 'nenhum')}</code>; a partida "
+            f"inteira, {game['turns']} turnos.{start} Cada rider tem a sua cor: os {len(strong)} de 800 iterações em cores "
+            f"fortes" + (f", os {len(weak)} riders fracos ({min(weak)}–{max(weak)} iterações) em tons claros" if weak else "")
+            + "; a escuro: os obstáculos.")
+    return player(data, colours=rider_colours(budgets), per_tick=max(1, game["turns"] // 300), tick_ms=40, caption=text, **kw)
+
+
+def regions_at_start(starts, size, obstacles):
+    """starting_regions() from explicit starts."""
+    from tron.optimized.fill import nb_region
+    starts = np.asarray(starts)
+    board = np.zeros((size, size), np.uint8)
+    board[starts[:, 0], starts[:, 1]] = 1
+    board |= np.asarray(obstacles).astype(np.uint8)
+    regions = {}
+    for r, c, _ in starts:
+        mask = nb_region(board, int(r), int(c))
+        regions.setdefault(int(np.flatnonzero(mask.ravel())[0]), [int(mask.sum()), 0])[1] += 1
+    parts = sorted(regions.values(), key=lambda v: -v[1])
+    cells = lambda c: f"{c:,}".replace(",", " ")  # noqa: E731
+    if len(parts) == 1:
+        return f"1 região com os {parts[0][1]} riders ({cells(parts[0][0])} células)"
+    return f"{len(parts)} regiões separadas: " + ", ".join(f"{r} riders em {cells(c)} células" for c, r in parts)

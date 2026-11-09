@@ -121,13 +121,14 @@ def example():
     for t, board, heads, heading, alive in replay(seed, moves[:turn + 1], 128):
         if t == turn:
             h = heads[me].copy()
-    data = frames(seed, moves, 128, first=turn - 15, last=turn + 25)
+    data = frames(seed, moves, 128, first=turn - 15)
     played = "FLR"[moves[turn][me]]
-    return player(data, crop=((int(h[0]) - 24) % 128, (int(h[1]) - 24) % 128, 48, 48), colours={me: "us"}, tick_ms=250,
+    return player(data, crop=((int(h[0]) - 24) % 128, (int(h[1]) - 24) % 128, 48, 48), colours={me: "us"}, tick_ms=60, per_tick=max(1, (len(moves) - turn) // 300),
                   notes={turn - 15: "A partida real (geração 2, jogada com 800 iterações).",
                          turn: f"Turno {turn}, a posição medida. Cada procura, por semente: {said}. Na partida jogou "
-                               f"{ {'F': 'frente', 'L': 'esquerda', 'R': 'direita'}[played] }."},
-                  caption=f"Semente {seed}, rider {me} ({key('us', 'azul')}), turnos {turn - 15}–{turn + 25}, janela de 48×48. "
+                               f"{ {'F': 'frente', 'L': 'esquerda', 'R': 'direita'}[played] }.",
+                         len(moves): f"Turno {len(moves)}: fim da partida."},
+                  caption=f"Semente {seed}, rider {me} ({key('us', 'azul')}), do turno {turn - 15} ao fim da partida ({len(moves)}), janela de 48×48. "
                           f"A posição em que as procuras mais discordam entre as {len(knee)} medidas: um exemplo do que se "
                           f"mede, não uma prova de qual jogada é melhor.")
 

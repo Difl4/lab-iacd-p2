@@ -46,6 +46,12 @@ iterativo até 3 rondas:
 Profundidade completa em 0,75 s, em 34 posições do mesmo tipo: em média 3,3 rondas sem ordenação e 3,9 com; mais
 funda em 19 posições, igual nas outras 15, nunca menos (a maioria passa de 3 para 4 rondas).
 
+Nos jogos, a ronda a mais ainda não se vê. 32 jogos de 17 riders no 128², 1 s, `mm_ordering`, `mm_fill` e 15
+`greedy_space` no mesmo jogo (`experiments/ranking/results/2026-11-10-mm-ordering`; jogadas em `data/games`, origem
+`ranking/2026-11-10-mm-ordering`): lugar médio 3,47 [2,45; 4,64] contra 3,11 [2,23; 4,08] do `mm_fill`, 46,9% de
+vitórias cada. Emparelhado, o `mm_ordering` fica 0,36 lugares atrás, IC 95% [−1,17; 1,95] (à frente em 13, atrás
+em 15, 4 empates): nenhuma diferença que estes jogos consigam medir.
+
 **Fontes.** AIMA 4.ª ed., §5.2.4 (ordenação de jogadas e aprofundamento iterativo); Chess Programming Wiki,
 `Move_Ordering.html` (introdução e "Standard techniques": a jogada da variação principal da iteração anterior),
 `Transposition_Table.html` ("Hash Move") e `Iterative_Deepening.html` (introdução).

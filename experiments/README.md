@@ -30,6 +30,7 @@ decide-se em `2026-11-09-gen3-recipe`.
 | [`2026-11-08-mistake-finder`](2026-11-08-mistake-finder) | onde erra a nossa rede, e havia fuga? | terminada; continua no ciclo se ajudar | 40 erros com fuga robusta; a rede treinada neles decora-os |
 | [`2026-11-09-gen3-recipe`](2026-11-09-gen3-recipe) | a receita da geração 3 | **a decorrer** | a igual custo, 800 em todas as jogadas fica; execuções 3, 4 e o fatorial em fila |
 | [`2026-11-09-weekly-run1`](2026-11-09-weekly-run1) | a primeira execução semanal da equipa docente | terminada | 1.º de 6; as derrotas vêm de ficar isolado cedo numa região pequena |
+| [`2026-11-10-life-leaf`](2026-11-10-life-leaf) | uma folha que ordena os riders pelo tempo de vida esperado (célula disputada = metade de uma selada) joga melhor, com 6 riders? | terminada | sela 145 turnos mais cedo, mas o lugar fica igual (−0,01 [−0,42; +0,41]); fica como opção `MCTS_LEAF=life` |
 
 ## O que está a correr (nos dois PCs, sozinho)
 

@@ -10,7 +10,8 @@ An iteration walks down by UCB1, adds one node, and scores the position it reach
 * we died: our exact normalised rank among the riders alive at the root, as `rules.ranks` gives it;
 * everyone else died: 1;
 * otherwise `leaf_value`, a guess at the normalised rank from territory. This is the function a
-  learned value replaces.
+  learned value replaces. With leaf=LEAF_LIFE (MCTS_LEAF=life), `life_value`: the same guess from each
+  rider's expected lifetime, where a cell sealed off counts in full and a contested one about half.
 
 Values are normalised ranks, (N - rank) / (N - 1) over the N riders alive at the root: 1 first, 0 last.
 
@@ -183,15 +184,108 @@ def leaf_value(board, heads, alive, start_alive, me, n0):
     return RANK_WEIGHT * rank_value + (1 - RANK_WEIGHT) * share
 
 
-def search(tree, board, heads, heading, alive, me, iterations):
+#: leaf evaluations: LEAF_TERRITORY is leaf_value (the default), LEAF_LIFE is life_value
+LEAF_TERRITORY, LEAF_LIFE = 0, 1
+
+#: life_value's estimate of the turns a rider still in contact lives: LIFE_OWNED per cell it reaches first, plus
+#: LIFE_BASE. A cell still contested is worth about half a sealed one. Chosen on the games in data/games by how
+#: well it orders the riders (experiments/2026-11-10-life-leaf/rank_fit.py); a sealed-off rider's is exact instead.
+LIFE_OWNED, LIFE_BASE = 0.5, 100.0
+
+
+def front_territory(board, heads, alive):
+    """Per rider: (owned, front, even). owned is territory(): the free cells it reaches strictly first.
+    front counts the owned cells next to a free cell it does not own (someone else's, or a tie): the
+    border it can still lose; the head counts as one of its cells there, since two sides of a head touch
+    only through it. even counts the owned cells (r + c) even, for the colour bound.
+
+    front == 0 means sealed off: nobody else reaches any cell it reaches (fill.isolated, from the board)."""
+    n = board.shape[0]
+    R = len(alive)
+    dist = np.full(board.shape, -1, dtype=np.int32)
+    owner = np.full(board.shape, -1, dtype=np.int32)    # rider index, -2 a tie, -1 not reached
+    queue = []
+    for i in range(R):
+        if alive[i]:
+            r, c = heads[i]
+            dist[r, c] = 0
+            owner[r, c] = i if owner[r, c] == -1 else -2
+            queue.append((r, c))
+    k = 0
+    while k < len(queue):                               # breadth first, as territory()
+        r, c = queue[k]
+        k += 1
+        for d in range(4):
+            nr, nc = (r + DR[d]) % n, (c + DC[d]) % n
+            if board[nr, nc]:
+                continue
+            if dist[nr, nc] == -1:
+                dist[nr, nc] = dist[r, c] + 1
+                owner[nr, nc] = owner[r, c]
+                queue.append((nr, nc))
+            elif dist[nr, nc] == dist[r, c] + 1 and owner[nr, nc] != owner[r, c]:
+                owner[nr, nc] = -2
+    owned = np.zeros(R, np.int64)
+    front = np.zeros(R, np.int64)
+    even = np.zeros(R, np.int64)
+    for r, c in queue:
+        i = owner[r, c]
+        if i < 0:
+            continue                                    # ties belong to nobody
+        if dist[r, c] > 0:                              # a head is trail: it borders, but is not owned
+            owned[i] += 1
+            even[i] += (r + c) % 2 == 0
+        for d in range(4):
+            nr, nc = (r + DR[d]) % n, (c + DC[d]) % n
+            if board[nr, nc] == 0 and owner[nr, nc] != i:
+                front[i] += 1
+                break
+    return owned, front, even
+
+
+def life(owned, front, even):
+    """Turns a rider is expected to live from now. Sealed off (front 0): the colour bound of its region,
+    which the fill reaches almost exactly (median 0.99 of it in the stored games). Still in contact: the line."""
+    if front == 0:
+        return float(min(owned, 2 * min(even, owned - even) + 1))
+    return LIFE_OWNED * owned + LIFE_BASE
+
+
+def life_value(board, heads, alive, start_alive, me, n0):
+    """leaf_value with each rider's expected lifetime (life) in place of its territory.
+
+    The tournament ranks by survival, and a cell we reach first but can still lose is worth less than a
+    cell sealed off: this is what lets the search prefer closing a big region to contesting a bigger one."""
+    owned, front, even = front_territory(board, heads, alive)
+    mine = life(owned[me], front[me], even[me])
+    better, others, total = 0.0, 0, 0.0
+    for i in range(len(alive)):
+        if i == me or not alive[i]:
+            continue
+        theirs = life(owned[i], front[i], even[i])
+        others += 1
+        total += theirs
+        if theirs > mine:
+            better += 1.0
+        elif theirs == mine:
+            better += 0.5
+    rank_value = (n0 - 1 - better) / (n0 - 1)
+    mean = total / others
+    share = 0.5 if mine + mean == 0 else mine / (mine + mean)
+    return RANK_WEIGHT * rank_value + (1 - RANK_WEIGHT) * share
+
+
+def search(tree, board, heads, heading, alive, me, iterations, leaf=LEAF_TERRITORY):
     """Run `iterations` more iterations on `tree` from the root position (the arguments, left unchanged)."""
-    search_net(tree, board, heads, heading, alive, me, iterations, None, 0, 0.0)
+    search_net(tree, board, heads, heading, alive, me, iterations, None, 0, 0.0, 0, leaf)
 
 
-def search_net(tree, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0):
+def search_net(tree, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0,
+               leaf=LEAF_TERRITORY):
     """search, selecting by PUCT with the net's policy (load_net) as priors when puct > 0. A node's
     prior is the net on the first position the search walks through it in. opponents > 0: opponents
-    within that many cells move by the net too (opponent_moves_net)."""
+    within that many cells move by the net too (opponent_moves_net). leaf picks the evaluation of a
+    position the tree has not seen: leaf_value (LEAF_TERRITORY) or life_value (LEAF_LIFE)."""
     child, visits, value, meta, rng, prior = tree
     capacity = child.shape[0]
     R = len(alive)
@@ -223,8 +317,8 @@ def search_net(tree, board, heads, heading, alive, me, iterations, weights, crop
             moves[me] = a
             turn = step(b, hd, hg, al, death, turn, moves)
             nxt = child[node, a]
-            leaf = nxt < 0
-            if leaf and meta[NODES] < capacity:
+            leaf_node = nxt < 0
+            if leaf_node and meta[NODES] < capacity:
                 nxt = meta[NODES]
                 meta[NODES] += 1
                 child[node, a] = nxt
@@ -238,8 +332,11 @@ def search_net(tree, board, heads, heading, alive, me, iterations, weights, crop
             if int(al.sum()) == 1:
                 v = 1.0
                 break
-            if leaf:
-                v = leaf_value(b, hd, al, alive, me, n0)
+            if leaf_node:
+                if leaf == LEAF_LIFE:
+                    v = life_value(b, hd, al, alive, me, n0)
+                else:
+                    v = leaf_value(b, hd, al, alive, me, n0)
                 break
         for k in range(length):
             visits[path[k]] += 1
@@ -331,15 +428,16 @@ def clear_forest(forest, seed):
         rng[p, 0] = tree_seed(seed, p)
 
 
-def forest_search(forest, board, heads, heading, alive, me, iterations):
+def forest_search(forest, board, heads, heading, alive, me, iterations, leaf=LEAF_TERRITORY):
     """`iterations` more in every tree; the trees share nothing, so the order does not matter."""
-    forest_search_net(forest, board, heads, heading, alive, me, iterations, None, 0, 0.0)
+    forest_search_net(forest, board, heads, heading, alive, me, iterations, None, 0, 0.0, 0, leaf)
 
 
-def forest_search_net(forest, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0):
+def forest_search_net(forest, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0,
+                      leaf=LEAF_TERRITORY):
     for p in range(forest[0].shape[0]):
         search_net(forest_tree(forest, p), board, heads, heading, alive, me, iterations, weights, crop, puct,
-                   opponents)
+                   opponents, leaf)
 
 
 def forest_reroot(forest, move):

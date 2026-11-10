@@ -18,6 +18,15 @@ Com `MCTS_REUSE=1`, guarda entre jogadas a sub-árvore da jogada feita e continu
 (ver abaixo). Vale a pena medir de novo quando os adversários simulados vierem de uma rede em vez do acaso.
 `policy()` (os gémeos `standard`/`optimized`) faz 48 iterações fixas, para servir de adversário no `VecTron`.
 
+**Folha pelo tempo de vida** (`MCTS_LEAF=life`, opção; `experiments/2026-11-10-life-leaf`). Em vez do território,
+cada rider vale o tempo que se espera que viva: selado (nenhuma cabeça alcança a sua região), o limite das cores da
+região; ainda em contacto, `0,5 · território + 100`, pesos escolhidos nas partidas de `data/games` pela ordem dos
+riders. Uma célula disputada vale metade de uma selada: é o que deixa a procura preferir fechar uma região grande.
+Medido (48 partidas de 6 riders, 0,25 s): sela 145 turnos mais cedo [58; 232], mas o lugar fica igual, −0,01
+[−0,42; +0,41]; por isso não é a folha por omissão.
+Cada definição pode ser diferente por lugar (`MCTS_LEAF_B`, `MCTS_PUCT_B`, … para `play_b`), para comparar variantes
+na mesma partida.
+
 **Fim de jogo.** Quando nenhum adversário vivo toca a nossa região (`tron/standard/fill.py`), deixa de
 procurar e joga o movimento que guarda mais células utilizáveis duas jogadas à frente (limite das cores e
 limite da árvore de salas; ver `experiments/2026-11-04-rooms-and-solver`). `MCTS_ENDGAME=0` desliga-o.

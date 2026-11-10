@@ -6,9 +6,11 @@ import numpy as np
 
 from tron.encoding import DC, DR, TURN
 from tron.optimized._jit import njit, prange
-from tron.optimized.features import CHANNELS, nb_rider_window, nb_territory
+from tron.optimized.features import CHANNELS, _neighbour, nb_rider_window, nb_territory
 from tron.optimized.fill import nb_fill_move, nb_isolated
 from tron.optimized.rules import nb_step
+
+from agents.mcts.standard import LEAF_LIFE, LEAF_TERRITORY, LIFE_BASE, LIFE_OWNED
 
 CHILD, VISITS, VALUE, META, RNG, PRIOR = range(6)
 NODES, ITERATIONS = 0, 1
@@ -172,18 +174,104 @@ def nb_leaf_value(board, heads, alive, start_alive, me, n0):
 
 
 @njit
+def nb_front_territory(board, heads, alive):
+    """front_territory, with the torus wrapped by comparison (features._neighbour), not `%`: the same search
+    as nb_territory, plus one pass over the reached cells for the front."""
+    n = board.shape[0]
+    R = alive.shape[0]
+    dist = np.full((n, n), -1, np.int32)
+    owner = np.full((n, n), -1, np.int32)
+    qr = np.empty(n * n + R, np.int32)               # every reached cell once, heads first
+    qc = np.empty(n * n + R, np.int32)
+    tail = 0
+    for i in range(R):
+        if alive[i]:
+            r, c = heads[i, 0], heads[i, 1]
+            dist[r, c] = 0
+            owner[r, c] = i if owner[r, c] == -1 else -2
+            qr[tail] = r
+            qc[tail] = c
+            tail += 1
+    head = 0
+    while head < tail:
+        r, c = qr[head], qc[head]
+        head += 1
+        d = dist[r, c] + 1
+        o = owner[r, c]
+        for k in range(4):
+            nr, nc = _neighbour(r, c, k, n)
+            if board[nr, nc]:
+                continue
+            if dist[nr, nc] == -1:
+                dist[nr, nc] = d
+                owner[nr, nc] = o
+                qr[tail] = nr
+                qc[tail] = nc
+                tail += 1
+            elif dist[nr, nc] == d and owner[nr, nc] != o:
+                owner[nr, nc] = -2
+    owned = np.zeros(R, np.int64)
+    front = np.zeros(R, np.int64)
+    even = np.zeros(R, np.int64)
+    for q in range(tail):
+        r, c = qr[q], qc[q]
+        i = owner[r, c]
+        if i < 0:
+            continue                                 # ties belong to nobody
+        if dist[r, c] > 0:                           # a head is trail: it borders, but is not owned
+            owned[i] += 1
+            if (r + c) % 2 == 0:
+                even[i] += 1
+        for k in range(4):
+            nr, nc = _neighbour(r, c, k, n)
+            if board[nr, nc] == 0 and owner[nr, nc] != i:
+                front[i] += 1
+                break
+    return owned, front, even
+
+
+@njit
+def nb_life(owned, front, even):
+    if front == 0:
+        return float(min(owned, 2 * min(even, owned - even) + 1))
+    return LIFE_OWNED * owned + LIFE_BASE
+
+
+@njit
+def nb_life_value(board, heads, alive, start_alive, me, n0):
+    owned, front, even = nb_front_territory(board, heads, alive)
+    mine = nb_life(owned[me], front[me], even[me])
+    better, others, total = 0.0, 0, 0.0
+    for i in range(alive.shape[0]):
+        if i == me or not alive[i]:
+            continue
+        theirs = nb_life(owned[i], front[i], even[i])
+        others += 1
+        total += theirs
+        if theirs > mine:
+            better += 1.0
+        elif theirs == mine:
+            better += 0.5
+    rank_value = (n0 - 1 - better) / (n0 - 1)
+    mean = total / others
+    share = 0.5 if mine + mean == 0 else mine / (mine + mean)
+    return RANK_WEIGHT * rank_value + (1 - RANK_WEIGHT) * share
+
+
+@njit
 def _no_weights():
     one, two = np.zeros(1, np.float32), np.zeros((1, 1), np.float32)
     return two, one, two, one, two, one, two, one
 
 
 @njit
-def nb_search(tree, board, heads, heading, alive, me, iterations):
-    nb_search_net(tree, board, heads, heading, alive, me, iterations, _no_weights(), 0, 0.0)
+def nb_search(tree, board, heads, heading, alive, me, iterations, leaf=LEAF_TERRITORY):
+    nb_search_net(tree, board, heads, heading, alive, me, iterations, _no_weights(), 0, 0.0, 0, leaf)
 
 
 @njit
-def nb_search_net(tree, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0):
+def nb_search_net(tree, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0,
+                  leaf=LEAF_TERRITORY):
     child, visits, value, meta, rng, prior = tree
     capacity = child.shape[0]
     R = alive.shape[0]
@@ -217,8 +305,8 @@ def nb_search_net(tree, board, heads, heading, alive, me, iterations, weights, c
             moves[me] = a
             turn = nb_step(b, hd, hg, al, death, turn, moves)
             nxt = child[node, a]
-            leaf = nxt < 0
-            if leaf and meta[NODES] < capacity:
+            leaf_node = nxt < 0
+            if leaf_node and meta[NODES] < capacity:
                 nxt = meta[NODES]
                 meta[NODES] += 1
                 child[node, a] = nxt
@@ -232,8 +320,11 @@ def nb_search_net(tree, board, heads, heading, alive, me, iterations, weights, c
             if int(al.sum()) == 1:
                 v = 1.0
                 break
-            if leaf:
-                v = nb_leaf_value(b, hd, al, alive, me, n0)
+            if leaf_node:
+                if leaf == LEAF_LIFE:
+                    v = nb_life_value(b, hd, al, alive, me, n0)
+                else:
+                    v = nb_leaf_value(b, hd, al, alive, me, n0)
                 break
         for k in range(length):
             visits[path[k]] += 1
@@ -328,16 +419,17 @@ def clear_forest(forest, seed):
 
 
 @njit
-def nb_forest_search(forest, board, heads, heading, alive, me, iterations):
-    nb_forest_search_net(forest, board, heads, heading, alive, me, iterations, _no_weights(), 0, 0.0)
+def nb_forest_search(forest, board, heads, heading, alive, me, iterations, leaf=LEAF_TERRITORY):
+    nb_forest_search_net(forest, board, heads, heading, alive, me, iterations, _no_weights(), 0, 0.0, 0, leaf)
 
 
 @njit(parallel=True)
-def nb_forest_search_net(forest, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0):
+def nb_forest_search_net(forest, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0,
+                         leaf=LEAF_TERRITORY):
     child, visits, value, meta, rng, prior = forest
     for p in prange(child.shape[0]):
         nb_search_net((child[p], visits[p], value[p], meta[p], rng[p], prior[p]), board, heads, heading, alive,
-                      me, iterations, weights, crop, puct, opponents)
+                      me, iterations, weights, crop, puct, opponents, leaf)
 
 
 @njit

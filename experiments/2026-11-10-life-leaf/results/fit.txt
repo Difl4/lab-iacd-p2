@@ -1,0 +1,33 @@
+games: 539 (128x128, no obstacles, 4+ riders); rows: 136231, every 50 turns
+fit on 72768 rows (in contact, died, training games):
+  remaining life = 0.2310 * owned + 2.0826 * front + 250.1
+sealed off and died: 42905 rows; turns lived / colour bound: median 0.990
+test games: 55; pairs ordered right (higher = better):
+  territory (leaf_value)   0.7068 of 91821 pairs
+  life (life_value)        0.7019 of 91821 pairs
+     2 riders alive: territory 0.0000, life 0.0000 (0 pairs)
+     3 riders alive: territory 1.0000, life 1.0000 (160 pairs)
+     4 riders alive: territory 0.9971, life 0.9971 (350 pairs)
+     5 riders alive: territory 0.9822, life 0.9822 (393 pairs)
+     6 riders alive: territory 0.9857, life 0.9864 (699 pairs)
+     7 riders alive: territory 0.9654, life 0.9554 (896 pairs)
+     8 riders alive: territory 0.9610, life 0.9412 (808 pairs)
+     9 riders alive: territory 0.9735, life 0.9413 (1115 pairs)
+    10 riders alive: territory 0.9628, life 0.9340 (1493 pairs)
+    11 riders alive: territory 0.9658, life 0.8845 (1126 pairs)
+    12 riders alive: territory 0.9534, life 0.9164 (1879 pairs)
+    13 riders alive: territory 0.9045, life 0.9001 (3533 pairs)
+    14 riders alive: territory 0.8873, life 0.8655 (3677 pairs)
+    15 riders alive: territory 0.8327, life 0.8264 (7151 pairs)
+    16 riders alive: territory 0.7717, life 0.7722 (11858 pairs)
+    17 riders alive: territory 0.6124, life 0.6114 (56683 pairs)
+rank fit: 800839 training pairs, 91821 test pairs; best 5 on training (share, k, f, c):
+  0.7107  k=0.5 f=1.0 c=100.0
+  0.7107  k=0.5 f=0.0 c=100.0
+  0.7105  k=0.5 f=-1.0 c=100.0
+  0.7102  k=0.5 f=2.0 c=100.0
+  0.7100  k=0.75 f=1.0 c=0.0
+on the test games:
+  territory              0.7068
+  territory + colour bound when sealed (k=1, f=0, c=0) 0.7069
+  best of the grid (k=0.5, f=1.0, c=100.0)    0.7113

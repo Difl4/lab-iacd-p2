@@ -1,7 +1,7 @@
 """The paired result of a run: ranks from the archive (data/games), turns sealed off and times from results/<run>_seats.json.
 
     python experiments/2026-11-10-life-leaf/report.py                       # life-leaf/run1: territory vs life
-    python experiments/2026-11-10-life-leaf/report.py --run puct --base p1.0 # another run of this bench
+    python experiments/2026-11-10-life-leaf/report.py --source puct/run1 --seats experiments/2026-11-10-puct/results/run1_seats.json --base puct1.0
 
 Per game, each variant's mean over its seats; the difference is (variant - base) for turns and (base - variant) for
 ranks, so > 0 always means the variant did better on ranks. 95% t-intervals over games.
@@ -31,9 +31,10 @@ def main():
     ap.add_argument("--run", default="run1")
     ap.add_argument("--source", help="archive source (default life-leaf/<run>)")
     ap.add_argument("--base", default="territory")
+    ap.add_argument("--seats", help="the run's summarise.py file (default results/<run>_seats.json here)")
     a = ap.parse_args()
     source = a.source or f"life-leaf/{a.run}"
-    seats = json.loads((HERE / "results" / f"{a.run}_seats.json").read_text())
+    seats = json.loads(Path(a.seats or HERE / "results" / f"{a.run}_seats.json").read_text())
     games = []
     for row in archive.query(source=source):
         per = {}

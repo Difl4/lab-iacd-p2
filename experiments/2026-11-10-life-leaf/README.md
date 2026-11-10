@@ -87,6 +87,21 @@ selam cedo, selar mais cedo também ajuda? Precisa de um adversário assim (prop
 
 Ver uma partida na janela: `python experiments/2026-11-10-life-leaf/show.py SEMENTE`.
 
+## Execução 2: contra adversários que selam cedo (regra fixada antes dos resultados)
+
+A mesma comparação, com os 2 `greedy_space` trocados por 2 `agents/voronoi_greedy` (o bot de Voronoi a uma jogada,
+que ergue paredes e sela cedo regiões grandes, como as outras equipas na execução semanal 1). Agora com a folha sem
+`%` (1,48× o custo da atual). 48 partidas, sementes 9 930 000–9 930 047; a mesma regra: B passa a ser a folha por
+omissão se o limite inferior do intervalo de 95% de (lugar de A − lugar de B) for > 0.
+
+```bash
+CODE=. PY=python OUT=experiments/2026-11-10-life-leaf/results/run2 FIRST=9930000 COUNT=48 PAR=8 BUDGET=0.25 \
+  SEATS="agents.mcts.play:play agents.mcts.play:play_b agents.mcts.play:play agents.mcts.play:play_b agents.voronoi_greedy.play:play agents.voronoi_greedy.play:play" \
+  EXTRA_B="MCTS_LEAF_B=life" bash experiments/2026-11-10-life-leaf/paired6.sh
+```
+
+Resultado: por correr.
+
 ## Ficheiros
 
 - `fit.py` (repete as partidas guardadas e ajusta a reta), `rank_fit.py` (a grelha pela ordem), `results/fit.txt`.

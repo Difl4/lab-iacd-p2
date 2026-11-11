@@ -26,3 +26,6 @@ Emparelhado por jogo, o `mm_fill` acaba 0,66 lugares à frente, IC 95% [−0,66;
 3 empates): a favor, mas ainda dentro do ruído. Isolado, joga em ~1 ms em vez de 750 ms. No ranking fica à frente
 do `mm_paranoid_all` e do `mm_paranoid`, com um intervalo largo: só se cruzou com os outros modelos através do
 `greedy_space`.
+
+Contra o `mm_ordering` e quatro MCTS em 32², 48² e 64² (180 jogos, `experiments/2026-11-10-mm-vs-mcts-sizes`) ficou em
+lugar médio 3,72 de 6: atrás do MCTS com `net0` (−0,42) e com `net1` (−0,53), ao nível do `net2` e do MCTS sem rede.

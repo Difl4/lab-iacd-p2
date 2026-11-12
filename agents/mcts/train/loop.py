@@ -28,6 +28,15 @@ field (f greedy_space riders, or a list of agent specs, e.g. minimax), and score
 per game; without it, each net is gated alone in a field of greedy_space, in separate runs. "clock": true plays
 the gate as the tournament does, 1 s per move with one tree per seat (no pinned iterations, the evaluation's move
 timeout at 1 s); "stop_sealed": true plays the open game only (tron.evaluate --stop-sealed).
+{"straight": path}: every simulated opponent the net does not move keeps straight on by this table
+(agents/mcts/train/table.py), in the generated games and in the gate; {"straight": "refit"} fits the table anew
+for each generation on the games of the one before (gen_<g>/straight.json; the first generation, with no games
+yet, takes {"straight_start": path}), so the search's picture of the other riders follows the riders the last
+net made. {"wall_blind_share": x}: that share of a generation's games plays with the table blind to walls.
+{"raw_check": {"iterations": i, "games": n}}: after training, best and candidate also meet at i iterations a
+move (gen_<g>/raw.json; seats as the head-to-head gate's, or 8 pairs and one greedy_space). It decides nothing:
+it says whether the candidate itself got better (a gain with almost no search) apart from what the search adds,
+which is how a stalled loop is told from a net that learned and a search that hides it.
 A candidate becomes best only when the 95% interval's lower bound of its paired gain is above --margin: a mean
 above it is not enough (gen 2 was promoted on +0.40 [-0.06, +0.86]).
 """
@@ -60,6 +69,10 @@ def check_seeds(g, n):
     return range(g * SEED_BLOCK + 3 * SEED_BLOCK // 4, g * SEED_BLOCK + 3 * SEED_BLOCK // 4 + n)
 
 
+def raw_seeds(g, n):
+    return range(g * SEED_BLOCK + 7 * SEED_BLOCK // 8, g * SEED_BLOCK + 7 * SEED_BLOCK // 8 + n)
+
+
 def paired(old_ranks, new_ranks, resamples=2000, seed=0):
     """Mean of old rank - new rank over the same games (positive: the new net ranks better), with a
     bootstrap 95% interval."""
@@ -69,10 +82,11 @@ def paired(old_ranks, new_ranks, resamples=2000, seed=0):
             "high": float(np.percentile(means, 97.5)), "games": len(d)}
 
 
-def _seat_ranks(net, out, seeds, size, field, iterations, threads, puct, workers, opponents=0):
+def _seat_ranks(net, out, seeds, size, field, iterations, threads, puct, workers, opponents=0, straight=None):
     """The MCTS seat's rank in each game, searching with `net` ("" for none) at pinned iterations."""
     env = dict(os.environ, MCTS_NET=net, MCTS_ITERATIONS=str(iterations), MCTS_THREADS=str(threads),
-               MCTS_PUCT=str(puct), MCTS_OPPONENTS=str(opponents))
+               MCTS_PUCT=str(puct), MCTS_OPPONENTS=str(opponents), MCTS_STRAIGHT=straight if net and straight else "",
+               MCTS_COUNT="")
     seats = ["agents.mcts.play:play"] + [FIELD_AGENT] * field
     subprocess.run([sys.executable, "-m", "tron.evaluate", *seats, "--games", str(len(seeds)), "--size", str(size),
                     "--seed", str(seeds[0]), "--workers", str(workers), "--timeout", "60", "--out", str(out)],
@@ -80,22 +94,24 @@ def _seat_ranks(net, out, seeds, size, field, iterations, threads, puct, workers
     return [game[0]["rank"] for game in json.loads(Path(out).read_text())["results"]]
 
 
-def gate(best, candidate, folder, seeds, size, field, iterations, threads, puct, workers, opponents=0):
+def gate(best, candidate, folder, seeds, size, field, iterations, threads, puct, workers, opponents=0, straight=None):
     old = _seat_ranks(best, folder / "gate_best.json", seeds, size, field, iterations, threads, puct, workers,
-                      opponents)
+                      opponents, straight)
     new = _seat_ranks(candidate, folder / "gate_candidate.json", seeds, size, field, iterations, threads, puct,
-                      workers, opponents)
+                      workers, opponents, straight)
     return paired(old, new)
 
 
 def head_to_head(best, candidate, folder, seeds, size, pairs, field, iterations, threads, puct, workers,
-                 opponents=0, clock=False, stop_sealed=False):
+                 opponents=0, clock=False, stop_sealed=False, straight=None):
     """Best and candidate in the same games, `pairs` seats each side by side plus `field` greedy_space riders;
     each net takes the first seat of every pair in half the games. Per game: best's mean rank - candidate's."""
     seeds = list(seeds)
     env = {k: v for k, v in os.environ.items() if k not in ("MCTS_ITERATIONS", "MCTS_BUDGET_S")}
     env.update(MCTS_NET=best, MCTS_NET_B=candidate, MCTS_THREADS=str(threads), MCTS_PUCT=str(puct),
-               MCTS_OPPONENTS=str(opponents))
+               MCTS_OPPONENTS=str(opponents), MCTS_OPPONENTS_B=str(opponents),
+               MCTS_STRAIGHT=straight if best and straight else "", MCTS_STRAIGHT_B=straight or "",
+               MCTS_COUNT="", MCTS_COUNT_B="")
     if not clock:
         env["MCTS_ITERATIONS"] = str(iterations)
     field_seats = [FIELD_AGENT] * field if isinstance(field, int) else list(field)
@@ -164,6 +180,37 @@ def gate_options(root):
     return {k: bool(gate_[k]) for k in ("clock", "stop_sealed") if k in gate_}
 
 
+def straight_for(root, g):
+    """(table file, wall-blind share) generation g plays and gates with, from root/settings.json's "straight"
+    (None: no table). "refit": fitted on the games of generation g - 1 and written to gen_<g>/straight.json;
+    with no earlier games, "straight_start"."""
+    settings = _settings(root)
+    choice = settings.get("straight")
+    if not choice:
+        return None, 0.0
+    share = float(settings.get("wall_blind_share", 0.0))
+    if choice != "refit":
+        return str(choice), share
+    before = Path(root) / f"gen_{g - 1:03d}" / "games"
+    if g <= 1 or not any(before.glob("seed_*.npz")):
+        if not settings.get("straight_start"):
+            raise ValueError('"straight": "refit" needs "straight_start" for a generation with no games before it')
+        return str(settings["straight_start"]), share
+    path = Path(root) / f"gen_{g:03d}" / "straight.json"
+    if not path.exists():
+        from agents.mcts.train import table
+        fitted, decisions, games = table.fit_folders([before])
+        path.parent.mkdir(parents=True, exist_ok=True)
+        table.write(fitted, path, sources=[str(before)], decisions=decisions, games=games, open_only=True)
+    return str(path), share
+
+
+def raw_check_settings(root):
+    """(iterations, games) of the low-search check from root/settings.json's "raw_check"; None: not asked."""
+    check = _settings(root).get("raw_check")
+    return (int(check["iterations"]), int(check["games"])) if check else None
+
+
 def opponents_for(root, g, best, eval_games, size, eval_field, eval_iterations, eval_threads, puct, workers,
                   default=0):
     """The opponent radius generation g plays with, from root/settings.json (see the module docstring)."""
@@ -187,14 +234,15 @@ def opponents_for(root, g, best, eval_games, size, eval_field, eval_iterations, 
 def run_generation(root, g, best, seed_data, games, riders, size, iterations, window, crop, hidden, epochs,
                    eval_games, eval_field, eval_iterations, eval_threads, workers, test_every, puct=1.0,
                    margin=0.0, opponents=0, budgets=None, policy_min_iterations=0, weak=None, head_to_head_gate=None, gate_options=None,
-                   train_generations=None):
+                   train_generations=None, straight=None, wall_blind_share=0.0, raw_check=None):
     root = Path(root)
     gen = root / f"gen_{g:03d}"
     seeds = game_seeds(g, games)
     shards = gen / "games"
     if not all((shards / f"seed_{s:06d}.npz").exists() for s in seeds):
         generate(seeds, shards, workers, riders=riders, size=size, iterations=iterations, window=window,
-                 net=best, puct=puct, opponents=opponents, budgets=budgets, weak=weak)
+                 net=best, puct=puct, opponents=opponents, budgets=budgets, weak=weak,
+                 straight=straight if best else None, wall_blind_share=wall_blind_share)
     candidate = gen / "candidate.npz"
     if not candidate.exists():
         first = max(1, g - train_generations + 1) if train_generations else 1
@@ -208,17 +256,26 @@ def run_generation(root, g, best, seed_data, games, riders, size, iterations, wi
         tmp = gen / "candidate.tmp.npz"
         T.export(model.cpu(), crop, tmp)
         os.replace(tmp, candidate)
+    raw = gen / "raw.json"
+    if raw_check and best and not raw.exists():
+        (gen / "raw").mkdir(exist_ok=True)
+        pairs, field = head_to_head_gate or (8, 1)
+        result = head_to_head(best, str(candidate), gen / "raw", raw_seeds(g, raw_check[1]), size, pairs, field,
+                              raw_check[0], 1, puct, workers, opponents=opponents, stop_sealed=True,
+                              straight=straight)
+        raw.write_text(json.dumps({**result, "iterations": raw_check[0]}))
     report = gen / "gate.json"
     if not report.exists():
         if head_to_head_gate:
             result = head_to_head(best, str(candidate), gen, eval_seeds(g, eval_games), size, *head_to_head_gate,
                                   eval_iterations, eval_threads, puct, workers, opponents=opponents,
-                                  **(gate_options or {}))
+                                  straight=straight, **(gate_options or {}))
             result["gate"] = "head_to_head"
         else:
             result = gate(best, str(candidate), gen, eval_seeds(g, eval_games), size, eval_field, eval_iterations,
-                          eval_threads, puct, workers, opponents=opponents)
+                          eval_threads, puct, workers, opponents=opponents, straight=straight)
         result["opponents"] = opponents
+        result["straight"] = straight or ""
         result["accepted"] = result["low"] > margin
         result["rule"] = "lower bound"
         report.write_text(json.dumps(result))
@@ -260,11 +317,14 @@ def main():
         opponents = opponents_for(root, g, state["best"], a.eval_games, a.size, a.eval_field, a.eval_iterations,
                                   a.eval_threads, a.puct, a.workers, default=a.opponents)
         budgets, weak, policy_min_iterations = budget_settings(root)
+        straight, wall_blind_share = straight_for(root, g)
         state = run_generation(root, g, state["best"], a.seed_data, games_for(root, g, a.games), a.riders, a.size, a.iterations,
                                a.window, a.crop, a.hidden, a.epochs, a.eval_games, a.eval_field,
                                a.eval_iterations, a.eval_threads, a.workers, a.test_every, a.puct, a.margin,
                                opponents, budgets, policy_min_iterations, weak, gate_settings(root),
-                               train_generations=train_window(root), gate_options=gate_options(root))
+                               train_generations=train_window(root), gate_options=gate_options(root),
+                               straight=straight, wall_blind_share=wall_blind_share,
+                               raw_check=raw_check_settings(root))
         gate_report = json.loads((root / f"gen_{g:03d}" / "gate.json").read_text())
         print(f"generation {g}: candidate - best rank gain {gate_report['mean']:+.2f} "
               f"[{gate_report['low']:+.2f}, {gate_report['high']:+.2f}] over {gate_report['games']} games; "

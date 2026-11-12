@@ -293,3 +293,148 @@ def test_a_generation_passes_the_gate_options_to_the_head_to_head(tmp_path, monk
     L.run_generation(tmp_path, 1, best="", seed_data=[], head_to_head_gate=(4, 1),
                      gate_options={"clock": True, "stop_sealed": True}, **TINY)
     assert seen["clock"] and seen["stop_sealed"]
+
+
+def _table(tmp_path, p=0.8, name="start.json"):
+    from agents.mcts.train.table import write
+    path = tmp_path / name
+    write(np.full((2, 2, 5), p), path)
+    return str(path)
+
+
+def _start_net(tmp_path):
+    net = str(tmp_path / "start.npz")
+    L.T.export(L.T.Net(7, (16, 8), 1), 7, net)
+    return net
+
+
+def test_no_table_unless_the_settings_ask(tmp_path):
+    assert L.straight_for(tmp_path, 1) == (None, 0.0)
+    (tmp_path / "settings.json").write_text(json.dumps({"opponents": 7}))
+    assert L.straight_for(tmp_path, 3) == (None, 0.0)
+
+
+def test_a_fixed_table_is_every_generations_table(tmp_path):
+    (tmp_path / "settings.json").write_text(json.dumps({"straight": "some/table.json", "wall_blind_share": 0.2}))
+    assert L.straight_for(tmp_path, 1) == ("some/table.json", 0.2)
+    assert L.straight_for(tmp_path, 4) == ("some/table.json", 0.2)
+
+
+def test_a_refitted_table_comes_from_the_games_of_the_generation_before(tmp_path):
+    from agents.mcts.standard import read_table
+    from agents.mcts.train import table as TB
+    start = _table(tmp_path, 0.8)
+    (tmp_path / "settings.json").write_text(json.dumps({"straight": "refit", "straight_start": start}))
+    assert L.straight_for(tmp_path, 1) == (start, 0.0)            # no games yet: the starting table
+    L.generate(L.game_seeds(1, 2), tmp_path / "gen_001" / "games", 1, riders=3, size=24, iterations=20, window=15)
+    path, _ = L.straight_for(tmp_path, 2)
+    assert path == str(tmp_path / "gen_002" / "straight.json")
+    fitted, decisions, games = TB.fit_folders([tmp_path / "gen_001" / "games"])
+    np.testing.assert_allclose(read_table(path), fitted)
+    about = json.loads((tmp_path / "gen_002" / "straight.json").read_text())
+    assert about["games"] == 2 and about["decisions"] == decisions > 0
+    before = (tmp_path / "gen_002" / "straight.json").stat().st_mtime_ns
+    assert L.straight_for(tmp_path, 2)[0] == path                 # resumable: a table already fitted is kept
+    assert (tmp_path / "gen_002" / "straight.json").stat().st_mtime_ns == before
+
+
+def test_refitting_with_no_games_and_no_starting_table_is_refused(tmp_path):
+    (tmp_path / "settings.json").write_text(json.dumps({"straight": "refit"}))
+    with pytest.raises(ValueError, match="straight_start"):
+        L.straight_for(tmp_path, 1)
+
+
+def test_a_generation_plays_and_gates_with_its_table(tmp_path, monkeypatch):
+    seen = {}
+    def gate(*a, **k):
+        seen.update(k)
+        return {"mean": 0.0, "low": -1, "high": 1, "games": 2}
+    monkeypatch.setattr(L, "gate", gate)
+    table = _table(tmp_path)
+    L.run_generation(tmp_path, 1, best=_start_net(tmp_path), seed_data=[], straight=table, wall_blind_share=1.0, **TINY)
+    with np.load(next((tmp_path / "gen_001" / "games").glob("seed_*.npz"))) as d:
+        assert str(d["straight"]) == table and str(d["straight_kind"]) == "wall_blind"
+    assert seen["straight"] == table
+    assert json.loads((tmp_path / "gen_001" / "gate.json").read_text())["straight"] == table
+
+
+def test_without_a_net_a_generation_plays_without_the_table(tmp_path, monkeypatch):
+    monkeypatch.setattr(L, "gate", lambda *a, **k: {"mean": 0.0, "low": -1, "high": 1, "games": 2})
+    L.run_generation(tmp_path, 1, best="", seed_data=[], straight=_table(tmp_path), **TINY)
+    with np.load(next((tmp_path / "gen_001" / "games").glob("seed_*.npz"))) as d:
+        assert str(d["straight"]) == ""
+
+
+def test_both_seats_of_the_head_to_head_search_with_the_table_and_without_counting(tmp_path, monkeypatch):
+    envs = []
+    fake = _fake_evaluate(True, [])
+    def run(cmd, env, **kwargs):
+        envs.append(env)
+        fake(cmd, env, **kwargs)
+    monkeypatch.setattr(L.subprocess, "run", run)
+    L.head_to_head("best.npz", "cand.npz", tmp_path, range(4), size=24, pairs=1, field=1, iterations=10, threads=1,
+                   puct=1.0, workers=1, straight="t.json")
+    assert envs and all(e["MCTS_STRAIGHT"] == e["MCTS_STRAIGHT_B"] == "t.json" for e in envs)
+    assert all(e["MCTS_COUNT"] == e["MCTS_COUNT_B"] == "" for e in envs)
+    envs.clear()
+    L.head_to_head("best.npz", "cand.npz", tmp_path, range(4), size=24, pairs=1, field=1, iterations=10, threads=1,
+                   puct=1.0, workers=1)
+    assert all(e["MCTS_STRAIGHT"] == e["MCTS_STRAIGHT_B"] == "" for e in envs)
+
+
+@pytest.mark.parametrize("settings, expected", [
+    (None, None),
+    ({"gate": {"pairs": 8, "field": 1}}, None),
+    ({"raw_check": {"iterations": 25, "games": 40}}, (25, 40)),
+])
+def test_the_low_search_check_comes_from_the_settings(tmp_path, settings, expected):
+    if settings is not None:
+        (tmp_path / "settings.json").write_text(json.dumps(settings))
+    assert L.raw_check_settings(tmp_path) == expected
+
+
+def test_the_low_search_check_is_recorded_and_decides_nothing(tmp_path, monkeypatch):
+    calls = []
+    def h2h(best, candidate, folder, seeds, size, pairs, field, iterations, threads, puct, workers, **k):
+        calls.append((str(folder), list(seeds), pairs, field, iterations, k))
+        raw = "raw" in str(folder)
+        return {"mean": 5.0 if raw else -1.0, "low": 4.0 if raw else -2.0, "high": 6.0, "games": len(list(seeds))}
+    monkeypatch.setattr(L, "head_to_head", h2h)
+    best = _start_net(tmp_path)
+    state = L.run_generation(tmp_path, 1, best=best, seed_data=[], head_to_head_gate=(2, 1), raw_check=(25, 6),
+                             straight=_table(tmp_path), **TINY)
+    raw = json.loads((tmp_path / "gen_001" / "raw.json").read_text())
+    assert raw["iterations"] == 25 and raw["games"] == 6 and raw["mean"] == 5.0
+    (folder, seeds, pairs, field, iterations, k), gate_call = calls
+    assert folder.endswith("gen_001/raw") and seeds == list(L.raw_seeds(1, 6)) and (pairs, field, iterations) == (2, 1, 25)
+    assert k["stop_sealed"] and k["straight"].endswith("start.json")
+    assert not set(seeds) & set(gate_call[1])                      # its games are not the gate's
+    assert state["best"] == best                                   # a raw gain does not promote: the gate said no
+
+
+def test_no_low_search_check_without_a_best_net_or_without_the_setting(tmp_path, monkeypatch):
+    monkeypatch.setattr(L, "gate", lambda *a, **k: {"mean": 0.0, "low": -1, "high": 1, "games": 2})
+    monkeypatch.setattr(L, "head_to_head", lambda *a, **k: pytest.fail("a low-search check ran"))
+    L.run_generation(tmp_path / "a", 1, best="", seed_data=[], raw_check=(25, 6), **TINY)
+    L.run_generation(tmp_path / "b", 1, best=_start_net(tmp_path), seed_data=[], **TINY)
+    assert not (tmp_path / "a" / "gen_001" / "raw.json").exists() and not (tmp_path / "b" / "gen_001" / "raw.json").exists()
+
+
+def test_two_generations_with_a_refitted_table_run_end_to_end_in_real_games(tmp_path):
+    root = tmp_path / "loop"
+    root.mkdir()
+    (root / "settings.json").write_text(json.dumps({
+        "straight": "refit", "straight_start": _table(tmp_path), "wall_blind_share": 0.5,
+        "gate": {"pairs": 1, "field": 1, "stop_sealed": True}, "raw_check": {"iterations": 5, "games": 2}}))
+    state = {"best": _start_net(tmp_path)}
+    for g in (1, 2):
+        straight, share = L.straight_for(root, g)
+        state = L.run_generation(root, g, state["best"], [], straight=straight, wall_blind_share=share,
+                                 head_to_head_gate=L.gate_settings(root), gate_options=L.gate_options(root),
+                                 raw_check=L.raw_check_settings(root), **TINY)
+        gen = root / f"gen_{g:03d}"
+        assert all((gen / f).exists() for f in ("candidate.npz", "train.json", "raw.json", "gate.json"))
+        with np.load(next((gen / "games").glob("seed_*.npz"))) as d:
+            assert str(d["straight"]) == straight
+    assert straight == str(root / "gen_002" / "straight.json")     # the second generation's table was refitted
+    assert json.loads((root / "gen_002" / "gate.json").read_text())["games"] == TINY["eval_games"]

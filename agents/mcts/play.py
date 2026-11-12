@@ -64,7 +64,7 @@ except ModuleNotFoundError as e:
     from agents.mcts.standard import sync_roots
     from tron.standard.fill import isolated
     learned_value = None                          # the learned leaf value is Numba only (MCTS_VALUE)
-from agents.mcts.standard import load_net, rider_tables, straight_table, wall_ahead, wall_bucket
+from agents.mcts.standard import load_net, read_table, rider_tables, straight_table, wall_ahead, wall_bucket
 
 CAPACITY = 1 << 17       # nodes per tree; one per iteration, so far above what a move's budget reaches
 MIN_ITERATIONS = 3       # every root move tried once before the clock may stop the search
@@ -175,12 +175,7 @@ def straight(net_variable="MCTS_NET"):
     except ValueError:
         pass
     if value not in _tables:
-        import json
-        table = np.zeros((2, 2, 5))
-        for key, p in json.loads(Path(value).read_text())["table"].items():
-            prev, nfree, bucket = (int(x) for x in key.split(","))
-            table[prev, nfree - 2, bucket - 1] = p
-        _tables[value] = table
+        _tables[value] = read_table(value)
     return _tables[value]
 
 

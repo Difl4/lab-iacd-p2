@@ -20,6 +20,7 @@ a SplitMix64 stream kept in the tree, identical in both twins.
 """
 
 import math
+from pathlib import Path
 
 import numpy as np
 
@@ -115,6 +116,16 @@ def nearest_reachable(board, heads, alive, me, k):
 def straight_table(p):
     """A constant P(straight): opponent_moves_net's table filled with p."""
     return np.full((2, 2, 5), float(p))
+
+
+def read_table(path):
+    """A table file's (2, 2, 5) P(straight): its "table" maps "previous move,free moves,wall bucket" to P."""
+    import json
+    table = np.zeros((2, 2, 5))
+    for key, p in json.loads(Path(path).read_text())["table"].items():
+        prev, nfree, bucket = (int(x) for x in key.split(","))
+        table[prev, nfree - 2, bucket - 1] = p
+    return table
 
 
 def rider_tables(table, seen, strength):

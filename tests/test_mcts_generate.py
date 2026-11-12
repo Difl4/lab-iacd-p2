@@ -225,3 +225,57 @@ def test_a_full_move_can_be_several_trees_whose_visits_add_up():
     one = play_game(**PHASES, caps={**caps, "trees": 1})
     n = min(len(one["moves"]), len(a["moves"]))
     assert len(one["moves"]) != len(a["moves"]) or (one["moves"][:n] != a["moves"][:n]).any()   # trees change play
+
+
+def _table_file(tmp_path, p, name="table.json"):
+    from agents.mcts.train.table import write
+    path = tmp_path / name
+    write(np.full((2, 2, 5), p), path)
+    return str(path)
+
+
+def test_with_a_table_the_search_is_given_every_riders_real_previous_move(tmp_path, monkeypatch):
+    from agents.mcts.train import generate as G
+    seen = []
+    real = G.nb_search_net
+
+    def spy(tree, board, heads, heading, alive, i, iterations, weights, crop, puct, opponents, value_net, table, prev):
+        seen.append((int(board.sum()), prev.copy(), table.copy()))
+        return real(tree, board, heads, heading, alive, i, iterations, weights, crop, puct, opponents, value_net, table, prev)
+
+    monkeypatch.setattr(G, "nb_search_net", spy)
+    d = G.play_game(**GAME, net=str(_net_file(tmp_path, 1)), straight=_table_file(tmp_path, 0.9))
+    assert str(d["straight_kind"]) == "table" and int(d["seed"]) == GAME["seed"]
+    assert all((table == 0.9).all() for _, _, table in seen)
+    turns = sorted({cells for cells, _, _ in seen})                 # the board fills by one cell per living rider
+    by_turn = {cells: prev for cells, prev, _ in seen}
+    assert not by_turn[turns[0]].any()                              # before the first move: nothing known, straight
+    turned = 0
+    for t in range(1, min(len(turns), len(d["moves"]))):
+        np.testing.assert_array_equal(by_turn[turns[t]], d["moves"][t - 1] != 0)
+        turned += int((d["moves"][t - 1] != 0).sum())
+    assert turned > 0                                               # the rule was checked on real turns
+
+
+def test_a_table_changes_the_games_and_no_table_leaves_them_as_before(tmp_path):
+    net = str(_net_file(tmp_path, 0))
+    plain = play_game(**GAME, net=net)
+    assert str(plain["straight"]) == "" and str(plain["straight_kind"]) == ""
+    straight = play_game(**GAME, net=net, straight=_table_file(tmp_path, 0.99))
+    assert not np.array_equal(plain["q"], straight["q"])            # the simulated riders moved differently
+
+
+def test_the_wall_blind_share_of_the_games_is_drawn_by_the_seed(tmp_path):
+    net, table = str(_net_file(tmp_path, 0)), _table_file(tmp_path, 0.5)
+    kinds = [str(play_game(seed=s, riders=3, size=16, iterations=8, window=7, net=net, straight=table,
+                           wall_blind_share=0.5)["straight_kind"]) for s in range(8)]
+    assert set(kinds) == {"table", "wall_blind"}
+    again = str(play_game(seed=3, riders=3, size=16, iterations=8, window=7, net=net, straight=table,
+                          wall_blind_share=0.5)["straight_kind"])
+    assert again == kinds[3]
+
+
+def test_a_table_without_a_net_is_refused(tmp_path):
+    import pytest
+    with pytest.raises(ValueError, match="needs --net"):
+        play_game(**GAME, straight=_table_file(tmp_path, 0.5))

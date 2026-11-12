@@ -28,6 +28,7 @@ REPO = HERE.parents[1]
 sys.path.insert(0, str(REPO))
 from tron import archive  # noqa: E402
 from tron.encoding import DC, DR, TURN  # noqa: E402
+from tron.optimized.fill import nb_isolated  # noqa: E402
 from tron.optimized.rules import nb_step  # noqa: E402
 
 WALL = ((0, 0), (1, 1), (2, 2), (3, 4), (5, 8), (9, 10 ** 9))     # 0: forward blocked (p unused)
@@ -145,6 +146,33 @@ class OnlineTeam:
             cell[1] += d["move"] == 0
 
 
+class OnlineShift(OnlineTeam):
+    """OnlineTeam that keeps the base model's shape: the team's decisions move every cell of a previous move by one
+    shift in log-odds, the gap between the straights seen and the straights the base expected in those same
+    situations (`strength` pseudo-decisions, half straight, on both sides). OnlineTeam's average instead pulls
+    every cell toward the team's overall rate, so a rider seen on open road is expected to run into walls."""
+
+    def _cell(self, d):
+        key = (d["game"], d["team"], d["prev"])
+        if key not in self.seen:
+            self.seen[key] = [0, 0, 0.0]
+        return self.seen[key]
+
+    def p(self, d):
+        n, s, e = self._cell(d)
+        c = self.strength / 2
+        base = min(max(self.base.p(d), 1e-6), 1 - 1e-6)
+        shift = np.log((s + c) / (n - s + c)) - np.log((e + c) / (n - e + c))
+        return float(1 / (1 + np.exp(-(np.log(base / (1 - base)) + shift))))
+
+    def observe(self, d):
+        if d["legal"][0]:
+            cell = self._cell(d)
+            cell[0] += 1
+            cell[1] += d["move"] == 0
+            cell[2] += self.base.p(d)
+
+
 class Net1(Uniform):
     def p(self, d):
         q = d["net"] * d["legal"]
@@ -162,48 +190,78 @@ def score(model, rows):
     return ll / len(rows), hits / len(rows), len(rows)
 
 
-def decisions(sources, net=None, limit=None):
-    """Every decision of the games of `sources` (the first `limit` games), replayed. Games without seat names
-    (self-play) are one team, "self"."""
+def game_decisions(job):
+    """One stored game's decisions, replayed; `sealed` says the rider was already alone in its region (from then on
+    it fills, which is the solver's business and another habit: its decisions are kept apart)."""
+    record, net = job
     if net is not None:
         from agents.mcts.optimized import nb_net_input, nb_net_policy
         crop, weights = net
     rows = []
+    g = archive.load(record["id"])
+    n = g["size"]
+    names = record.get("seats") or ["self"] * len(g["starts"])
+    starts, moves = np.asarray(g["starts"]), np.asarray(g["moves"], np.int32)
+    board = np.zeros((n, n), np.uint8)
+    heads = np.ascontiguousarray(starts[:, :2], np.int32)
+    heading = np.ascontiguousarray(starts[:, 2], np.int8)
+    board[heads[:, 0], heads[:, 1]] = 1
+    alive = np.ones(len(heads), np.bool_)
+    death = np.full(len(heads), -1, np.int32)
+    prev = np.zeros(len(heads), np.int32)
+    sealed = np.zeros(len(heads), np.bool_)
+    turn = 0
+    while turn < len(moves) and alive.sum() > 1:
+        for i in np.flatnonzero(alive):
+            if not sealed[i] and nb_isolated(board, heads, alive, i):
+                sealed[i] = True
+            legal = np.array([board[(heads[i, 0] + DR[(heading[i] + TURN[m]) % 4]) % n,
+                                    (heads[i, 1] + DC[(heading[i] + TURN[m]) % 4]) % n] == 0 for m in range(3)])
+            if legal.sum() < 2:
+                continue
+            wall = 0
+            while wall < 9 and board[(heads[i, 0] + DR[heading[i]] * (wall + 1)) % n, (heads[i, 1] + DC[heading[i]] * (wall + 1)) % n] == 0:
+                wall += 1
+            q = None
+            if net is not None:
+                q = np.asarray(nb_net_policy(weights, nb_net_input(board, heads, heading, alive, i, crop)), float)
+            rows.append(dict(game=record["id"], turn=turn, team=names[i], move=int(moves[turn][i]), prev=int(prev[i]),
+                             legal=legal, nfree=int(legal.sum()), wall=wall, net=q, sealed=bool(sealed[i])))
+        for i in np.flatnonzero(alive):
+            prev[i] = 0 if moves[turn][i] == 0 else 1
+        turn = nb_step(board, heads, heading, alive, death, turn, moves[turn])
+    return rows
+
+
+def decisions(sources, net=None, limit=None, jobs=1):
+    """Every decision of the games of `sources` (the first `limit` games), replayed. Games without seat names
+    (self-play) are one team, "self"."""
     taken = collections.Counter()
+    work = []
     for r in archive.query():
         if r["source"] not in sources or (limit and taken[r["source"]] >= limit):
             continue
         taken[r["source"]] += 1
-        g = archive.load(r["id"])
-        n = g["size"]
-        names = r.get("seats") or ["self"] * len(g["starts"])
-        starts, moves = np.asarray(g["starts"]), np.asarray(g["moves"], np.int32)
-        board = np.zeros((n, n), np.uint8)
-        heads = np.ascontiguousarray(starts[:, :2], np.int32)
-        heading = np.ascontiguousarray(starts[:, 2], np.int8)
-        board[heads[:, 0], heads[:, 1]] = 1
-        alive = np.ones(len(heads), np.bool_)
-        death = np.full(len(heads), -1, np.int32)
-        prev = np.zeros(len(heads), np.int32)
-        turn = 0
-        while turn < len(moves) and alive.sum() > 1:
-            for i in np.flatnonzero(alive):
-                legal = np.array([board[(heads[i, 0] + DR[(heading[i] + TURN[m]) % 4]) % n,
-                                        (heads[i, 1] + DC[(heading[i] + TURN[m]) % 4]) % n] == 0 for m in range(3)])
-                if legal.sum() < 2:
-                    continue
-                wall = 0
-                while wall < 9 and board[(heads[i, 0] + DR[heading[i]] * (wall + 1)) % n, (heads[i, 1] + DC[heading[i]] * (wall + 1)) % n] == 0:
-                    wall += 1
-                q = None
-                if net is not None:
-                    q = np.asarray(nb_net_policy(weights, nb_net_input(board, heads, heading, alive, i, crop)), float)
-                rows.append(dict(game=r["id"], turn=turn, team=names[i], move=int(moves[turn][i]), prev=int(prev[i]),
-                                 legal=legal, nfree=int(legal.sum()), wall=wall, net=q))
-            for i in np.flatnonzero(alive):
-                prev[i] = 0 if moves[turn][i] == 0 else 1
-            turn = nb_step(board, heads, heading, alive, death, turn, moves[turn])
-    return rows
+        work.append((r, net))
+    if jobs > 1:
+        import multiprocessing
+        with multiprocessing.Pool(jobs) as pool:
+            parts = pool.map(game_decisions, work, chunksize=1)
+    else:
+        parts = [game_decisions(w) for w in work]
+    return [row for part in parts for row in part]
+
+
+def open_game(rows):
+    """The decisions of riders not yet sealed off."""
+    return [d for d in rows if not d["sealed"]]
+
+
+def wall_blind(table):
+    """The table with every wall distance given the open-road rate (the 9+ bucket) of its (previous move, free
+    moves): a rider that does not turn away as a wall comes near."""
+    far = len(WALL) - 1
+    return {key: table[f"{key.rsplit(',', 1)[0]},{far}"] for key in table}
 
 
 def main():
@@ -213,24 +271,40 @@ def main():
     ap.add_argument("--net", default=str(REPO / "agents" / "mcts" / "weights" / "net1.npz"))
     ap.add_argument("--limit", type=int, help="games per source")
     ap.add_argument("--export", help="write the markov+features table fitted on train AND test games here (.json)")
+    ap.add_argument("--open-only", action="store_true", help="only the decisions of riders not yet sealed off")
+    ap.add_argument("--wall-blind", help="also write the exported table without its wall distance here (.json)")
+    ap.add_argument("--no-net", action="store_true", help="leave net1 out (much faster; enough for --export)")
+    ap.add_argument("--jobs", type=int, default=1, help="games replayed in parallel")
     a = ap.parse_args()
-    from agents.mcts.standard import load_net
-    net = load_net(a.net)
-    train, test = decisions(set(a.train), net, a.limit), decisions(set(a.test), net, a.limit)
+    net = None
+    if not a.no_net:
+        from agents.mcts.standard import load_net
+        net = load_net(a.net)
+    train, test = decisions(set(a.train), net, a.limit, a.jobs), decisions(set(a.test), net, a.limit, a.jobs)
+    if a.open_only:
+        every = len(train) + len(test)
+        train, test = open_game(train), open_game(test)
+        print(f"open game only: {len(train) + len(test)} of {every} decisions kept")
     print(f"train {len(train)} decisions ({len(a.train)} days), test {len(test)} ({a.test}); "
           f"three free in test: {sum(d['nfree'] == 3 for d in test)}")
     models = {"uniform": Uniform(), "flat": Flat(), "markov": Markov(), "markov+team online": OnlineTeam(Markov()),
-              "markov+features": MarkovFeatures(), "markov+features+team online": OnlineTeam(MarkovFeatures()), "net1": Net1()}
+              "markov+features": MarkovFeatures(), "markov+features+team online": OnlineTeam(MarkovFeatures()),
+              "markov+features+team shift": OnlineShift(MarkovFeatures()), "net1": Net1()}
     if a.export:
         m = MarkovFeatures().fit(train + test)
         table = {f"{prev},{nfree},{b}": m.p(dict(prev=prev, nfree=nfree, wall=WALL[b][0], legal=np.ones(3, bool)))
                  for prev in (0, 1) for nfree in (2, 3) for b in range(1, len(WALL))}
         import json
-        Path(a.export).write_text(json.dumps(dict(sources=a.train + a.test, decisions=len(train) + len(test),
-                                                  markov=m.rate.tolist(), wall_buckets=[list(w) for w in WALL[1:]],
-                                                  key="prev(0 straight,1 turned),free moves,wall bucket -> P(straight)",
-                                                  table=table), indent=1))
+        head = dict(sources=a.train + a.test, decisions=len(train) + len(test), open_only=a.open_only,
+                    markov=m.rate.tolist(), wall_buckets=[list(w) for w in WALL[1:]],
+                    key="prev(0 straight,1 turned),free moves,wall bucket -> P(straight)")
+        Path(a.export).write_text(json.dumps(dict(head, table=table), indent=1))
         print(f"table written to {a.export}")
+        if a.wall_blind:
+            Path(a.wall_blind).write_text(json.dumps(dict(head, wall_blind=True, table=wall_blind(table)), indent=1))
+            print(f"wall-blind table written to {a.wall_blind}")
+    if a.no_net:
+        del models["net1"]
     print(f"{'model':30s} {'log-lik':>8s} {'acc':>6s} | three free: {'log-lik':>8s} {'acc':>6s}")
     for name, m in models.items():
         m.fit(train)
@@ -238,12 +312,13 @@ def main():
         m.seen = {} if hasattr(m, "seen") else None
         ll3, acc3, _ = score(m, [d for d in test if d["nfree"] == 3])
         print(f"{name:30s} {ll:8.4f} {acc:6.3f} | {ll3:8.4f} {acc3:6.3f}")
-    print("\nper team on the test days (log-lik): " + " · ".join(k for k in ("flat", "markov", "markov+team online", "markov+features", "net1")))
+    shown = [k for k in ("flat", "markov", "markov+team online", "markov+features", "net1") if k in models]
+    print("\nper team on the test days (log-lik): " + " · ".join(shown))
     teams = sorted({d["team"] for d in test})
     for t in teams:
         sel = [d for d in test if d["team"] == t]
         out = []
-        for k in ("flat", "markov", "markov+team online", "markov+features", "net1"):
+        for k in shown:
             m = models[k]
             if hasattr(m, "seen"):
                 m.seen = {}

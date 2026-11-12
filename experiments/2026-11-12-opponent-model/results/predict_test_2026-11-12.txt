@@ -1,0 +1,26 @@
+train 94581 decisions (3 days), test 38967 (['weekly/2026-11-12']); three free in test: 13814
+model                           log-lik    acc | three free:  log-lik    acc
+uniform                         -0.8369  0.630 |  -1.0986  0.115
+flat                            -0.4511  0.865 |  -0.7299  0.776
+markov                          -0.3694  0.865 |  -0.6362  0.776
+markov+team online              -0.3383  0.864 |  -0.5327  0.798
+markov+features                 -0.3270  0.868 |  -0.5531  0.787
+markov+features+team online     -0.3307  0.866 |  -0.5186  0.804
+net1                            -0.6500  0.754 |  -0.8607  0.750
+
+per team on the test days (log-lik): flat · markov · markov+team online · markov+features · net1
+  AAA                          n=  2337  -0.3562  -0.2508  -0.2463  -0.2320  -0.5955
+  Encurralados                 n=  1158  -0.3347  -0.3378  -0.3302  -0.3184  -0.6934
+  MCP                          n=  3021  -0.4567  -0.3951  -0.3871  -0.3360  -0.6780
+  MotoGPt                      n=  4593  -0.5332  -0.4326  -0.4282  -0.3867  -0.6456
+  TrainAI                      n=  2374  -0.3057  -0.2968  -0.2851  -0.2742  -0.6462
+  TronGame                     n=  2134  -0.2289  -0.1979  -0.1781  -0.1904  -0.5914
+  Tronyaty                     n=  1720  -0.2454  -0.1927  -0.1797  -0.1733  -0.5658
+  aarv_the_legacy              n=  3491  -0.3147  -0.2501  -0.2425  -0.2085  -0.5427
+  carreta-furacao-ai           n=   912  -0.1430  -0.1025  -0.0591  -0.1302  -0.6175
+  expired_licence              n=  2079  -0.2134  -0.1691  -0.1362  -0.1483  -0.5447
+  ihavenomouthbutimustscream   n=  3213  -1.4274  -1.1323  -0.8891  -0.9792  -0.9954
+  overfit_squad                n=  2344  -0.2533  -0.2196  -0.1960  -0.1826  -0.6816
+  por-definir-ia               n=  1760  -0.2545  -0.2313  -0.2124  -0.2168  -0.6433
+  the-gummy-bears              n=  3850  -0.4612  -0.3685  -0.3590  -0.3179  -0.5804
+  tron-labs                    n=  3981  -0.4568  -0.3717  -0.3687  -0.3395  -0.6523

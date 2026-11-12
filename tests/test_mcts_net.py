@@ -266,7 +266,7 @@ def test_a_nearby_opponent_moves_by_the_net(twin):
     moves = np.zeros(2, np.int32)
     chosen = []
     for _ in range(300):
-        moves_fn(board, heads, heading, alive, 0, rng, moves, _biased_weights(7, 1), 7, 7)
+        moves_fn(board, heads, heading, alive, 0, rng, moves, _biased_weights(7, 1), 7, 7, np.zeros(2, np.bool_))
         chosen.append(int(moves[1]))
     assert chosen.count(1) > 0.97 * len(chosen)              # left, as the net says
 
@@ -279,7 +279,7 @@ def test_a_far_opponent_still_moves_at_random(twin):
     moves = np.zeros(2, np.int32)
     chosen = []
     for _ in range(300):
-        moves_fn(board, heads, heading, alive, 0, rng, moves, _biased_weights(7, 1), 7, 7)
+        moves_fn(board, heads, heading, alive, 0, rng, moves, _biased_weights(7, 1), 7, 7, np.zeros(2, np.bool_))
         chosen.append(int(moves[1]))
     assert all(chosen.count(m) > 60 for m in range(3))
 
@@ -292,7 +292,7 @@ def test_the_net_never_drives_an_opponent_into_a_trail_it_could_avoid(twin):
     rng = np.array([3], np.uint64)
     moves = np.zeros(2, np.int32)
     for _ in range(200):
-        moves_fn(board, heads, heading, alive, 0, rng, moves, _biased_weights(7, 1), 7, 7)
+        moves_fn(board, heads, heading, alive, 0, rng, moves, _biased_weights(7, 1), 7, 7, np.zeros(2, np.bool_))
         assert moves[1] in (0, 2)
 
 
@@ -338,3 +338,170 @@ def test_a_move_with_the_opponent_model_compiles_nothing(monkeypatch):
     before = len(P.search_net.signatures)
     P.play(*TronGame(4, 64, seed=2).observation(0))
     assert len(P.search_net.signatures) == before
+
+
+# --- the policy as the model of the nearest opponents that can reach us --------------------------
+
+def _walled_position():
+    """Rider 0 at (8, 4) on a 16² board. Rider 1 is 3 columns away but behind a wall with one far gap (a long way
+    round), rider 2 is 5 rows away in the open, rider 3 sits in a closed box."""
+    board = np.zeros((16, 16), np.uint8)
+    board[:, 6] = 1                                           # a wall between riders 0 and 1 ...
+    board[:, 12] = 1                                          # ... and a second one closing the torus the other way
+    board[0, 6] = 0                                           # the only gap, 8 rows from both
+    heads = np.array([[8, 4], [8, 7], [13, 4], [3, 9]], np.int32)
+    board[2:5, 8:11] = 1                                      # rider 3's box
+    board[heads[:, 0], heads[:, 1]] = 1
+    return board, heads, np.ones(4, np.bool_)
+
+
+@pytest.mark.parametrize("twin", ["standard", "optimized"])
+def test_the_nearest_opponents_are_ranked_by_steps_through_free_cells_and_must_reach_us(twin):
+    nearest = S.nearest_reachable if twin == "standard" else O.nb_nearest_reachable
+    board, heads, alive = _walled_position()
+    assert nearest(board, heads, alive, 0, 1).tolist() == [False, False, True, False]    # not rider 1, nearer in a line
+    assert nearest(board, heads, alive, 0, 2).tolist() == [False, True, True, False]
+    assert nearest(board, heads, alive, 0, 9).tolist() == [False, True, True, False]     # the boxed rider: never
+    alive[2] = False
+    assert nearest(board, heads, alive, 0, 1).tolist() == [False, True, False, False]    # nor a dead one
+
+
+@pytest.mark.parametrize("twin", ["standard", "optimized"])
+def test_a_chosen_opponent_moves_by_the_net_however_far(twin):
+    moves_fn = S.opponent_moves_net if twin == "standard" else O.nb_opponent_moves_net
+    board, heads, heading, alive = _two_riders_apart(12)
+    rng = np.array([7], np.uint64)
+    moves = np.zeros(2, np.int32)
+    picked = []
+    for _ in range(300):
+        moves_fn(board, heads, heading, alive, 0, rng, moves, _biased_weights(7, 1), 7, -1, np.array([False, True]))
+        picked.append(int(moves[1]))
+    assert picked.count(1) > 0.97 * len(picked)               # left, as the net says, 12 cells away
+
+
+def test_nearest_opponent_model_twins_agree_and_differ_from_no_model():
+    differ = 0
+    for board, heads, heading, alive, _ in _positions(10, seed=8):
+        me = int(np.flatnonzero(alive)[0])
+        w = _random_weights(np.random.default_rng(me), 3 * 7 * 7 + 1, 16, 8)
+        a, b, c = S.new_forest(2, 512, seed=8), O.new_forest(2, 512, seed=8), O.new_forest(2, 512, seed=8)
+        S.forest_search_net(a, board, heads, heading, alive, me, 60, w, 7, 1.0, -2)
+        O.nb_forest_search_net(b, board, heads, heading, alive, me, 60, w, 7, 1.0, -2)
+        O.nb_forest_search_net(c, board, heads, heading, alive, me, 60, w, 7, 1.0, 0)
+        for x, y in zip(a, b):
+            np.testing.assert_allclose(x, y, rtol=1e-5)
+        differ += not np.array_equal(b[2], c[2])
+    assert differ >= 5                                        # the model changes the search where someone can reach us
+
+
+def test_each_entry_reads_its_own_opponent_model(monkeypatch):
+    from agents.mcts import play as P
+    monkeypatch.setenv("MCTS_NET", "agents/mcts/weights/net0.npz")
+    monkeypatch.setenv("MCTS_NET_B", "agents/mcts/weights/net0.npz")
+    monkeypatch.setenv("MCTS_OPPONENTS", "7")
+    monkeypatch.delenv("MCTS_OPPONENTS_B", raising=False)
+    assert (P.net()[3], P.net("MCTS_NET_B")[3]) == (7, 7)     # one setting for every entry, as before
+    monkeypatch.setenv("MCTS_OPPONENTS_B", "-2")              # the two nearest that can reach us
+    assert (P.net()[3], P.net("MCTS_NET_B")[3]) == (7, -2)
+
+
+# --- the opponents the net does not move: straight on more often than a coin would have them ----
+
+@pytest.mark.parametrize("twin", ["standard", "optimized"])
+def test_an_opponent_the_net_does_not_move_keeps_straight_as_often_as_asked(twin):
+    moves_fn = S.opponent_moves_net if twin == "standard" else O.nb_opponent_moves_net
+    board, heads, heading, alive = _two_riders_apart(12)
+    rng = np.array([7], np.uint64)
+    moves = np.zeros(2, np.int32)
+    picked = []
+    for _ in range(3000):
+        moves_fn(board, heads, heading, alive, 0, rng, moves, _biased_weights(7, 1), 7, 7, np.zeros(2, np.bool_), S.straight_table(0.7), np.zeros(2, np.int32))
+        picked.append(int(moves[1]))
+    assert 0.66 < picked.count(0) / len(picked) < 0.74        # forward 0.7 of the time, not the net's left
+    assert abs(picked.count(1) - picked.count(2)) < 150       # the rest split evenly between the turns
+    board[15, 16] = 1                                         # rider 1 (at 16, 16, facing north): forward is a trail
+    picked = []
+    for _ in range(600):
+        moves_fn(board, heads, heading, alive, 0, rng, moves, _biased_weights(7, 1), 7, 7, np.zeros(2, np.bool_), S.straight_table(0.7), np.zeros(2, np.int32))
+        picked.append(int(moves[1]))
+    assert picked.count(0) == 0 and all(picked.count(m) > 220 for m in (1, 2))
+
+
+def test_straight_opponent_twins_agree_and_differ_from_the_coin():
+    looked = 0
+    for board, heads, heading, alive, _ in _positions(10, seed=8):
+        me = int(np.flatnonzero(alive)[0])
+        w = _random_weights(np.random.default_rng(me), 3 * 7 * 7 + 1, 16, 8)
+        for opponents in (0, -1):
+            if opponents == -1 and alive.sum() == 2:          # the only opponent is the net's: nobody left to bias
+                continue
+            a, b, c = (S.new_forest(2, 512, seed=8), O.new_forest(2, 512, seed=8), O.new_forest(2, 512, seed=8))
+            S.forest_search_net(a, board, heads, heading, alive, me, 60, w, 7, 1.0, opponents, straight=S.straight_table(0.7))
+            O.nb_forest_search_net(b, board, heads, heading, alive, me, 60, w, 7, 1.0, opponents, straight=S.straight_table(0.7))
+            O.nb_forest_search_net(c, board, heads, heading, alive, me, 60, w, 7, 1.0, opponents)
+            for x, y in zip(a, b):
+                np.testing.assert_allclose(x, y, rtol=1e-5)
+            assert not np.array_equal(b[2], c[2])
+            looked += 1
+    assert looked >= 8
+
+
+def test_each_entry_reads_how_straight_its_other_opponents_go(monkeypatch):
+    from agents.mcts import play as P
+    monkeypatch.delenv("MCTS_STRAIGHT", raising=False)
+    monkeypatch.delenv("MCTS_STRAIGHT_B", raising=False)
+    assert (P.straight(), P.straight("MCTS_NET_B")) == (None, None)
+    monkeypatch.setenv("MCTS_STRAIGHT_B", "0.7")
+    assert P.straight() is None and np.array_equal(P.straight("MCTS_NET_B"), np.full((2, 2, 5), 0.7))
+    monkeypatch.setenv("MCTS_STRAIGHT_B", "agents/mcts/weights/straight_staff.json")
+    table = P.straight("MCTS_NET_B")
+    assert table.shape == (2, 2, 5) and 0.3 < table[0, 1, 0] < 0.4 and table[0, 1, 4] > 0.9   # one cell ahead vs open
+
+
+def test_a_move_with_straight_opponents_compiles_nothing(monkeypatch):
+    import importlib
+    from agents.mcts import play as P
+    if not hasattr(P.search_net, "signatures"):
+        pytest.skip("the readable twin compiles nothing")
+    monkeypatch.setenv("MCTS_NET_B", "agents/mcts/weights/net0.npz")
+    monkeypatch.setenv("MCTS_STRAIGHT_B", "0.7")
+    monkeypatch.setenv("MCTS_ITERATIONS", "20")
+    P = importlib.reload(P)                                   # the warm-up reads the variables at import
+    before = len(P.search_net.signatures)
+    P.play_b(*TronGame(4, 64, seed=2).observation(0))
+    assert len(P.search_net.signatures) == before
+
+
+# --- the table: straight on by the rider's previous move, its free moves and the wall ahead -----------
+
+@pytest.mark.parametrize("twin", ["standard", "optimized"])
+def test_an_opponent_keeps_straight_by_the_table_cell_of_its_state(twin):
+    moves_fn = S.opponent_moves_net if twin == "standard" else O.nb_opponent_moves_net
+    board, heads, heading, alive = _two_riders_apart(12)
+    table = np.full((2, 2, 5), 0.5)
+    table[1, 1, 0] = 0.2                                      # just turned, three free, a wall one cell ahead
+    table[0, 1, 4] = 0.9                                      # went straight, three free, open ahead
+    rng = np.array([7], np.uint64)
+    moves = np.zeros(2, np.int32)
+    picked = []
+    for _ in range(3000):
+        moves_fn(board, heads, heading, alive, 0, rng, moves, _biased_weights(7, 1), 7, 7, np.zeros(2, np.bool_), table, np.zeros(2, np.int32))
+        picked.append(int(moves[1]))
+    assert 0.86 < picked.count(0) / len(picked) < 0.94        # rider 1 (16, 16, facing north) has open space ahead
+    board[14, 16] = 1                                         # a wall one cell ahead of its next cell: wall ahead = 1
+    picked = []
+    for _ in range(3000):
+        moves_fn(board, heads, heading, alive, 0, rng, moves, _biased_weights(7, 1), 7, 7, np.zeros(2, np.bool_), table, np.ones(2, np.int32))
+        picked.append(int(moves[1]))
+    assert 0.16 < picked.count(0) / len(picked) < 0.24
+
+
+def test_the_previous_move_is_read_from_where_the_heads_were():
+    from agents.mcts import play as P
+    heads = np.array([[5, 5], [10, 10], [20, 20]], np.int32)
+    heading = np.array([0, 1, 2], np.int8)                    # north, east, south
+    last = np.array([[6, 5], [10, 10 - 1 + 0], [20, 21]], np.int32)   # 0: came from behind (straight); 1: from behind (straight); 2: from the side (turned)
+    last[1] = (10, 9)
+    assert P.root_prev(heads, heading, last, 32).tolist() == [0, 0, 1]
+    assert P.root_prev(heads, heading, None, 32).tolist() == [0, 0, 0]          # a first call: nothing known
+    assert P.root_prev(heads, heading, np.array([[0, 0]], np.int32), 32).tolist() == [0, 0, 0]   # nobody near: unknown

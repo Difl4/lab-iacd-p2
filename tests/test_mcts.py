@@ -145,7 +145,8 @@ def test_chunks_shrink_toward_the_deadline(monkeypatch):
     start = time.perf_counter()
     P.play(*game.observation(0))
     deadline = start + 0.3
-    assert 3 < len(chunks) <= 40
+    assert 3 < len(chunks) <= 60   # ~ log(budget / iteration time): 25-32 before the faster fill (2026-11-09), 30-37 and
+                                   # once 48 after it; fixed chunks of 16 iterations made hundreds
     for t0, t1 in chunks[1:]:                  # the first is the MIN_ITERATIONS probe of the rate
         assert t1 - t0 <= 0.5 * (deadline - t0) + 0.002
 
@@ -199,13 +200,16 @@ def test_a_late_move_shortens_the_next_ones(monkeypatch):
     assert P.budget() < P.LIMIT_S - P.reserve() - 0.04
 
 
-def test_on_time_the_budget_is_almost_the_whole_second(monkeypatch):
-    """The margin is measured on the machine (lateness); only a small floor is fixed."""
+def test_on_time_the_budget_keeps_the_fixed_reserve(monkeypatch):
+    """The margin is measured on the machine (lateness) on top of a fixed reserve for what play() cannot see: the
+    harness's clock around our call. Measured on the organiser's machine (9 Nov, 6 teams): with a 20 ms reserve our
+    moves reached 981.3 ms on their clock, 18.7 ms under the limit. The reserve is 50 ms: 3% fewer iterations."""
     from agents.mcts import play as P
     monkeypatch.delenv("MCTS_BUDGET_S", raising=False)
     monkeypatch.delenv("MCTS_RESERVE_S", raising=False)
     monkeypatch.setitem(P._late, "worst", 0.0)
-    assert P.budget() >= P.LIMIT_S - 0.03
+    assert P.budget() == pytest.approx(P.LIMIT_S - 0.05)
+    assert P.budget() <= 0.95
 
 
 def subtree(tree, node):

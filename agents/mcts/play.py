@@ -13,7 +13,16 @@ instead (evaluations on a loaded machine, self-play), MCTS_THREADS the number of
 MCTS_NET names a policy net (agents.mcts.train.train.export) whose move probabilities lead the search
 as PUCT priors, with MCTS_PUCT its constant; unset, play() uses DEFAULT_NET, and set empty the search is
 plain UCB1. With a net, MCTS_OPPONENTS=r makes the simulated opponents within r cells move by it too
-(DEFAULT_OPPONENTS with the default net, 0 otherwise: at random).
+(DEFAULT_OPPONENTS with the default net, 0 otherwise: at random), and MCTS_OPPONENTS=-k the k nearest ones that
+can reach us, by steps through free cells, however far (each entry its own when set: MCTS_OPPONENTS_B, ...).
+MCTS_STRAIGHT makes the opponents the net does not move keep straight on when they can: a probability p, or a
+table file (weights/straight_*.json: P(straight) by the rider's previous move, its free moves and the wall ahead,
+experiments/2026-11-12-opponent-model; each rider's previous move is read from where the heads were at the last
+call). Unset: any free move alike. Each entry its own: MCTS_STRAIGHT_B, ...; it needs a net.
+MCTS_ROOT_CUT=f lowers by f the root priors of moves that cut our reachable space below half the best move's
+(agents.mcts.value.root_cut_priors; each entry its own: MCTS_ROOT_CUT_B, ...); it needs a net.
+MCTS_VALUE names a learned leaf value (agents.mcts.value, a weights file in weights/) that scores the search's leaves
+instead of the territory score; each entry reads its own (play_b: MCTS_VALUE_B, ...). It needs Numba and a net.
 
 Tree reuse (as PopOut's), off unless MCTS_REUSE=1 (with random opponents it did not help; see the README): after a search the tree is kept, and on the next call, if the position continues
 the last one (our head where the chosen move put it, the board only grown), the played move's subtree
@@ -38,6 +47,7 @@ try:
     from agents.mcts.optimized import nb_leaf_value as leaf_value
     from agents.mcts.optimized import nb_policy as policy
     from agents.mcts.optimized import nb_sync_roots as sync_roots
+    from agents.mcts.value import learned_value
 except ModuleNotFoundError as e:
     if e.name != "numba":
         raise
@@ -47,7 +57,8 @@ except ModuleNotFoundError as e:
     from agents.mcts.standard import forest_search as search
     from agents.mcts.standard import forest_search_net as search_net
     from agents.mcts.standard import sync_roots
-from agents.mcts.standard import load_net
+    learned_value = None                          # the learned leaf value is Numba only (MCTS_VALUE)
+from agents.mcts.standard import load_net, straight_table
 
 CAPACITY = 1 << 17       # nodes per tree; one per iteration, so far above what a move's budget reaches
 MIN_ITERATIONS = 3       # every root move tried once before the clock may stop the search
@@ -69,8 +80,10 @@ _late = {"worst": 0.0}    # the worst lateness measured in this process, seconds
 
 def reserve():
     """Seconds kept for what the clock inside play() cannot see: from our last clock read to the engine
-    reading its own. Everything else is measured on the machine, as lateness."""
-    return float(os.environ.get("MCTS_RESERVE_S", "0.02"))
+    reading its own. Everything else is measured on the machine, as lateness. 50 ms: on the organiser's clock
+    (9 Nov, 6 teams) a 20 ms reserve left 18.7 ms; a 17-team machine is the unknown, and 30 ms more costs 3% of
+    the iterations."""
+    return float(os.environ.get("MCTS_RESERVE_S", "0.05"))
 
 
 def budget():
@@ -132,12 +145,92 @@ def net(variable="MCTS_NET"):
     if path not in _nets:
         crop, weights = load_net(path)
         _nets[path] = (weights, crop)
-    radius = os.environ.get("MCTS_OPPONENTS", str(DEFAULT_OPPONENTS) if default else "0")
+    radius = os.environ.get(variable.replace("MCTS_NET", "MCTS_OPPONENTS"),
+                            os.environ.get("MCTS_OPPONENTS", str(DEFAULT_OPPONENTS) if default else "0"))
     return (*_nets[path], float(os.environ.get("MCTS_PUCT", "1.0")), int(radius))
 
 
-def _search(tree, b, heads, heading, alive, iterations, with_net):
-    if with_net is None:
+_tables = {}
+
+
+def straight(net_variable="MCTS_NET"):
+    """The entry's MCTS_STRAIGHT table (MCTS_NET_B -> MCTS_STRAIGHT_B): a (2, 2, 5) P(straight) array, constant
+    for a number, read once from a table file (its "table" maps "prev,free moves,wall bucket" to P); None unset."""
+    value = os.environ.get(net_variable.replace("MCTS_NET", "MCTS_STRAIGHT"))
+    if not value:
+        return None
+    try:
+        return straight_table(float(value))
+    except ValueError:
+        pass
+    if value not in _tables:
+        import json
+        table = np.zeros((2, 2, 5))
+        for key, p in json.loads(Path(value).read_text())["table"].items():
+            prev, nfree, bucket = (int(x) for x in key.split(","))
+            table[prev, nfree - 2, bucket - 1] = p
+        _tables[value] = table
+    return _tables[value]
+
+
+_last = {"heads": None}      # where every head was at the last call: the opponents' previous moves (root_prev)
+
+
+def root_prev(heads, heading, last_heads, n):
+    """Each rider's move before this position, from where the heads were one call ago: 0 (straight) when a head
+    was in the cell behind it, 1 when one was beside it, 0 when nothing is known (a first call, a rider nobody was
+    next to). What opponent_moves_net's table conditions on at the root."""
+    prev = np.zeros(len(heads), np.int32)
+    if last_heads is None or len(last_heads) == 0:
+        return prev
+    was = {(int(r), int(c)) for r, c in last_heads}
+    for i in range(len(heads)):
+        r, c, h = int(heads[i, 0]), int(heads[i, 1]), int(heading[i])
+        if ((r - int(DR[h])) % n, (c - int(DC[h])) % n) in was:
+            continue
+        for side in (1, 3):
+            g = (h + side) % 4
+            if ((r - int(DR[g])) % n, (c - int(DC[g])) % n) in was:
+                prev[i] = 1
+                break
+    return prev
+
+
+_values = {}
+
+
+CUT_RATIO = 0.5          # a move cuts our space when it leaves fewer cells than this share of the best move's
+
+
+def root_cut(net_variable):
+    """The entry's MCTS_ROOT_CUT factor (MCTS_NET_B -> MCTS_ROOT_CUT_B), or None."""
+    value = os.environ.get(net_variable.replace("MCTS_NET", "MCTS_ROOT_CUT"))
+    return float(value) if value else None
+
+
+def value_net(net_variable):
+    """The learned leaf value named in the entry's MCTS_VALUE variable (MCTS_NET_B -> MCTS_VALUE_B), loaded once
+    per path; None: the territory score."""
+    path = os.environ.get(net_variable.replace("MCTS_NET", "MCTS_VALUE"))
+    if not path:
+        return None
+    if learned_value is None:
+        raise RuntimeError("MCTS_VALUE needs Numba: agents.mcts.value has no readable twin")
+    if path not in _values:
+        from agents.mcts.value import load_value
+        _values[path] = load_value(path)
+    return _values[path]
+
+
+def _search(tree, b, heads, heading, alive, iterations, with_net, with_value=None, how_straight=None, prev=None):
+    if how_straight is not None and with_net is not None:
+        if with_value is not None:
+            search_net(tree, b, heads, heading, alive, 0, iterations, *with_net, with_value, how_straight, prev)
+        else:
+            search_net(tree, b, heads, heading, alive, 0, iterations, *with_net, straight=how_straight, prev=prev)
+    elif with_value is not None:
+        search_net(tree, b, heads, heading, alive, 0, iterations, *with_net, with_value)
+    elif with_net is None:
         search(tree, b, heads, heading, alive, 0, iterations)
     else:
         search_net(tree, b, heads, heading, alive, 0, iterations, *with_net)
@@ -182,6 +275,18 @@ def _warm_up():
     call during a game. The other search variant and the alone policy (no opponent alive, so the game is over)
     are left out, which halves a cold first import; warm() compiles a variant when an experiment switches."""
     tree, b, heads, heading, alive = warm(net() is not None)
+    if any(k.startswith("MCTS_ROOT_CUT") and v for k, v in os.environ.items()):
+        from agents.mcts.value import root_cut_priors
+        root_cut_priors(b, heads, heading, alive, 0, np.ones(3, np.float32), CUT_RATIO, 0.5)
+        from agents.mcts.optimized import nb_net_input, nb_net_policy
+        nb_net_policy(_no_weights(), nb_net_input(b, heads, heading, alive, 0, 1))   # the root's own prior
+    if any(k.startswith("MCTS_STRAIGHT") and v for k, v in os.environ.items()):
+        search_net(tree, b, heads, heading, alive, 0, 4, _no_weights(), 1, 1.0, 1, straight=straight_table(0.5),
+                   prev=np.zeros(2, np.int32))
+    if any(k.startswith("MCTS_VALUE") and v for k, v in os.environ.items()):
+        from agents.mcts.value import no_value
+        search_net(tree, b, heads, heading, alive, 0, 4, _no_weights(), 1, 1.0, 1, no_value())
+        learned_value(b, heads, alive, 0, 2, no_value())     # play() times one leaf with it before searching
     best_move(tree)
     reroot(tree, int(best_move(tree)))
     sync_roots(tree)
@@ -212,6 +317,11 @@ def play_c(board, position, opponent_heads):
     return _play(board, position, opponent_heads, "MCTS_NET_C")
 
 
+def play_e(board, position, opponent_heads):
+    """play() with the net in MCTS_NET_E, a fifth."""
+    return _play(board, position, opponent_heads, "MCTS_NET_E")
+
+
 def play_d(board, position, opponent_heads):
     """play() with the net in MCTS_NET_D, a fourth; left unset, the search runs without a net."""
     return _play(board, position, opponent_heads, "MCTS_NET_D")
@@ -232,24 +342,40 @@ def _play(board, position, opponent_heads, net_variable):
     if tree is None:
         tree = _fresh_forest(_seed(heads, b))
     with_net = net(net_variable)
+    with_value = value_net(net_variable)
+    how_straight = straight(net_variable)
+    prev = root_prev(heads, heading, _last["heads"], b.shape[0]) if how_straight is not None else None
+    _last["heads"] = heads.copy()
+    if with_value is not None and with_net is None:
+        raise ValueError(f"{net_variable.replace('MCTS_NET', 'MCTS_VALUE')} needs a net in {net_variable}")
+    cut = root_cut(net_variable)
+    if cut is not None and with_net is not None and tree[3][0, 0] == 1:   # a fresh root: preset its priors
+        from agents.mcts.optimized import nb_net_input, nb_net_policy
+        from agents.mcts.value import root_cut_priors
+        weights, crop = with_net[0], with_net[1]
+        p = nb_net_policy(weights, nb_net_input(b, heads, heading, alive, 0, crop))
+        tree[5][:, 0, :] = root_cut_priors(b, heads, heading, alive, 0, p, CUT_RATIO, cut)
     pinned = pinned_iterations()
     if pinned:
         total = max(pinned, MIN_ITERATIONS)
         parts = SYNC_CHECKPOINTS if sync_on() else 1
         for k in range(parts):                  # a search in parts equals the whole (tested)
-            _search(tree, b, heads, heading, alive, total * (k + 1) // parts - total * k // parts, with_net)
+            _search(tree, b, heads, heading, alive, total * (k + 1) // parts - total * k // parts, with_net, with_value, how_straight, prev)
             if k < parts - 1:
                 sync_roots(tree)
         chosen = int(best_move(tree))
         _remember(tree, b, heads, heading, chosen)
         return move_name(chosen)
     first = time.perf_counter()
-    leaf_value(b, heads, alive, alive, 0, int(alive.sum()))
+    if with_value is None:
+        leaf_value(b, heads, alive, alive, 0, int(alive.sum()))
+    else:
+        learned_value(b, heads, alive, 0, int(alive.sum()), with_value)
     fill = time.perf_counter() - first              # an iteration that reaches a leaf costs about this;
                                                     # one ending in our death far less, and a search whose
                                                     # first chunks were all deaths once overshot by 650 ms
     first = time.perf_counter()
-    _search(tree, b, heads, heading, alive, MIN_ITERATIONS, with_net)
+    _search(tree, b, heads, heading, alive, MIN_ITERATIONS, with_net, with_value, how_straight, prev)
     done = MIN_ITERATIONS
     now = time.perf_counter()
     latest = (now - first) / MIN_ITERATIONS         # seconds per iteration; timed without the setup,
@@ -258,7 +384,7 @@ def _play(board, position, opponent_heads, net_variable):
         chunk = min(int((deadline - now) / (FRACTION * rate)), CAPACITY - done - 1)
         if chunk < 1 or now + 2 * rate * chunk > deadline:
             break
-        _search(tree, b, heads, heading, alive, chunk, with_net)
+        _search(tree, b, heads, heading, alive, chunk, with_net, with_value, how_straight, prev)
         if sync_on():
             sync_roots(tree)
         done += chunk

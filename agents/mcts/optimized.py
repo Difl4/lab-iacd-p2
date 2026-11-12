@@ -112,7 +112,8 @@ def nb_opponent_moves_net(board, heads, heading, alive, me, rng, moves, weights,
                     moves[i] = free[j]
                     break
         elif straight is not None and k > 1 and free[0] == 0:
-            p = straight[prev[i], k - 2, nb_wall_bucket(board, heads[i, 0], heads[i, 1], heading[i])]
+            row = prev[i] + (2 * i if straight.shape[0] > 2 else 0)
+            p = straight[row, k - 2, nb_wall_bucket(board, heads[i, 0], heads[i, 1], heading[i])]
             if u < p:
                 moves[i] = 0
             else:

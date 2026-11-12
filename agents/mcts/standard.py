@@ -117,6 +117,21 @@ def straight_table(p):
     return np.full((2, 2, 5), float(p))
 
 
+def rider_tables(table, seen, strength):
+    """opponent_moves_net's table with two rows per rider: `table` moved, for each rider and previous move, by
+    what that rider was seen to do. seen[i, previous move] = (its decisions seen, the times it kept straight, the
+    times `table` expected it to in those same situations); the gap between the last two, in log-odds and with
+    `strength` pseudo-decisions on each side (half of them straight), shifts every cell of that row alike, so
+    the table keeps its shape: a rider seen only on open road still turns at a wall."""
+    base = np.clip(np.asarray(table, np.float64), 1e-6, 1 - 1e-6)
+    logit = np.log(base / (1 - base))
+    n, s, e = seen[:, :, 0], seen[:, :, 1], seen[:, :, 2]
+    c = strength / 2
+    shift = np.log((s + c) / (n - s + c)) - np.log((e + c) / (n - e + c))
+    out = 1 / (1 + np.exp(-(logit[None] + shift[:, :, None, None])))
+    return np.ascontiguousarray(out.reshape(2 * len(seen), *base.shape[1:]))
+
+
 def wall_ahead(board, r, c, h, cap=9):
     """Free cells from (r, c) straight on in heading h before a wall, at most cap."""
     n = board.shape[0]
@@ -136,7 +151,8 @@ def opponent_moves_net(board, heads, heading, alive, me, rng, moves, weights, cr
     ours (torus, either axis), samples its move from the net's policy (net_input from its own view) among
     its free moves. The others, given a `straight` table, keep straight on with probability
     straight[its previous move (0 straight, 1 turned), its free moves - 2, wall_bucket(wall_ahead)] when
-    they can and have a choice (the turns share the rest; experiments/2026-11-12-opponent-model); without
+    they can and have a choice (the turns share the rest; experiments/2026-11-12-opponent-model); a table of
+    two rows per rider (rider i's at 2 i and 2 i + 1) gives each opponent its own (rider_tables); without
     one they pick any free move alike. One random number per opponent either way, so radius 0, nobody
     chosen and no table is opponent_moves exactly."""
     n = board.shape[0]
@@ -161,7 +177,8 @@ def opponent_moves_net(board, heads, heading, alive, me, rng, moves, weights, cr
                     moves[i] = m
                     break
         elif straight is not None and len(free) > 1 and free[0] == 0:
-            p = straight[prev[i], len(free) - 2, wall_bucket(wall_ahead(board, heads[i, 0], heads[i, 1], heading[i]))]
+            row = prev[i] + (2 * i if len(straight) > 2 else 0)
+            p = straight[row, len(free) - 2, wall_bucket(wall_ahead(board, heads[i, 0], heads[i, 1], heading[i]))]
             moves[i] = 0 if u < p else free[1 + int((u - p) / (1.0 - p) * (len(free) - 1))]
         elif free:
             moves[i] = free[int(u * len(free))]

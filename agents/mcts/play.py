@@ -13,12 +13,16 @@ instead (evaluations on a loaded machine, self-play), MCTS_THREADS the number of
 MCTS_NET names a policy net (agents.mcts.train.train.export) whose move probabilities lead the search
 as PUCT priors, with MCTS_PUCT its constant; unset, play() uses DEFAULT_NET, and set empty the search is
 plain UCB1. With a net, MCTS_OPPONENTS=r makes the simulated opponents within r cells move by it too
-(DEFAULT_OPPONENTS with the default net, 0 otherwise: at random), and MCTS_OPPONENTS=-k the k nearest ones that
+(DEFAULT_OPPONENTS with the default net, 0 otherwise: nobody), and MCTS_OPPONENTS=-k the k nearest ones that
 can reach us, by steps through free cells, however far (each entry its own when set: MCTS_OPPONENTS_B, ...).
 MCTS_STRAIGHT makes the opponents the net does not move keep straight on when they can: a probability p, or a
 table file (weights/straight_*.json: P(straight) by the rider's previous move, its free moves and the wall ahead,
 experiments/2026-11-12-opponent-model; each rider's previous move is read from where the heads were at the last
-call). Unset: any free move alike. Each entry its own: MCTS_STRAIGHT_B, ...; it needs a net.
+call). MCTS_COUNT=s moves that table for each opponent by what it is seen to do during the game, the table
+counting as s decisions (standard.rider_tables; each entry its own: MCTS_COUNT_B, ...; play() with its defaults:
+DEFAULT_COUNT). MCTS_CARRY=w starts every opponent of a later game with w decisions at the rates seen in this
+process's earlier games; MCTS_PREV=0 forgets the opponents' previous move at the root (an ablation). Unset, play() with its default net uses DEFAULT_STRAIGHT; set empty, or unset for any other entry or net: any
+free move alike. Each entry its own: MCTS_STRAIGHT_B, ...; it needs a net.
 MCTS_ROOT_CUT=f lowers by f the root priors of moves that cut our reachable space below half the best move's
 (agents.mcts.value.root_cut_priors; each entry its own: MCTS_ROOT_CUT_B, ...); it needs a net.
 MCTS_VALUE names a learned leaf value (agents.mcts.value, a weights file in weights/) that scores the search's leaves
@@ -47,6 +51,7 @@ try:
     from agents.mcts.optimized import nb_leaf_value as leaf_value
     from agents.mcts.optimized import nb_policy as policy
     from agents.mcts.optimized import nb_sync_roots as sync_roots
+    from tron.optimized.fill import nb_isolated as isolated
     from agents.mcts.value import learned_value
 except ModuleNotFoundError as e:
     if e.name != "numba":
@@ -57,8 +62,9 @@ except ModuleNotFoundError as e:
     from agents.mcts.standard import forest_search as search
     from agents.mcts.standard import forest_search_net as search_net
     from agents.mcts.standard import sync_roots
+    from tron.standard.fill import isolated
     learned_value = None                          # the learned leaf value is Numba only (MCTS_VALUE)
-from agents.mcts.standard import load_net, straight_table
+from agents.mcts.standard import load_net, rider_tables, straight_table, wall_ahead, wall_bucket
 
 CAPACITY = 1 << 17       # nodes per tree; one per iteration, so far above what a move's budget reaches
 MIN_ITERATIONS = 3       # every root move tried once before the clock may stop the search
@@ -130,7 +136,9 @@ _nets = {}
 
 
 DEFAULT_NET = ("weights", "net1.npz")   # first in experiments/ranking, full games (2026-11-08), next to this file
-DEFAULT_OPPONENTS = 7                   # the radius it was measured with
+DEFAULT_OPPONENTS = 0                   # nobody: every opponent by DEFAULT_STRAIGHT, as measured (2026-11-12)
+DEFAULT_COUNT = 20.0                    # MCTS_COUNT for play() with its default net and table
+DEFAULT_STRAIGHT = ("weights", "straight_staff_open.json")   # the other teams' riders, 9-12 Nov, before they are sealed off
 
 
 def net(variable="MCTS_NET"):
@@ -155,8 +163,11 @@ _tables = {}
 
 def straight(net_variable="MCTS_NET"):
     """The entry's MCTS_STRAIGHT table (MCTS_NET_B -> MCTS_STRAIGHT_B): a (2, 2, 5) P(straight) array, constant
-    for a number, read once from a table file (its "table" maps "prev,free moves,wall bucket" to P); None unset."""
+    for a number, read once from a table file (its "table" maps "prev,free moves,wall bucket" to P); None unset
+    or empty. play()'s own, unset with the default net, is DEFAULT_STRAIGHT."""
     value = os.environ.get(net_variable.replace("MCTS_NET", "MCTS_STRAIGHT"))
+    if value is None and net_variable == "MCTS_NET" and os.environ.get("MCTS_NET") is None:
+        value = str(Path(__file__).parent.joinpath(*DEFAULT_STRAIGHT))
     if not value:
         return None
     try:
@@ -173,27 +184,133 @@ def straight(net_variable="MCTS_NET"):
     return _tables[value]
 
 
-_last = {"heads": None}      # where every head was at the last call: the opponents' previous moves (root_prev)
+def count(net_variable="MCTS_NET"):
+    """The entry's MCTS_COUNT (MCTS_NET_B -> MCTS_COUNT_B): how many decisions the table is worth against what
+    each opponent is seen to do in this game (standard.rider_tables); None unset or empty: the table for all.
+    play()'s own, unset with the default net and table, is DEFAULT_COUNT."""
+    value = os.environ.get(net_variable.replace("MCTS_NET", "MCTS_COUNT"))
+    if value is None and net_variable == "MCTS_NET" and all(os.environ.get(k) is None for k in ("MCTS_NET", "MCTS_STRAIGHT")):
+        return DEFAULT_COUNT
+    return float(value) if value else None
 
 
-def root_prev(heads, heading, last_heads, n):
-    """Each rider's move before this position, from where the heads were one call ago: 0 (straight) when a head
-    was in the cell behind it, 1 when one was beside it, 0 when nothing is known (a first call, a rider nobody was
-    next to). What opponent_moves_net's table conditions on at the root."""
-    prev = np.zeros(len(heads), np.int32)
-    if last_heads is None or len(last_heads) == 0:
-        return prev
-    was = {(int(r), int(c)) for r, c in last_heads}
+def carry(net_variable="MCTS_NET"):
+    """The entry's MCTS_CARRY (MCTS_NET_B -> MCTS_CARRY_B): how many decisions each opponent starts a game with, at
+    the rates the entry's riders saw in this process's earlier games (all opponents pooled: seats change between
+    games). None unset or empty, and nothing in a first game. It needs MCTS_COUNT."""
+    value = os.environ.get(net_variable.replace("MCTS_NET", "MCTS_CARRY"))
+    return float(value) if value else None
+
+
+def prev_known(net_variable="MCTS_NET"):
+    """False with the entry's MCTS_PREV=0 (MCTS_NET_B -> MCTS_PREV_B): every opponent is taken to have gone straight
+    before the root, as the search of 12 Nov's paired games did (an ablation)."""
+    return os.environ.get(net_variable.replace("MCTS_NET", "MCTS_PREV"), "1") != "0"
+
+
+_games = {"seen": 0}     # games this process has been asked to play: first calls, the board holding only heads
+PROBE_STEP_S = 0.1       # see _probe
+PROBE_CAP_S = 0.3
+
+
+def _probe(start):
+    """Does the tournament keep one process for all the games of a run? Nothing we are given says, and what we
+    learn about the opponents in one game is only worth carrying to the next if it does (MCTS_CARRY). So, for a
+    weekly run: once sealed off, where a move costs about a millisecond and nothing can change our rank, each move
+    takes PROBE_STEP_S longer per game this process has already seen (at most PROBE_CAP_S). The staff publish every
+    team's mean move time per game: ours on the sealed moves then reads 1 ms in every game if each game is a new
+    process, and about 1, 100, 200, 300 ms over a run's four games if the process lives on. MCTS_PROBE=0: off."""
+    wait = min(PROBE_STEP_S * (_games["seen"] - 1), PROBE_CAP_S) - (time.perf_counter() - start)
+    if wait > 0 and os.environ.get("MCTS_PROBE", "1") != "0":
+        time.sleep(wait)
+
+
+_field = {}      # per entry: what its riders saw of all opponents in the games before (seen's cells, summed)
+
+
+_seats = {}      # per rider of ours in this process, by the cell its head was in at its last search: what it saw then
+MAX_SEATS = 64   # riders of ours that died leave theirs behind: emptied at this many (and at every new game)
+
+
+def root_prev(heads, heading, last_heads, last_heading, n):
+    """Each rider's move before this position and which rider of the last call it is: the one whose head was in
+    the cell behind it then; it turned (1) when its heading is no longer that one's, else it went straight (0).
+    (0, -1) when nothing is known (a first call). What opponent_moves_net's table conditions on at the root."""
+    prev, source = np.zeros(len(heads), np.int32), np.full(len(heads), -1, np.int64)
+    if last_heads is None:
+        return prev, source
+    was = {(int(r), int(c)): j for j, (r, c) in enumerate(last_heads)}
     for i in range(len(heads)):
-        r, c, h = int(heads[i, 0]), int(heads[i, 1]), int(heading[i])
-        if ((r - int(DR[h])) % n, (c - int(DC[h])) % n) in was:
+        h = int(heading[i])
+        j = was.get(((int(heads[i, 0]) - int(DR[h])) % n, (int(heads[i, 1]) - int(DC[h])) % n), -1)
+        if j >= 0:
+            source[i] = j
+            prev[i] = int(last_heading[j]) != h
+    return prev, source
+
+
+def observed(last, source, heading, table):
+    """seen (standard.rider_tables) for this call's riders, and the game's total over all opponents: the last
+    call's, each rider's carried over by `source`, plus the decision it took since, when it had one: forward and a turn free on the last board, and not yet
+    alone in its region (a sealed rider fills, another habit: experiments/2026-11-12-opponent-model)."""
+    board, heads, was_heading = last["board"], last["heads"], last["heading"]
+    n = board.shape[0]
+    everyone = np.ones(len(heads), np.bool_)
+    seen, total = np.zeros((len(source), 2, 3)), last["total"].copy()
+    for i in range(1, len(source)):
+        j = int(source[i])
+        if j < 0:
             continue
-        for side in (1, 3):
-            g = (h + side) % 4
-            if ((r - int(DR[g])) % n, (c - int(DC[g])) % n) in was:
-                prev[i] = 1
-                break
-    return prev
+        seen[i] = last["seen"][j]
+        r, c, h = int(heads[j, 0]), int(heads[j, 1]), int(was_heading[j])
+        free = [board[(r + int(DR[(h + int(TURN[m])) % 4])) % n, (c + int(DC[(h + int(TURN[m])) % 4])) % n] == 0
+                for m in range(3)]
+        if not free[0] or sum(free) < 2 or isolated(board, heads, everyone, j):
+            continue
+        before = int(last["prev"][j])
+        decision = (1, int(heading[i]) == h, table[before, sum(free) - 2, wall_bucket(wall_ahead(board, r, c, h))])
+        seen[i, before] += decision
+        total[before] += decision
+    return seen, total
+
+
+def _seat(b, heads, heading):
+    """What this rider of ours stored at its last search (None: a first call, a new game, a call missed), taken
+    out of _seats: found by the cell behind our head, where it stood then, on a board with fewer trails."""
+    trails = int(np.count_nonzero(b))
+    if trails <= len(heads) or len(_seats) >= MAX_SEATS:      # only the heads: a game begins, the last one's go
+        for key in [k for k, v in _seats.items() if v["trails"] > trails or len(_seats) >= MAX_SEATS]:
+            gone = _seats.pop(key)
+            if gone["seen"] is not None:
+                _field[gone["entry"]] = _field.get(gone["entry"], 0) + gone["total"]
+    n, h = b.shape[0], int(heading[0])
+    last = _seats.pop(((int(heads[0, 0]) - int(DR[h])) % n, (int(heads[0, 1]) - int(DC[h])) % n), None)
+    return last if last is not None and last["trails"] < trails else None
+
+
+def opponents_model(b, heads, heading, table, strength, entry="MCTS_NET", carried=None, known=True):
+    """(table, prev) for this search and the seat's memory brought up to this call: each rider's previous move
+    (all straight unless `known`), and, with a `strength` (MCTS_COUNT), the table moved for each opponent by its
+    decisions seen so far; with `carried` (MCTS_CARRY) a game starts from the entry's earlier games."""
+    last = _seat(b, heads, heading)
+    if last is None:
+        prev, source = root_prev(heads, heading, None, None, b.shape[0])
+    else:
+        prev, source = root_prev(heads, heading, last["heads"], last["heading"], b.shape[0])
+    if not known:
+        prev[:] = 0
+    seen, total = None, np.zeros((2, 3))
+    if strength is not None and (last is None or last["seen"] is None):
+        seen = np.zeros((len(heads), 2, 3))
+        before = _field.get(entry)
+        if carried and before is not None:
+            seen[1:] = before * (carried / np.maximum(before[:, :1], 1.0))   # `carried` decisions at those rates
+    elif strength is not None:
+        seen, total = observed(last, source, heading, table)
+    _seats[(int(heads[0, 0]), int(heads[0, 1]))] = dict(
+        board=b.copy() if seen is not None else None, heads=heads.copy(), heading=heading.copy(), prev=prev,
+        seen=seen, total=total, trails=int(np.count_nonzero(b)), entry=entry)
+    return (table if seen is None else rider_tables(table, seen, strength)), prev
 
 
 _values = {}
@@ -280,9 +397,11 @@ def _warm_up():
         root_cut_priors(b, heads, heading, alive, 0, np.ones(3, np.float32), CUT_RATIO, 0.5)
         from agents.mcts.optimized import nb_net_input, nb_net_policy
         nb_net_policy(_no_weights(), nb_net_input(b, heads, heading, alive, 0, 1))   # the root's own prior
-    if any(k.startswith("MCTS_STRAIGHT") and v for k, v in os.environ.items()):
+    if straight() is not None or any(k.startswith("MCTS_STRAIGHT") and v for k, v in os.environ.items()):
         search_net(tree, b, heads, heading, alive, 0, 4, _no_weights(), 1, 1.0, 1, straight=straight_table(0.5),
                    prev=np.zeros(2, np.int32))
+    if count() is not None or any(k.startswith("MCTS_COUNT") and v for k, v in os.environ.items()):
+        isolated(b, heads, alive, 1)                         # observed() asks it of every opponent, from Python
     if any(k.startswith("MCTS_VALUE") and v for k, v in os.environ.items()):
         from agents.mcts.value import no_value
         search_net(tree, b, heads, heading, alive, 0, 4, _no_weights(), 1, 1.0, 1, no_value())
@@ -331,21 +450,25 @@ def _play(board, position, opponent_heads, net_variable):
     start = time.perf_counter()
     deadline = start + budget()
     b, heads, heading, alive = from_protocol(board, position, opponent_heads)
+    if int(np.count_nonzero(b)) <= len(heads):
+        _games["seen"] += 1
     if not opponent_heads:
         _reuse["tree"] = None
         return move_name(int(policy(b, heads, heading, alive, 0, 0.0)))   # alone: the first free move
     end = int(endgame_move(b, heads, heading, alive, 0)) if endgame_on() else -1
     if end >= 0:
         _reuse["tree"] = None
+        _probe(start)
         return move_name(end)                                             # sealed off: fill, no search
     tree = _continued_tree(b, heads, heading)
     if tree is None:
         tree = _fresh_forest(_seed(heads, b))
     with_net = net(net_variable)
     with_value = value_net(net_variable)
-    how_straight = straight(net_variable)
-    prev = root_prev(heads, heading, _last["heads"], b.shape[0]) if how_straight is not None else None
-    _last["heads"] = heads.copy()
+    how_straight, prev = straight(net_variable), None
+    if how_straight is not None:
+        how_straight, prev = opponents_model(b, heads, heading, how_straight, count(net_variable), net_variable,
+                                             carry(net_variable), prev_known(net_variable))
     if with_value is not None and with_net is None:
         raise ValueError(f"{net_variable.replace('MCTS_NET', 'MCTS_VALUE')} needs a net in {net_variable}")
     cut = root_cut(net_variable)

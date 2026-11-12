@@ -1,0 +1,3 @@
+96 games, 723969 contested moves by MCTS seats
+ratio 0.5: fires on 405 moves (0.56 per 1000); sealed off within 30 turns after: 317; final place of those riders: mean 8.96
+ratio 0.7: fires on 468 moves (0.65 per 1000); sealed off within 30 turns after: 367; final place of those riders: mean 8.68

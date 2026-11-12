@@ -9,6 +9,7 @@ from tron.optimized._jit import njit, prange
 from tron.optimized.features import CHANNELS, nb_rider_window, nb_territory
 from tron.optimized.fill import nb_fill_move, nb_isolated
 from tron.optimized.rules import nb_step
+from agents.mcts.value import learned_value
 
 CHILD, VISITS, VALUE, META, RNG, PRIOR = range(6)
 NODES, ITERATIONS = 0, 1
@@ -70,7 +71,17 @@ def nb_opponent_moves(board, heads, heading, alive, me, rng, moves):
 
 
 @njit
-def nb_opponent_moves_net(board, heads, heading, alive, me, rng, moves, weights, crop, radius):
+def nb_wall_bucket(board, r, c, h):
+    """standard.wall_bucket(standard.wall_ahead(...)): the table's last axis for the free cells straight ahead."""
+    n = board.shape[0]
+    d = 0
+    while d < 9 and board[(r + DR[h] * (d + 1)) % n, (c + DC[h] * (d + 1)) % n] == 0:
+        d += 1
+    return 0 if d <= 1 else 1 if d == 2 else 2 if d <= 4 else 3 if d <= 8 else 4
+
+
+@njit
+def nb_opponent_moves_net(board, heads, heading, alive, me, rng, moves, weights, crop, radius, chosen, straight=None, prev=None):
     n = board.shape[0]
     free = np.empty(3, np.int64)
     for i in range(alive.shape[0]):
@@ -88,8 +99,8 @@ def nb_opponent_moves_net(board, heads, heading, alive, me, rng, moves, weights,
             continue
         dr = abs(heads[i, 0] - heads[me, 0])
         dc = abs(heads[i, 1] - heads[me, 1])
-        if max(min(dr, n - dr), min(dc, n - dc)) <= radius:
-            p, _ = nb_net_forward(weights, nb_net_input(board, heads, heading, alive, i, crop))
+        if chosen[i] or max(min(dr, n - dr), min(dc, n - dc)) <= radius:
+            p = nb_net_policy(weights, nb_net_input(board, heads, heading, alive, i, crop))
             total = 0.0
             for j in range(k):
                 total += np.float64(p[free[j]])
@@ -100,8 +111,53 @@ def nb_opponent_moves_net(board, heads, heading, alive, me, rng, moves, weights,
                 if x < 0:
                     moves[i] = free[j]
                     break
+        elif straight is not None and k > 1 and free[0] == 0:
+            row = prev[i] + (2 * i if straight.shape[0] > 2 else 0)
+            p = straight[row, k - 2, nb_wall_bucket(board, heads[i, 0], heads[i, 1], heading[i])]
+            if u < p:
+                moves[i] = 0
+            else:
+                moves[i] = free[1 + int((u - p) / (1.0 - p) * (k - 1))]
         else:
             moves[i] = free[int(u * k)]
+
+
+@njit
+def nb_nearest_reachable(board, heads, alive, me, k):
+    n = board.shape[0]
+    R = alive.shape[0]
+    dist = np.full((n, n), -1, np.int32)
+    q = np.empty(n * n, np.int32)
+    dist[heads[me, 0], heads[me, 1]] = 0
+    q[0] = heads[me, 0] * n + heads[me, 1]
+    first, tail = 0, 1
+    while first < tail:
+        r, c = q[first] // n, q[first] % n
+        first += 1
+        for d in range(4):
+            rr, cc = (r + DR[d]) % n, (c + DC[d]) % n
+            if board[rr, cc] == 0 and dist[rr, cc] < 0:
+                dist[rr, cc] = dist[r, c] + 1
+                q[tail] = rr * n + cc
+                tail += 1
+    steps = np.full(R, -1, np.int64)
+    for i in range(R):
+        if i == me or not alive[i]:
+            continue
+        for d in range(4):
+            v = dist[(heads[i, 0] + DR[d]) % n, (heads[i, 1] + DC[d]) % n]
+            if v >= 0 and (steps[i] < 0 or v + 1 < steps[i]):
+                steps[i] = v + 1
+    chosen = np.zeros(R, np.bool_)
+    for _ in range(k):
+        best = -1
+        for i in range(R):
+            if steps[i] >= 0 and not chosen[i] and (best < 0 or steps[i] < steps[best]):
+                best = i
+        if best < 0:
+            break
+        chosen[best] = True
+    return chosen
 
 
 @njit
@@ -183,7 +239,9 @@ def nb_search(tree, board, heads, heading, alive, me, iterations):
 
 
 @njit
-def nb_search_net(tree, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0):
+def nb_search_net(tree, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0, value_net=None,
+                  straight=None, prev=None):
+    """value_net (agents.mcts.value.load_value): leaves scored by the learned value instead of nb_leaf_value."""
     child, visits, value, meta, rng, prior = tree
     capacity = child.shape[0]
     R = alive.shape[0]
@@ -193,29 +251,41 @@ def nb_search_net(tree, board, heads, heading, alive, me, iterations, weights, c
     death = np.full(R, -1, np.int32)
     moves = np.zeros(R, np.int32)
     path = np.zeros(capacity + 1, np.int64)
+    chosen = np.zeros(R, np.bool_)
+    radius = opponents
+    if opponents < 0:
+        chosen = nb_nearest_reachable(board, heads, alive, me, -opponents)
+        radius = -1
+    root_prev = np.zeros(R, np.int32)
+    if prev is not None:
+        root_prev[:] = prev
+    pv = root_prev.copy()
     for _ in range(iterations):
         b[:] = board
         hd[:] = heads
         hg[:] = heading
         al[:] = alive
         death[:] = -1
+        pv[:] = root_prev
         turn, node, length = 0, 0, 1
         path[0] = 0
         v = 0.0
         while True:
             if puct > 0:
                 if prior[node, 0] < 0:
-                    p, _ = nb_net_forward(weights, nb_net_input(b, hd, hg, al, me, crop))
+                    p = nb_net_policy(weights, nb_net_input(b, hd, hg, al, me, crop))
                     prior[node] = p
                 a = nb_select_puct(child, visits, value, prior, node, puct)
             else:
                 a = nb_select(child, visits, value, node)
-            if opponents > 0:
-                nb_opponent_moves_net(b, hd, hg, al, me, rng, moves, weights, crop, opponents)
+            if opponents != 0 or straight is not None:
+                nb_opponent_moves_net(b, hd, hg, al, me, rng, moves, weights, crop, radius, chosen, straight, pv)
             else:
                 nb_opponent_moves(b, hd, hg, al, me, rng, moves)
             moves[me] = a
             turn = nb_step(b, hd, hg, al, death, turn, moves)
+            for i in range(R):
+                pv[i] = 0 if moves[i] == 0 else 1
             nxt = child[node, a]
             leaf = nxt < 0
             if leaf and meta[NODES] < capacity:
@@ -233,7 +303,10 @@ def nb_search_net(tree, board, heads, heading, alive, me, iterations, weights, c
                 v = 1.0
                 break
             if leaf:
-                v = nb_leaf_value(b, hd, al, alive, me, n0)
+                if value_net is None:
+                    v = nb_leaf_value(b, hd, al, alive, me, n0)
+                else:
+                    v = learned_value(b, hd, al, me, n0, value_net)
                 break
         for k in range(length):
             visits[path[k]] += 1
@@ -333,11 +406,12 @@ def nb_forest_search(forest, board, heads, heading, alive, me, iterations):
 
 
 @njit(parallel=True)
-def nb_forest_search_net(forest, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0):
+def nb_forest_search_net(forest, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0,
+                         value_net=None, straight=None, prev=None):
     child, visits, value, meta, rng, prior = forest
     for p in prange(child.shape[0]):
         nb_search_net((child[p], visits[p], value[p], meta[p], rng[p], prior[p]), board, heads, heading, alive,
-                      me, iterations, weights, crop, puct, opponents)
+                      me, iterations, weights, crop, puct, opponents, value_net, straight, prev)
 
 
 @njit
@@ -448,9 +522,26 @@ def nb_net_forward(weights, x):
 
 
 @njit
+def nb_net_policy(weights, x):
+    """nb_net_forward's move probabilities alone: what the search uses (priors, opponents' moves)."""
+    w0, b0, w1, b1, wp, bp, wv, bv = weights
+    h1 = np.maximum(_affine(x, w0, b0), np.float32(0))
+    h2 = np.maximum(_affine(h1, w1, b1), np.float32(0))
+    logits = _affine(h2, wp, bp)
+    p = np.exp(logits - logits.max())
+    p /= p.sum()
+    return p
+
+
+@njit
 def _affine(x, w, b):
+    """b + x @ w, row by row in input order (so the sums equal the readable twin's); an element loop, because
+    `out += x[k] * w[k]` builds a temporary array for every row."""
     out = b.copy()
+    m = out.shape[0]
     for k in range(x.shape[0]):
-        if x[k] != 0.0:
-            out += x[k] * w[k]
+        xk = x[k]
+        if xk != 0.0:
+            for j in range(m):
+                out[j] += xk * w[k, j]
     return out

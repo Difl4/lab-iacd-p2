@@ -141,7 +141,7 @@ def example():
                          turn: f"Turno {turn}, a posição medida. Cada procura, por semente: {said}. Na partida jogou "
                                f"{ {'F': 'frente', 'L': 'esquerda', 'R': 'direita'}[played] }.",
                          len(moves): f"Turno {len(moves)}: fim da partida."},
-                  caption=f"Semente {seed}, rider {me} ({key('us', 'azul')}; os outros cada um na sua cor; nesta partida todos procuram 800 iterações), do turno {turn - 15} ao fim da partida ({len(moves)}), janela de 48×48. "
+                  caption=f"Semente {seed}, rider {me} ({key('us', 'dourado')}; os outros cada um na sua cor; nesta partida todos procuram 800 iterações), do turno {turn - 15} ao fim da partida ({len(moves)}), janela de 48×48. "
                           f"A posição em que as procuras mais discordam entre as {len(knee)} medidas: um exemplo do que se "
                           f"mede, não uma prova de qual jogada é melhor.")
 

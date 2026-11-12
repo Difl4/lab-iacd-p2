@@ -1,0 +1,12 @@
+/home/tiago/lab-iacd-leaf/agents/mcts/train/train.py:178: RankWarning: Polyfit may be poorly conditioned
+  a, b = np.polyfit(train.territory, train.value, 1)
+           samples_train: 2013697
+            samples_test: 224819
+    policy_samples_train: 2013697
+     policy_samples_test: 224819
+                  params: 206724
+               value_mse: 0.0839
+      value_mse_constant: 0.0862
+     value_mse_territory: 0.0765
+             policy_top1: 0.8555
+  policy_top1_first_free: 0.7472

@@ -194,11 +194,11 @@ def trapper_section():
     _, h1, _, _ = state(ex["seed"], moves, s - 1)
     pocket = region_cells(ex["seed"], moves, s, me)
     plug = {"turn": s - 1, "short": "a passagem tapada", "bad": [head_cell(h1, j)], "area": pocket, "span": 1,
-            "label": f"o rider {j} (laranja) entra na única saída (vermelho) da bolsa onde está o rider {me} (a azul)"}
+            "label": f"o rider {j} (laranja) entra na única saída (vermelho) da bolsa onde está o rider {me} (a dourado)"}
     shut = {"turn": s, "short": "fechado", "area": pocket, "span": 60,
             "label": f"o rider {me} fica isolado: {ex['region']} células, mais ninguém entra"}
     anim = clip(ex["seed"], moves, me, s - 2, s - 30, len(moves), events=[plug, shut], notes=
-                {s - 30: f"O rider {me} (azul) ainda está ligado ao resto do tabuleiro.",
+                {s - 30: f"O rider {me} (dourado) ainda está ligado ao resto do tabuleiro.",
                  s - 2: f"Turno {s - 2}: o rider {j} (laranja) entra na passagem e tapa-a ({MOVE['FLR'.index(ex['moves'][0])]}).",
                  s: f"Turno {s}: o rider {me} fica isolado numa região de {ex['region']} células.",
                  len(moves): f"Turno {len(moves)}: fim da partida (lugar final do rider {me}: {final[me]:g} de 17)."},
@@ -247,7 +247,7 @@ def selfseal_section():
     pocket = {"turn": s, "short": "a bolsa", "area": region_cells(ex["seed"], moves, s, me), "span": ex["survived_after"] + 1,
               "label": f"a bolsa que escolheu: {ex['region']} células"}
     anim = clip(ex["seed"], moves, me, s - 1, s - 25, len(moves), events=[cut, pocket], notes=
-                {s - 25: f"O rider {me} (azul) ainda partilha o espaço com os vizinhos.",
+                {s - 25: f"O rider {me} (dourado) ainda partilha o espaço com os vizinhos.",
                  s - 1: f"Turno {s - 1}: joga {MOVE[int(played)]} e fecha-se a si próprio numa região de {ex['region']} células; "
                         f"{MOVE['FLR'.index(alt['move'])]} entrava numa zona de {alt['region']} células ainda aberta aos adversários.",
                  s + ex["survived_after"]: f"Turno {s + ex['survived_after']}: morre (lugar final {final[me]:g} de 17).",

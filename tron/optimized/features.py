@@ -22,6 +22,9 @@ def _neighbour(r, c, k, n):
     return r, (c - 1 if c > 0 else n - 1)
 
 
+nb_neighbour = _neighbour                    # the public name, for other packages' flood fills (agents.mcts.value)
+
+
 @njit
 def nb_space(board, r, c):
     n = board.shape[0]
@@ -50,42 +53,50 @@ def nb_space(board, r, c):
 def nb_territory(board, heads, alive):
     n = board.shape[0]
     R = alive.shape[0]
-    dist = np.full((n, n), -1, np.int32)
-    owner = np.full((n, n), -1, np.int32)
-    qr = np.empty(n * n + R, np.int32)
-    qc = np.empty(n * n + R, np.int32)
+    # Small types (dist < 2^15 up to a 181-cell side, owner < 128 riders), owner never cleared (read only where dist
+    # was set, which sets it too), walls marked in dist, counts during the fill: about 0.6x the time of the int32
+    # version with a separate board read and a counting pass (experiments/2026-11-10-leaf-value, 2,205 positions).
+    dist = np.empty((n, n), np.int16)           # -2 a wall, -1 not reached yet: one read per neighbour
+    for r in range(n):
+        for c in range(n):
+            dist[r, c] = -2 if board[r, c] else -1
+    owner = np.empty((n, n), np.int8)
+    qr = np.empty(n * n + R, np.int16)
+    qc = np.empty(n * n + R, np.int16)
+    counts = np.zeros(R, np.int32)
     tail = 0
     for i in range(R):
         if alive[i]:
             r, c = heads[i, 0], heads[i, 1]
-            dist[r, c] = 0
-            owner[r, c] = i if owner[r, c] == -1 else -2
+            if dist[r, c] != 0:                  # a head is a wall on the board
+                dist[r, c] = 0
+                owner[r, c] = i
+            else:                                # two heads on one cell
+                owner[r, c] = -2
             qr[tail] = r
             qc[tail] = c
             tail += 1
     head = 0
     while head < tail:
-        r, c = qr[head], qc[head]
+        r, c = np.int64(qr[head]), np.int64(qc[head])
         head += 1
         d = dist[r, c] + 1
         o = owner[r, c]
         for k in range(4):
             nr, nc = _neighbour(r, c, k, n)
-            if board[nr, nc]:
-                continue
-            if dist[nr, nc] == -1:
+            x = dist[nr, nc]
+            if x == -1:
                 dist[nr, nc] = d
                 owner[nr, nc] = o
+                if o >= 0:                       # counted as reached; a later tie at the same distance uncounts it
+                    counts[o] += 1
                 qr[tail] = nr
                 qc[tail] = nc
                 tail += 1
-            elif dist[nr, nc] == d and owner[nr, nc] != o:
+            elif x == d and owner[nr, nc] != o:
+                if owner[nr, nc] >= 0:
+                    counts[owner[nr, nc]] -= 1
                 owner[nr, nc] = -2
-    counts = np.zeros(R, np.int32)
-    for i in range(tail):                    # the queue holds every reached cell, once
-        r, c = qr[i], qc[i]
-        if dist[r, c] > 0 and owner[r, c] >= 0:
-            counts[owner[r, c]] += 1
     return counts
 
 

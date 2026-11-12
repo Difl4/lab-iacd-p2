@@ -20,18 +20,35 @@ resultados.
   × 400" (H3) +0,46 [−0,32; +1,25]. Só testou dividir o mesmo custo, não gastar mais.
 - **Mais procura dá alvos melhores** (300 posições da abertura, `experiments/2026-11-08-training-budget`): a
   concordância com o agente do torneio sobe de ~0,90 (1 600 iterações) para 0,938 (4 × 1 600) e 0,946 (8 × 1 600).
-- **Execução 3 (a decorrer):** "+ rótulos de fuga" (N1L) contra a mesma rede sem rótulos (N1R); provisório no
-  relatório.
+- **Execução 2 (30 partidas, só a parte do portátil; a do desktop ficou por correr):** contra "800 em todas as
+  jogadas" (A): "+ 25% tabuleiros alternativos" (AMIX) +0,07 [−1,19; +1,33], "riders fracos variáveis" (W)
+  −0,65 [−2,20; +0,90], `net1` +0,36 [−0,76; +1,48]. Nada se distingue.
+- **Execução 3 (terminada, 48 partidas):** "+ rótulos de fuga" (N1L) contra a mesma rede sem rótulos (N1R):
+  −0,24 [−1,08; +0,59].
+- **Execução 4 (terminada, 48 partidas: `net1`, N1R, N1L, N1LT × 4 + 1 `greedy_space`):**
 
-## Em fila (correm sozinhas, por esta ordem)
+  | contra | N1R | N1L | N1LT |
+  |---|---|---|---|
+  | `net1` | −0,36 [−1,29; +0,56] | +0,61 [−0,39; +1,61] | +0,10 [−0,89; +1,09] |
+  | N1R | — | +0,97 [+0,01; +1,93] | +0,46 [−0,50; +1,42] |
 
-1. **Execução 4:** `net1`, N1R, N1L e N1LT (+ exemplos de fecho) na mesma partida, 48 partidas. Decide a rede
-   geradora (`choose_generator.py`: a de maior média contra a `net1` com limite inferior > 0, senão a `net1`) e se
-   os rótulos entram no ciclo (N1L ou N1LT contra N1R, limite inferior > 0).
-2. **Fatorial**, gerado pela rede escolhida: "Mais partidas" (800 em todas, ~144 partidas) contra "Mais procura"
-   (40% das jogadas com 4 árvores × 1 600, as outras com 800), cada um com e sem 25% de tabuleiros alternativos
-   (pelo que cada um mediu de situações apertadas: 64² 40%, construtores quase fechado 20%, rastos reais 20%,
-   96² 20%). Quatro redes, a mesma regra.
+  23 jogadas acima de 1 s em 401 644.
+- **Decisões, pelas regras fixadas antes:**
+  - **Rede geradora: fica a `net1`** (nenhuma candidata com limite inferior > 0 contra ela).
+  - **Rótulos: não entram.** A regra junta as execuções 3 e 4: N1L contra N1R +0,36 [−0,27; +1,00] (96 partidas).
+    Só na execução 4 o limite inferior é > 0.
+  - **N1L contra a `net1`**, juntando as duas execuções (uma comparação que nenhuma regra fixou antes): +0,54
+    [−0,10; +1,18], 96 partidas. Talvez um pouco melhor, por confirmar numa execução própria.
+
+## Mudança de plano (2026-11-09)
+
+O torneio interno mostrou a rede 1 muito à frente da procura sem rede e as redes 2 e 3 sem diferença dela. A
+explicação mais provável (não medida) é que o valor das folhas da procura nunca aprende. Antes de fixar a receita:
+
+- **Os braços de "mais procura" saíram do fatorial:** o número de iterações não se decide aqui.
+- **Os tabuleiros alternativos ficam em espera**, para serem medidos com a procura que ficar.
+- **O valor aprendido nas folhas** testa-se em [`../2026-11-10-leaf-value`](../2026-11-10-leaf-value): prevê
+  melhor, mas não joga melhor com a `net1`; a seguir, uma rede treinada em partidas jogadas com ele.
 
 ## Ficheiros
 
@@ -75,7 +92,8 @@ Partidas emparelhadas (4 redes × 4 lugares + 1 `greedy_space`, ou 3 × 5 + 2):
 CODE=. PY=python NETS="a.npz|b.npz|c.npz|d.npz" REPS=4 OUT=pasta FIRST=SEMENTE COUNT=40 PAR=16 bash paired.sh
 ```
 
-Sementes: execução 1 9600000+, execução 2 9800000+, execução 3 9700000+, execução 4 9900000+. O fatorial:
+Sementes: execução 1 9600000+, execução 2 9800000+, execução 3 9700000+, execução 4 9900000+ (9900000–23 e
+9900100–23). O fatorial:
 "Mais procura" = `--caps 0.4 800 6400 6400 --caps-trees 4`; as variantes com `--size 64|96`,
 `--obstacles built:almost` e `--obstacles trails --obstacle-games PASTA`.
 - `python report.py` regenera o relatório.

@@ -1,0 +1,15 @@
+# laptop, the first 201 finished games of 300 (snapshot; the confirmation read); archive source opponent-model/arena800
+# paired_report.py <folder> --names play=radius7 play_b=wallblind play_c=nearest2 play_d=table play_e=nearest1+table --base radius7
+moves: 1522980, > 1 s: 19, max 1.456 s
+  mean rank greedy_space  15.03
+  mean rank nearest1+table   7.85
+  mean rank nearest2   8.25
+  mean rank radius7    8.95
+  mean rank table      7.83
+  mean rank wallblind   8.11
+difference vs radius7 (rank units, > 0 = better than radius7), 95% t-interval:
+  greedy_space -6.08 [-6.58, -5.58]  n=201
+  nearest1+table +1.10 [+0.56, +1.65]  n=201
+  nearest2 +0.71 [+0.17, +1.24]  n=201
+  table    +1.13 [+0.61, +1.64]  n=201
+  wallblind +0.85 [+0.31, +1.38]  n=201

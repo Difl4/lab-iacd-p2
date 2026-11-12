@@ -1,0 +1,23 @@
+# desktop, sessions of 16 games, the first 50 finished games (snapshot; interim read); archive source opponent-model/count16
+# paired_report.py <folder> --names play=radius7 play_b=table play_c=table+prev play_d=counting play_e=counting+carry --base table
+moves: 302872, > 1 s: 0, max 0.340 s
+  mean rank counting   7.96
+  mean rank counting+carry   8.19
+  mean rank greedy_space  15.36
+  mean rank mm_brs     9.21
+  mean rank mm_fill    9.41
+  mean rank mm_ordering   9.40
+  mean rank mm_paranoid_all   8.82
+  mean rank radius7    8.65
+  mean rank table      7.95
+  mean rank table+prev   8.24
+difference vs table (rank units, > 0 = better than table), 95% t-interval:
+  counting -0.01 [-1.33, +1.30]  n=50
+  counting+carry -0.24 [-1.68, +1.19]  n=50
+  greedy_space -7.42 [-8.62, -6.21]  n=50
+  mm_brs   -1.26 [-3.09, +0.56]  n=50
+  mm_fill  -1.47 [-2.88, -0.05]  n=50
+  mm_ordering -1.46 [-2.67, -0.24]  n=50
+  mm_paranoid_all -0.88 [-2.50, +0.75]  n=50
+  radius7  -0.71 [-2.08, +0.66]  n=50
+  table+prev -0.30 [-1.57, +0.97]  n=50

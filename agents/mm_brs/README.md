@@ -1,11 +1,10 @@
 
 # mm_brs (Best-Reply Search)
 
-Variante de pesquisa adversarial baseada em Schadd & Winands (2011) e Esser et al. (BRS+), construída sobre o `mm_ordering` e `mm_fill`.
+O BRS pesquisa todos os adversários vivos, ordenados por proximidade. No nó dos adversários, cada um experimenta individualmente as suas 3 jogadas enquanto os restantes executam um movimento seguro imediato (`first_safe_move`); escolhe-se o ramo de pior resultado para nós.
 
-**Conceito.** Em vez de expandir a combinação de jogadas de todos os adversários vivos (complexidade $3^k$), o `mm_brs` identifica a cada ronda o adversário vivo mais próximo (mais perigoso) e avalia apenas as 3 respostas desse adversário. Isto reduz dramaticamente o fator de ramificação e permite atingir profundidades superiores no tempo limite de 0,75 s.
+**Vantagens em relação ao `mm_paranoid_all`:**
 
-**Componentes Herdadas:**
-
-- **Endgame Fill (`mm_fill`):** Quando isolado, desativa a pesquisa e executa o preenchimento ideal.
-- **Move Ordering (`mm_ordering`):** Reutiliza a tabela `best_moves` para tentar primeiro as melhores jogadas encontradas na profundidade anterior.
+- **Redução do Fator de Ramificação:** Para $k$ adversários vivos, em vez de $3^k$ combinações conjuntas, explora até $3 \times k$ respostas por nó MIN. Isto permite atingir profundidades maiores dentro do tempo limite de 0,75 s.
+- **Evasão de Mortes Falsas:** Adversários não ativos no ramo usam `first_safe_move` em vez de avançarem cegamente contra paredes.
+- **Herança:** Mantém a tabela `best_moves` para ordenação de jogadas e o *solver* de enchimento (`nb_fill_move`) quando fica em área isolada.

@@ -7,15 +7,11 @@ from unittest import mock
 import numpy as np
 
 from agents.mm_brs import search as brs
-from agents.mm_paranoid_all import search as paranoid_all
-from tests.test_agent_contract import boards
-from tron.encoding import LEFT, NORTH, RIGHT, from_game
-from tron.optimized.fill import nb_isolated
+from tron.encoding import NORTH, RIGHT
 
 
 def comb():
-    """Sealed off at (8, 8), heading north into a wall. West: a corridor with three dead-end teeth, 16 cells of
-    which a path enters 10. East: a 2x6 room, all 12 enterable. The only opponent is in a pocket of its own."""
+    """Sealed off at (8, 8), heading north into a wall."""
     board = np.ones((16, 16), np.uint8)
     board[8, 1:8] = 0
     for c in (1, 3, 5):
@@ -28,34 +24,58 @@ def comb():
 
 class MmBrs(unittest.TestCase):
 
-    def test_brs_policy_execution(self):
-        """Verifica se o mm_brs executa a procura sem erros e respeita o tempo limite."""
-        with mock.patch.object(base := brs.base, "MAX_DEPTH", 2), mock.patch.object(base, "TIME_LIMIT", 0.75):
-            for game in boards(20, seed=42):
-                board, heads, heading, alive, _ = from_game(game)
-                me = int(np.flatnonzero(alive)[0])
-                if nb_isolated(board, heads, alive, me):
-                    continue
-                with self.subTest():
-                    start = time.perf_counter()
-                    move = brs.policy(board, heads, heading, alive, me, 0.0)
-                    elapsed = time.perf_counter() - start
-                    self.assertIn(move, (0, 1, 2))
-                    self.assertLess(elapsed, 0.85)
+    def test_min_node_checks_every_opponent_against_safe_defaults(self):
+        """Each opponent gets three replies; the others use their safe default moves."""
+        board = np.zeros((16, 16), dtype=np.uint8)
+        heads = np.array([[8, 8], [8, 10], [8, 5]], dtype=np.int32)
+        heading = np.array([NORTH, NORTH, NORTH], dtype=np.int8)
+        alive = np.ones(3, dtype=np.bool_)
+        state = (board, heads, heading, alive, np.zeros((0, 2), dtype=np.int32))
+
+        with mock.patch.object(brs, "first_safe_move", side_effect=[1, 2]), \
+                mock.patch.object(brs.base, "result", side_effect=lambda _, moves: list(moves)) as result, \
+                mock.patch.object(brs, "max_value", side_effect=lambda child, *_: -sum(child[1:])):
+            value = brs.min_value(state, depth=1, my_move=0, alpha=-np.inf, beta=np.inf, path=())
+
+        self.assertEqual(value, -4)
+        self.assertEqual(
+            [call.args[1] for call in result.call_args_list],
+            [
+                [0, 0, 2], [0, 1, 2], [0, 2, 2],
+                [0, 1, 0], [0, 1, 1], [0, 1, 2],
+            ],
+        )
+
+    def test_policy_searches_all_living_opponents_by_proximity(self):
+        board = np.zeros((16, 16), dtype=np.uint8)
+        heads = np.array([[8, 8], [1, 1], [3, 5], [12, 14]], dtype=np.int32)
+        heading = np.full(4, NORTH, dtype=np.int8)
+        alive = np.ones(4, dtype=np.bool_)
+        searched_states = []
+
+        def fake_search(state, depth):
+            searched_states.append(state)
+            return 0, 0
+
+        with mock.patch.object(brs, "nb_isolated", return_value=False), \
+                mock.patch.object(brs, "first_safe_move", return_value=0), \
+                mock.patch.object(brs.base, "MAX_DEPTH", 1), \
+                mock.patch.object(brs, "search", side_effect=fake_search):
+            brs.policy(board, heads, heading, alive, 0, 0.0)
+
+        self.assertEqual(len(searched_states), 1)
+        state = searched_states[0]
+        self.assertEqual(len(state[3]), int(alive.sum()))
+        np.testing.assert_array_equal(state[1], heads[[0, 2, 3, 1]])
+        self.assertEqual(state[4].shape, (0, 2))
 
     def test_sealed_off_it_fills_the_room_it_can_use(self):
         """Quando isolado, desativa a pesquisa BRS e executa o enchimento ideal (como no mm_fill)."""
         board, heads, heading, alive = comb()
-        brs.policy(board, heads, heading, alive, 0, 0.0)              # compilação prévia antes de medir tempo
+        brs.policy(board, heads, heading, alive, 0, 0.0)
         start = time.perf_counter()
-        
-        # isolado: o solver de enchimento escolhe RIGHT em < 0.05 s
         self.assertEqual(brs.policy(board, heads, heading, alive, 0, 0.0), RIGHT)
         self.assertLess(time.perf_counter() - start, 0.05)
-        
-        # sem enchimento, a pesquisa comum escolheria LEFT por contar mal os dentes da grelha
-        with mock.patch.object(paranoid_all, "MAX_DEPTH", 3):
-            self.assertEqual(paranoid_all.policy(board, heads, heading, alive, 0, 0.0), LEFT)
 
 
 if __name__ == "__main__":

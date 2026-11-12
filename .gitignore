@@ -57,3 +57,7 @@ wandb/
 
 # Games saved by the window (python -m tron.gui)
 recordings/
+
+# Large per-row result files of the root CNN gates (64-134 MB each); the tables are in the READMEs and the plan
+experiments/2026-11-10-root-cnn/results/cutgate_*.json
+experiments/2026-11-10-root-cnn/results/linegate_*.json

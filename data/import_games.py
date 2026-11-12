@@ -17,6 +17,7 @@ import datetime
 import glob
 import gzip
 import json
+import re
 import sys
 import zipfile
 from collections import Counter
@@ -102,20 +103,47 @@ def import_paired(rows, source, files, names, note, counts):
             counts[source] += 1
 
 
+HEADING = {"N": 0, "E": 1, "S": 2, "W": 3}
+MOVE = {"forward": 0, "left": 1, "right": 2}
+
+
+def parse_transcript(text):
+    """The staff's transcript: game number, board size, the teams in the table's order, their starts (row, col,
+    heading), ranks, max move times, and the moves (turn x seat, F/L/R = 0/1/2; a turn a team has no line for is
+    forward: it was dead). Two formats: until 10 Nov each result row ended "x,y H end"; from 11 Nov the territory and
+    start columns are gone and a START section lists "team x,y H" ((0,0) top-left, x rightwards = col, y down = row)."""
+    head = re.search(r"TRON game (\d+) \| seed (\d+) \| (\d+)x\d+", text)
+    teams, ranks, max_ms, starts = [], [], [], {}
+    for m in re.finditer(r"^\w/\w\s+(\S+)\s+([\d.]+)\s+(\d+)(?:\s+\d+)?\s+([\d.]+)\s+([\d.]+)\s+\d+\s+\d+\s+(?:(\d+),(\d+) ([NESW])\s+)?(.*)$",
+                         text, re.M):
+        teams.append(m.group(1))
+        ranks.append(float(m.group(2)))
+        max_ms.append(float(m.group(5)))
+        if m.group(6):
+            starts[m.group(1)] = (int(m.group(7)), int(m.group(6)), HEADING[m.group(8)])
+    if "START:" in text:
+        for m in re.finditer(r"^\s+(\S+)\s+(\d+),(\d+) ([NESW])\s*$", text.split("START:")[1].split("MOVES:")[0], re.M):
+            starts[m.group(1)] = (int(m.group(3)), int(m.group(2)), HEADING[m.group(4)])
+    missing = [t for t in teams if t not in starts]
+    if missing:
+        raise ValueError(f"no start position for {missing}")
+    moves = {}
+    for m in re.finditer(r"^\s*(\d+) (\S+)\s+(forward|left|right)\s+([\d.]+)", text.split("MOVES:")[1], re.M):
+        moves.setdefault(int(m.group(1)), {})[m.group(2)] = MOVE[m.group(3)]
+    turns = max(moves)
+    return dict(game=int(head.group(1)), seed=int(head.group(2)), size=int(head.group(3)), teams=teams,
+                starts=np.array([starts[t] for t in teams], np.int16), ranks=ranks, max_ms=max_ms,
+                moves=np.array([[moves.get(t, {}).get(team, 0) for team in teams] for t in range(1, turns + 1)], np.int8))
+
+
 def import_transcripts(rows, source, zips, counts):
-    sys.path.insert(0, str(REPO / "experiments" / "2026-11-09-weekly-run1"))
-    from report import parse
     for path in zips:
         with zipfile.ZipFile(path) as z:
             for name in sorted(n for n in z.namelist() if n.endswith(".txt")):
-                text = z.read(name).decode()
-                g = parse(text)
-                staff_seed = int(text.split("| seed ")[1].split()[0])
-                starts = np.array([[g["rows"][t]["row"], g["rows"][t]["col"], g["rows"][t]["heading"]] for t in g["teams"]], np.int16)
-                moves = np.array([[{"F": 0, "L": 1, "R": 2}.get(c, 0) for c in line] for line in g["moves"]], np.int8)
-                death, _ = replay(g["size"], starts, moves)
-                archive.add(g["size"], starts, archive.canonical_moves(moves, death), source, rows=rows, staff_seed=staff_seed,
-                            game=g["game"], seats=g["teams"], ranks=[float(g["rows"][t]["rank"]) for t in g["teams"]],
+                g = parse_transcript(z.read(name).decode())
+                death, _ = replay(g["size"], g["starts"], g["moves"])
+                archive.add(g["size"], g["starts"], archive.canonical_moves(g["moves"], death), source, rows=rows,
+                            staff_seed=g["seed"], game=g["game"], seats=g["teams"], ranks=g["ranks"],
                             date=day(path), settings="1 s per move, the staff's server")
                 counts[source] += 1
 

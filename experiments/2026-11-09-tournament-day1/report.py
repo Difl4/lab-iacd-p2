@@ -1,4 +1,4 @@
-"""Writes report.html: the staff's first weekly run (2026-11-09), the four games replayed from their transcripts.
+"""Writes report.html: the staff's tournament day 1 (2026-11-09), the four games replayed from their transcripts.
 
     python report.py        # reads proj2-transcripts-2026-11-09.zip and proj2-leaderboard-2026-11-09.xlsx (openpyxl)
 
@@ -26,10 +26,11 @@ HEADING = {"N": 0, "E": 1, "S": 2, "W": 3}
 def parse(text):
     head = re.search(r"TRON game (\d+) \| seed (\d+) \| (\d+)x\d+", text)
     teams, rows = [], {}
-    for m in re.finditer(r"^(\w)/\w\s+(\S+)\s+(\d+)\s+(\d+)\s+(\d+)\s+([\d.]+)\s+([\d.]+)\s+(\d+)\s+(\d+)\s+(\d+),(\d+) ([NESW])\s+(.*)$",
+    for m in re.finditer(r"^(\w)/\w\s+(\S+)\s+([\d.]+)\s+(\d+)\s+(\d+)\s+([\d.]+)\s+([\d.]+)\s+(\d+)\s+(\d+)\s+(\d+),(\d+) ([NESW])\s+(.*)$",
                          text, re.M):
         teams.append(m.group(2))
-        rows[m.group(2)] = {"rank": int(m.group(3)), "survived": int(m.group(4)), "territory": int(m.group(5)),
+        rank = float(m.group(3))                    # a tie shares the mean place: 5.5
+        rows[m.group(2)] = {"rank": int(rank) if rank.is_integer() else rank, "survived": int(m.group(4)), "territory": int(m.group(5)),
                             "avg_ms": float(m.group(6)), "max_ms": float(m.group(7)),
                             "row": int(m.group(11)), "col": int(m.group(10)), "heading": HEADING[m.group(12)],
                             "end": m.group(13).strip()}
@@ -39,7 +40,7 @@ def parse(text):
         moves.setdefault(t, {})[team] = "FLR"["forward left right".split().index(m.group(3))]
         times.setdefault(team, []).append((t, float(m.group(4))))
     turns = max(moves)
-    order = sorted(teams, key=TEAMS.index)
+    order = sorted(teams, key=lambda t: TEAMS.index(t) if t in TEAMS else len(TEAMS) + teams.index(t))   # later teams after
     lines = ["".join(moves.get(t, {}).get(team, "-") for team in order) for t in range(1, turns + 1)]
     return {"game": int(head.group(1)), "size": int(head.group(3)), "teams": order, "rows": rows,
             "moves": lines, "times": times}
@@ -142,7 +143,7 @@ def main():
     fill = "; ".join(f"partida {f['game']:02d}: {f['after']} jogadas em {f['cells']} células" for f in facts if not f["won"])
     assert all(f["fast"] == f["seal"] + 1 for f in facts)
     body = f"""
-<p class="lead">A primeira execução semanal da equipa docente: 4 partidas de 6 riders (uma equipa cada; as outras
+<p class="lead">O 1.º dia do torneio da equipa docente: 4 partidas de 6 riders (uma equipa cada; as outras
 equipas ainda não entraram), 128², 1 s por jogada. Ficámos em 1.º (lugar médio 2,00, 2 vitórias), com o MCTS e a
 <code>net1</code>. As partidas abaixo são as reais, refeitas a partir das transcrições da equipa docente.</p>
 
@@ -167,7 +168,7 @@ região ({fill}).</li>
 </ul>
 
 <h2>2. As quatro partidas</h2>
-<p>As nossas jogadas a azul. A nota por baixo de cada partida muda nos turnos que importam.</p>
+<p>As nossas jogadas a dourado. A nota por baixo de cada partida muda nos turnos que importam.</p>
 {"".join(sections)}
 
 <h2>3. Reproduzir</h2>
@@ -175,7 +176,7 @@ região ({fill}).</li>
 da equipa docente. <code>replay.py</code>: confirma que as mortes das transcrições se reproduzem lendo as posições
 como "coluna,linha". <code>python report.py</code> regenera esta página (e faz a mesma verificação).</li></ul>
 """
-    (HERE / "report.html").write_text(page("Execução semanal 1 (9 de novembro)", "4 partidas · 6 equipas · gerado por <code>report.py</code>", body))
+    (HERE / "report.html").write_text(page("Torneio, dia 1 (9 de novembro)", "4 partidas · 6 equipas · gerado por <code>report.py</code>", body))
     print(f"report.html: {(HERE / 'report.html').stat().st_size // 1024} KB")
 
 

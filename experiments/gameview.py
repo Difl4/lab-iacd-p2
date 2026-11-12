@@ -222,22 +222,22 @@ STYLE = """<style>
   :root {
     --bg: #fbfaf8; --fg: #1d1d1b; --muted: #5f5e5a; --line: #e3e1dc; --card: #ffffff; --accent: #2f6fd6;
     --do: #1f7a3d; --do-bg: #e5f4e4; --no: #a2322b; --no-bg: #fbebeb; --code-bg: #f0efec;
-    --trail: #b9b6ae; --free: #f1efea; --wall: #3c3c40; --us: #2f6fd6; --them: #e2543f; --ally: #2f9e5b;
-    --k1: #2f6fd6; --k2: #e07b39; --k3: #2f9e5b; --k4: #a24fc4; --k5: #8a8780;
+    --trail: #b9b6ae; --free: #f1efea; --wall: #3c3c40; --us: #c99a06; --them: #e2543f; --ally: #2f9e5b;
+    --k1: #2f6fd6; --k2: #138d90; --k3: #c43f8e; --k4: #8a4fc4; --k5: #7a4a2a;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
       --bg: #1b1b1a; --fg: #ecebe7; --muted: #a9a7a1; --line: #353431; --card: #232321; --accent: #7aa7f0;
       --do: #8fd19e; --do-bg: #1f3324; --no: #f0a39d; --no-bg: #3d2220; --code-bg: #2d2c2a;
-      --trail: #5a5955; --free: #2a2927; --wall: #9a9a9f; --us: #7aa7f0; --them: #f0866f; --ally: #7fd19a;
-      --k1: #7aa7f0; --k2: #f0a06a; --k3: #7fd19a; --k4: #c99be0; --k5: #b3b0a8;
+      --trail: #5a5955; --free: #2a2927; --wall: #9a9a9f; --us: #f2c230; --them: #f0866f; --ally: #7fd19a;
+      --k1: #7aa7f0; --k2: #5cc8c8; --k3: #f08cc0; --k4: #c99be0; --k5: #b07a55;
     }
   }
   :root[data-theme="dark"] {
     --bg: #1b1b1a; --fg: #ecebe7; --muted: #a9a7a1; --line: #353431; --card: #232321; --accent: #7aa7f0;
     --do: #8fd19e; --do-bg: #1f3324; --no: #f0a39d; --no-bg: #3d2220; --code-bg: #2d2c2a;
-    --trail: #5a5955; --free: #2a2927; --wall: #9a9a9f; --us: #7aa7f0; --them: #f0866f; --ally: #7fd19a;
-    --k1: #7aa7f0; --k2: #f0a06a; --k3: #7fd19a; --k4: #c99be0; --k5: #b3b0a8;
+    --trail: #5a5955; --free: #2a2927; --wall: #9a9a9f; --us: #f2c230; --them: #f0866f; --ally: #7fd19a;
+    --k1: #7aa7f0; --k2: #5cc8c8; --k3: #f08cc0; --k4: #c99be0; --k5: #b07a55;
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--fg);
@@ -307,10 +307,11 @@ def budgets_of(d):
 
 def rider_colours(budgets, fixed=None):
     """A colour for every rider: `fixed` {rider: name} first (e.g. {7: "us"}), then each other rider its own hue
-    (blues and oranges left to the fixed ones), strong riders (800+ iterations) saturated, weak ones pale."""
+    (oranges and golds left to the fixed ones, gold being ours; blues left to the area tint), strong riders (800+
+    iterations) saturated, weak ones pale."""
     fixed = dict(fixed or {})
     rest = [i for i in range(len(budgets)) if i not in fixed]
-    hues = [h for h in range(0, 360, 360 // max(1, len(rest)) or 1) if not (190 <= h <= 235 or 15 <= h <= 40)] or [0]
+    hues = [h for h in range(0, 360, 360 // max(1, len(rest)) or 1) if not (190 <= h <= 235 or 15 <= h <= 65)] or [0]
     out = {}
     for k, i in enumerate(rest):
         h = hues[k % len(hues)] + (k // len(hues)) * 7

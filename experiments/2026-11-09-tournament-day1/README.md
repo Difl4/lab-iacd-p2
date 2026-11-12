@@ -1,4 +1,4 @@
-# Execução semanal 1 (9 de novembro)
+# Torneio, dia 1 (9 de novembro)
 
 As quatro partidas refeitas e animadas: [`report.html`](report.html).
 

@@ -161,7 +161,7 @@ def test_each_opponents_history_is_the_moves_it_really_made():
     truth = {i: S.new_history(1) for i in range(5)}
     turned = 0
     for b, heads, heading, order, moves in calls:
-        hist = P.history_model(b, heads, heading)
+        hist, _ = P.history_model(b, heads, heading)
         for k in range(1, len(order)):
             np.testing.assert_array_equal(hist[k], truth[order[k]][0])
         turned += int((hist[1:, S.SIDE2] != 0).sum())
@@ -251,3 +251,87 @@ def test_the_wall_blind_table_reads_every_wall_as_open_road():
     np.testing.assert_array_equal(blind[7, 2, 0, 3], table[7, 5, 4, 4])         # straight free: all walls open
     np.testing.assert_array_equal(blind[6, 0, 1, 2], table[6, 0, 4, 4])         # straight blocked: that stays
     assert not np.array_equal(blind, table)
+
+
+def test_a_riders_shift_reweights_its_draws_in_the_tables_frame_and_the_twins_agree():
+    rng = np.random.default_rng(6)
+    checked = forced = 0
+    for board, heads, heading, alive, _ in _positions(30, seed=7):
+        table, hist = _random_table(rng), _random_history(rng, len(alive))
+        shift = rng.uniform(0.2, 5.0, size=(len(alive), 3))
+        ones = np.ones((len(alive), 3))
+        towards = np.tile([1e-9, 1e9, 1e-9], (len(alive), 1))     # the table's move 1: the side of the last turn
+        for i in np.flatnonzero(alive):
+            for u in rng.random(4):
+                a = S.ladder_move(board, heads, heading, i, hist, table, u, shift)
+                assert a == O.nb_ladder_move(board, heads, heading, i, hist, table, u, shift)
+                assert S.ladder_move(board, heads, heading, i, hist, table, u, ones) == \
+                    S.ladder_move(board, heads, heading, i, hist, table, u)
+                checked += a >= 0
+                side = 2 if hist[i, S.SIDE1] == 2 else 1
+                h = (heading[i] + S.TURN[side]) % 4
+                n = board.shape[0]
+                if a >= 0 and board[(heads[i, 0] + S.DR[h]) % n, (heads[i, 1] + S.DC[h]) % n] == 0:
+                    assert S.ladder_move(board, heads, heading, i, hist, table, u, towards) == side
+                    forced += 1
+    assert checked >= 200 and forced >= 60, (checked, forced)
+
+
+def test_each_opponent_is_counted_against_the_tables_prediction_where_it_had_a_choice():
+    from agents.mcts import play as P
+    board, heads, heading = _open()
+    table = np.zeros(S.LADDER_SHAPE)
+    table[..., :] = (0.5, 0.25, 0.25)
+    last = dict(board=board.copy(), heads=heads.copy(), heading=heading.copy(), hist=S.new_history(2),
+                obs=np.zeros((2, 3)), exp=np.zeros((2, 3)))
+    turned = heading.copy()
+    turned[1] = (heading[1] + S.TURN[1]) % 4                  # rider 1 turned left
+    moved = heads.copy()
+    moved[1] = ((heads[1, 0] + S.DR[turned[1]]) % 32, (heads[1, 1] + S.DC[turned[1]]) % 32)
+    moved[0] = ((heads[0, 0] + S.DR[heading[0]]) % 32, (heads[0, 1] + S.DC[heading[0]]) % 32)
+    obs, exp = P.ladder_counts(last, moved, turned, table)
+    np.testing.assert_allclose(obs[1], (0, 1, 0))
+    np.testing.assert_allclose(exp[1], (0.5, 0.25, 0.25))
+    shift = P.ladder_shift(obs, exp, 5.0)
+    assert shift[1, 1] > 1 > shift[1, 0] and shift[1, 1] > shift[1, 2]
+    np.testing.assert_allclose(shift[1], (5 / 5.5, 6 / 5.25, 5 / 5.25))
+    sealed = last["board"].copy()                                # rider 1 boxed in alone: not counted
+    for dr in range(-2, 3):
+        for dc in range(-2, 3):
+            if max(abs(dr), abs(dc)) == 2:
+                sealed[(heads[1, 0] + dr) % 32, (heads[1, 1] + dc) % 32] = 1
+    obs, exp = P.ladder_counts(dict(last, board=sealed), moved, turned, table)
+    assert obs[1].sum() == 0 and exp[1].sum() == 0
+
+
+def test_an_entry_counting_against_its_history_table_searches_with_the_shift_and_compiles_nothing(monkeypatch,
+                                                                                                    tmp_path):
+    import importlib
+    from agents.mcts import play as P
+    if not hasattr(P.search_net, "signatures"):
+        return
+    path = tmp_path / "ladder.npz"
+    np.savez_compressed(path, table=_random_table(np.random.default_rng(8)))
+    monkeypatch.setenv("MCTS_NET_B", "agents/mcts/weights/net0.npz")
+    monkeypatch.setenv("MCTS_LADDER_B", str(path))
+    monkeypatch.setenv("MCTS_LADDER_COUNT_B", "5")
+    monkeypatch.setenv("MCTS_ITERATIONS", "20")
+    P = importlib.reload(P)
+    assert P.ladder_count("MCTS_NET_B") == 5.0 and P.ladder_count() is None
+    seen = []
+    real = P.search_net
+
+    def spy(*a, **k):
+        seen.append(k.get("shift"))
+        return real(*a, **k)
+    game = TronGame(4, 64, seed=2)
+    dispatchers = {n: f for n, f in list(vars(O).items()) + list(vars(P).items()) if hasattr(f, "signatures")}
+    before = {n: len(f.signatures) for n, f in dispatchers.items()}
+    monkeypatch.setattr(P, "search_net", spy)
+    for _ in range(4):
+        P.play_b(*game.observation(0))
+        game.step({r.index: "forward" for r in game.alive})
+    assert {n: len(f.signatures) for n, f in dispatchers.items()} == before
+    assert all(s is not None and s.shape == (4, 3) for s in seen)
+    assert next(iter(P._seats.values()))["obs"][1:].sum() >= 3 * 2           # every opponent went straight, counted
+    assert (seen[-1][1:, 0] > seen[-1][1:, 1]).all()

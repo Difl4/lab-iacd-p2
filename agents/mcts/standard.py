@@ -235,9 +235,9 @@ def ladder_context(mask, wall, left, right, run, side1, side2, previous_run):
                       ladder_gap_bucket(run, previous_run))
 
 
-def ladder_move(board, heads, heading, i, hist, ladder, u):
-    """Rider i's move drawn with the uniform number u from the history table, among its free moves; -1 when it
-    has fewer than two (the caller's rule)."""
+def ladder_probs(board, heads, heading, i, hist, ladder):
+    """(legal-move mask, mirrored, the table's three weights in its frame) for rider i; None when it has fewer than
+    two free moves. The table's move j is the rider's move (0, 2, 1)[j] when mirrored, else j."""
     n = board.shape[0]
     mask = 0
     for m in range(3):
@@ -245,13 +245,25 @@ def ladder_move(board, heads, heading, i, hist, ladder, u):
         if board[(heads[i, 0] + DR[h]) % n, (heads[i, 1] + DC[h]) % n] == 0:
             mask |= 1 << m
     if mask in (0, 1, 2, 4):
-        return -1
+        return None
     wall = wall_ahead(board, heads[i, 0], heads[i, 1], heading[i]) if mask & 1 else 0
     left = wall_ahead(board, heads[i, 0], heads[i, 1], (heading[i] + TURN[1]) % 4)
     right = wall_ahead(board, heads[i, 0], heads[i, 1], (heading[i] + TURN[2]) % 4)
     mirrored, ctx = ladder_context(mask, wall, left, right, hist[i, RUN], hist[i, SIDE1], hist[i, SIDE2],
                                    hist[i, PREV_RUN])
-    p = ladder[ctx]
+    return mask, mirrored, ladder[ctx]
+
+
+def ladder_move(board, heads, heading, i, hist, ladder, u, shift=None):
+    """Rider i's move drawn with the uniform number u from the history table, among its free moves; -1 when it
+    has fewer than two (the caller's rule). shift[i]: what rider i is seen to do, as factors on the table's three
+    moves in its frame (play.ladder_shift)."""
+    found = ladder_probs(board, heads, heading, i, hist, ladder)
+    if found is None:
+        return -1
+    mask, mirrored, p = found
+    if shift is not None:
+        p = p * shift[i]
     order = (0, 2, 1) if mirrored else (0, 1, 2)       # the table's move j is the rider's move order[j]
     total = 0.0
     for j in range(3):
@@ -269,7 +281,7 @@ def ladder_move(board, heads, heading, i, hist, ladder, u):
 
 
 def opponent_moves_net(board, heads, heading, alive, me, rng, moves, weights, crop, radius, chosen, straight=None, prev=None,
-                       ladder=None, hist=None):
+                       ladder=None, hist=None, shift=None):
     """opponent_moves, except that an opponent that is `chosen`, or whose head is within `radius` cells of
     ours (torus, either axis), samples its move from the net's policy (net_input from its own view) among
     its free moves. The others, given a `straight` table, keep straight on with probability
@@ -301,7 +313,7 @@ def opponent_moves_net(board, heads, heading, alive, me, rng, moves, weights, cr
                     moves[i] = m
                     break
         elif ladder is not None and len(free) > 1:
-            moves[i] = ladder_move(board, heads, heading, i, hist, ladder, u)
+            moves[i] = ladder_move(board, heads, heading, i, hist, ladder, u, shift)
         elif straight is not None and len(free) > 1 and free[0] == 0:
             row = prev[i] + (2 * i if len(straight) > 2 else 0)
             p = straight[row, len(free) - 2, wall_bucket(wall_ahead(board, heads[i, 0], heads[i, 1], heading[i]))]
@@ -385,14 +397,15 @@ def search(tree, board, heads, heading, alive, me, iterations):
 
 
 def search_net(tree, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0, straight=None, prev=None,
-               ladder=None, hist=None):
+               ladder=None, hist=None, shift=None):
     """search, selecting by PUCT with the net's policy (load_net) as priors when puct > 0. A node's
     prior is the net on the first position the search walks through it in. opponents > 0: opponents
     within that many cells move by the net too (opponent_moves_net); opponents < 0: the -opponents
     nearest ones that can reach us at the root do (nearest_reachable), wherever the search takes us.
     straight: the other opponents' straight-on table (opponent_moves_net), prev their moves before the root
     (play.root_prev; unknown: straight), carried through the simulation. ladder: the history table instead, hist
-    every rider's history at the root (new_history, history_step), carried through the simulation likewise."""
+    every rider's history at the root (new_history, history_step), carried through the simulation likewise;
+    shift each rider's factors on the table (ladder_move)."""
     child, visits, value, meta, rng, prior = tree
     capacity = child.shape[0]
     R = len(alive)
@@ -427,7 +440,8 @@ def search_net(tree, board, heads, heading, alive, me, iterations, weights, crop
             else:
                 a = select(child, visits, value, node)
             if opponents != 0 or straight is not None or ladder is not None:
-                opponent_moves_net(b, hd, hg, al, me, rng, moves, weights, crop, radius, chosen, straight, pv, ladder, hs)
+                opponent_moves_net(b, hd, hg, al, me, rng, moves, weights, crop, radius, chosen, straight, pv, ladder, hs,
+                                   shift)
             else:
                 opponent_moves(b, hd, hg, al, me, rng, moves)
             moves[me] = a
@@ -550,10 +564,10 @@ def forest_search(forest, board, heads, heading, alive, me, iterations):
 
 
 def forest_search_net(forest, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0,
-                      straight=None, prev=None, ladder=None, hist=None):
+                      straight=None, prev=None, ladder=None, hist=None, shift=None):
     for p in range(forest[0].shape[0]):
         search_net(forest_tree(forest, p), board, heads, heading, alive, me, iterations, weights, crop, puct,
-                   opponents, straight, prev, ladder, hist)
+                   opponents, straight, prev, ladder, hist, shift)
 
 
 def forest_reroot(forest, move):

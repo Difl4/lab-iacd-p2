@@ -438,3 +438,32 @@ def test_two_generations_with_a_refitted_table_run_end_to_end_in_real_games(tmp_
             assert str(d["straight"]) == straight
     assert straight == str(root / "gen_002" / "straight.json")     # the second generation's table was refitted
     assert json.loads((root / "gen_002" / "gate.json").read_text())["games"] == TINY["eval_games"]
+
+
+# --- the warm start: a candidate continues the best net ----------------------------------------------
+
+@pytest.mark.parametrize("settings, expected", [(None, None), ({"opponents": 7}, None), ({"warm_start": 3e-4}, 3e-4)])
+def test_the_warm_start_comes_from_the_settings(tmp_path, settings, expected):
+    if settings is not None:
+        (tmp_path / "settings.json").write_text(json.dumps(settings))
+    assert L.warm_start(tmp_path) == expected
+
+
+@pytest.mark.parametrize("best, warm_lr, expected", [("", 3e-4, {}), ("best.npz", None, {}),
+                                                     ("best.npz", 3e-4, {"init": "best.npz", "lr": 3e-4})])
+def test_a_warm_candidate_starts_from_the_best_net_and_only_then(tmp_path, monkeypatch, best, warm_lr, expected):
+    seen = {}
+    real = L.T.fit
+    def fit(train, hidden, epochs, **kwargs):
+        seen.update(kwargs)
+        return real(train, hidden, epochs, policy_min_iterations=kwargs.get("policy_min_iterations", 0))
+    monkeypatch.setattr(L.T, "fit", fit)
+    monkeypatch.setattr(L, "gate", lambda *a, **k: {"mean": 0.0, "low": -1, "high": 1, "games": 2})
+    monkeypatch.setattr(L, "generate", lambda seeds, shards, *a, **k: real_generate(seeds, shards))
+    def real_generate(seeds, shards):
+        from agents.mcts.train.generate import generate
+        generate(seeds, shards, 1, riders=3, size=24, iterations=20, window=15)
+    L.run_generation(tmp_path, 1, best=best, seed_data=[], warm_lr=warm_lr, **TINY)
+    assert {k: v for k, v in seen.items() if k in ("init", "lr")} == expected
+    report = json.loads((tmp_path / "gen_001" / "train.json").read_text())
+    assert report["started_from"] == expected.get("init", "")

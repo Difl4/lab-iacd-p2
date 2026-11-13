@@ -37,6 +37,8 @@ net made. {"wall_blind_share": x}: that share of a generation's games plays with
 move (gen_<g>/raw.json; seats as the head-to-head gate's, or 8 pairs and one greedy_space). It decides nothing:
 it says whether the candidate itself got better (a gain with almost no search) apart from what the search adds,
 which is how a stalled loop is told from a net that learned and a search that hides it.
+{"warm_start": lr}: a candidate starts from the best net's weights (none yet: random) and trains at learning rate
+lr, so a small generation moves the best net instead of having to rebuild it from too few games.
 A candidate becomes best only when the 95% interval's lower bound of its paired gain is above --margin: a mean
 above it is not enough (gen 2 was promoted on +0.40 [-0.06, +0.86]).
 """
@@ -164,6 +166,13 @@ def train_window(root):
     return int(n) if n else None
 
 
+def warm_start(root):
+    """The learning rate of a candidate that starts from the best net, from root/settings.json's "warm_start"; None:
+    candidates start from random weights."""
+    lr = _settings(root).get("warm_start")
+    return float(lr) if lr else None
+
+
 def gate_settings(root):
     """(pairs, field) of the head-to-head gate from root/settings.json's "gate"; None: the greedy-field gate.
     field: a number of greedy_space riders, or a list of agent specs."""
@@ -234,7 +243,7 @@ def opponents_for(root, g, best, eval_games, size, eval_field, eval_iterations, 
 def run_generation(root, g, best, seed_data, games, riders, size, iterations, window, crop, hidden, epochs,
                    eval_games, eval_field, eval_iterations, eval_threads, workers, test_every, puct=1.0,
                    margin=0.0, opponents=0, budgets=None, policy_min_iterations=0, weak=None, head_to_head_gate=None, gate_options=None,
-                   train_generations=None, straight=None, wall_blind_share=0.0, raw_check=None):
+                   train_generations=None, straight=None, wall_blind_share=0.0, raw_check=None, warm_lr=None):
     root = Path(root)
     gen = root / f"gen_{g:03d}"
     seeds = game_seeds(g, games)
@@ -249,10 +258,13 @@ def run_generation(root, g, best, seed_data, games, riders, size, iterations, wi
         folders = [*([] if train_generations else seed_data),
                    *(root / f"gen_{k:03d}" / "games" for k in range(first, g + 1))]
         train, test = T.load([f for f in folders if Path(f).exists()], crop, test_every)
-        model = T.fit(train, tuple(hidden), epochs, policy_min_iterations=policy_min_iterations)
+        warm = warm_lr is not None and bool(best)
+        model = T.fit(train, tuple(hidden), epochs, policy_min_iterations=policy_min_iterations,
+                      **({"init": best, "lr": warm_lr} if warm else {}))
         scores = T.evaluate(model, train, test, policy_min_iterations)
         (gen / "train.json").write_text(json.dumps({**scores, "policy_min_iterations": policy_min_iterations,
-                                                    "train_generations": train_generations}))
+                                                    "train_generations": train_generations,
+                                                    "started_from": best if warm else "", "lr": warm_lr if warm else 1e-3}))
         tmp = gen / "candidate.tmp.npz"
         T.export(model.cpu(), crop, tmp)
         os.replace(tmp, candidate)
@@ -324,7 +336,7 @@ def main():
                                opponents, budgets, policy_min_iterations, weak, gate_settings(root),
                                train_generations=train_window(root), gate_options=gate_options(root),
                                straight=straight, wall_blind_share=wall_blind_share,
-                               raw_check=raw_check_settings(root))
+                               raw_check=raw_check_settings(root), warm_lr=warm_start(root))
         gate_report = json.loads((root / f"gen_{g:03d}" / "gate.json").read_text())
         print(f"generation {g}: candidate - best rank gain {gate_report['mean']:+.2f} "
               f"[{gate_report['low']:+.2f}, {gate_report['high']:+.2f}] over {gate_report['games']} games; "

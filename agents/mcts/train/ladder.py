@@ -35,6 +35,20 @@ def phase_bucket(turn):
     return 0 if turn < 100 else 1 if turn < 300 else 2 if turn < 600 else 3
 
 
+def _bucket(x, edges):
+    return sum(x >= e for e in edges)
+
+
+#: what the last rung splits by: functions of a decision row (game_decisions); only "turn" is unknown to play()
+PHASES = {
+    "turn": lambda row: phase_bucket(row[5]),
+    "riders alive": lambda row: _bucket(row[6][0], (7, 11, 15)),
+    "board filled": lambda row: _bucket(row[6][1], (0.05, 0.15, 0.30)),
+    "nearest head": lambda row: _bucket(row[6][2], (4, 8, 16)),
+    "crowding 7x7": lambda row: _bucket(row[6][3], (4, 9, 17)),
+}
+
+
 def rung_keys(ctx, phase=0):
     mask, w, rb, turned, before, gap = ctx
     return [(mask, w), (mask, w, int(rb == 0 and turned)), (mask, w, rb), (mask, w, rb, turned),
@@ -53,8 +67,9 @@ def decision(mask, wall, hist_row, move, turn=0):
 
 
 def game_decisions(job):
-    """A stored game's open decisions as (game id, legal mask, wall ahead, history row, move, turn); `skip` holds
-    the seats whose riders are not counted."""
+    """A stored game's open decisions as (game id, legal mask, wall ahead, history row, move, turn, situation);
+    situation = (riders alive, share of the board filled, steps to the nearest other head on the torus, filled cells
+    in the 7x7 square around the head). `skip` holds the seats whose riders are not counted."""
     gid, skip = job
     g = archive.load(gid)
     n = g["size"]
@@ -90,7 +105,15 @@ def game_decisions(job):
             while mask & 1 and wall < 9 and board[(heads[i, 0] + DR[heading[i]] * (wall + 1)) % n,
                                                   (heads[i, 1] + DC[heading[i]] * (wall + 1)) % n] == 0:
                 wall += 1
-            rows.append((gid, mask, wall, tuple(int(x) for x in hist[i]), int(moves[turn][i]), turn))
+            others = [j for j in np.flatnonzero(alive) if j != i]
+            dr = np.abs(heads[others, 0] - heads[i, 0])
+            dc = np.abs(heads[others, 1] - heads[i, 1])
+            nearest = int((np.minimum(dr, n - dr) + np.minimum(dc, n - dc)).min())
+            rr = (heads[i, 0] + np.arange(-3, 4)) % n
+            cc = (heads[i, 1] + np.arange(-3, 4)) % n
+            situation = (int(alive.sum()), float(np.count_nonzero(board)) / (n * n), nearest,
+                         int(np.count_nonzero(board[np.ix_(rr, cc)])))
+            rows.append((gid, mask, wall, tuple(int(x) for x in hist[i]), int(moves[turn][i]), turn, situation))
         for i in np.flatnonzero(alive):
             history_step(hist, i, int(moves[turn][i]))
         turn = nb_step(board, heads, heading, alive, death, turn, moves[turn])
@@ -111,11 +134,13 @@ class Ladder:
     """Counts per rung and context; a rung's distribution is smoothed towards the rung below (rung 0 towards
     uniform over the legal moves) with weight alpha."""
 
-    def __init__(self, rows, alpha=ALPHA):
+    def __init__(self, rows, alpha=ALPHA, phase="turn"):
         self.alpha = alpha
+        self.phase = PHASES[phase]
         self.counts = [collections.defaultdict(lambda: np.zeros(3)) for _ in RUNGS]
-        for _, mask, wall, hist_row, move, turn in rows:
-            ctx, mv, phase = decision(mask, wall, hist_row, move, turn)
+        for row in rows:
+            ctx, mv, _ = decision(*row[1:6])
+            phase = self.phase(row)
             flipped = (mirror_mask(ctx[0]),) + ctx[1:]
             for r, (key, other) in enumerate(zip(rung_keys(ctx, phase), rung_keys(flipped, phase))):
                 if r < SIDED or not ctx[3]:

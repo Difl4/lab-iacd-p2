@@ -16,15 +16,16 @@ import numpy as np
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[1]
 sys.path.insert(0, str(REPO))
-from agents.mcts.train.ladder import ALPHA, RUNGS, Ladder, collect, decision, legal  # noqa: E402
+from agents.mcts.train.ladder import ALPHA, PHASES, RUNGS, Ladder, collect, decision, legal  # noqa: E402
 
 
 def scores(ladder, rows):
     """Per test decision: each rung's log-likelihood of the move played, and today's table's."""
     out, today = [], []
-    for _, mask, wall, hist_row, move, turn in rows:
-        ctx, mv, phase = decision(mask, wall, hist_row, move, turn)
-        probs = ladder.distributions(ctx, phase)
+    for row in rows:
+        _, mask, wall, hist_row, move, turn, _ = row
+        ctx, mv, _ = decision(mask, wall, hist_row, move, turn)
+        probs = ladder.distributions(ctx, ladder.phase(row))
         out.append([math.log(max(p[mv], 1e-12)) for p in probs])
         straight = probs[1][0]
         turns = len([m for m in legal(mask) if m != 0])
@@ -55,6 +56,7 @@ def main():
     train, ntr = collect(set(args.train), args.skip_team, args.jobs)
     test, nte = collect(set(args.test), args.skip_team, args.jobs)
     ll, today = scores(Ladder(train, args.alpha), test)
+    last = {name: scores(Ladder(train, args.alpha, name), test)[0][:, -1] for name in PHASES}
     ids = [row[0] for row in test]
     print(f"train {' '.join(args.train)}: {ntr} games, {len(train)} open decisions")
     print(f"test  {' '.join(args.test)}: {nte} games, {len(test)} open decisions; smoothing weight {args.alpha}")
@@ -70,6 +72,10 @@ def main():
     for r in (len(RUNGS) - 2, len(RUNGS) - 1):
         m, lo, hi = by_game_interval(ids, ll[:, r] - today)
         print(f"  {RUNGS[r]!r} vs today: {m:+.4f} [{lo:+.4f}, {hi:+.4f}]")
+    print("the last rung split by other measures of the game's state instead of the turn (gain over the rung above):")
+    for name, x in last.items():
+        m, lo, hi = by_game_interval(ids, x - ll[:, -2])
+        print(f"  + {name:50s} {x.mean():.4f}   {m:+.4f} [{lo:+.4f}, {hi:+.4f}]")
 
 
 if __name__ == "__main__":

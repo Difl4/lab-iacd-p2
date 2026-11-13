@@ -124,8 +124,8 @@ def test_the_twins_search_alike_with_the_table_and_it_changes_the_search():
     assert looked >= 8
 
 
-def _row(mask, hist_row, move):
-    return ("g", mask, 9, hist_row, move, 0)
+def _row(mask, hist_row, move, situation=(17, 0.0, 99, 1)):
+    return ("g", mask, 9, hist_row, move, 0, situation)
 
 
 def test_rungs_without_the_side_are_symmetric_and_the_sided_ones_learn_boxes():

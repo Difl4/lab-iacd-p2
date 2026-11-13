@@ -23,7 +23,7 @@ counting as s decisions (standard.rider_tables; each entry its own: MCTS_COUNT_B
 DEFAULT_COUNT). MCTS_CARRY=w starts every opponent of a later game with w decisions at the rates seen in this
 process's earlier games; MCTS_PREV=0 forgets the opponents' previous move at the root (an ablation). Unset, play() with its default net uses DEFAULT_STRAIGHT; set empty, or unset for any other entry or net: any
 free move alike. Each entry its own: MCTS_STRAIGHT_B, ...; it needs a net.
-MCTS_LADDER names a history table file (agents.mcts.train.ladder, a .npy of standard.LADDER_SHAPE): the opponents
+MCTS_LADDER names a history table file (agents.mcts.train.ladder: an .npz holding `table`, or an .npy; standard.LADDER_SHAPE): the opponents
 the net does not move then draw left, straight or right by their legal moves, the wall ahead and their own recent
 moves (run length, the sides of their last two turns, the run before; experiments/2026-11-13-opponent-history),
 each opponent's history followed from call to call (root_history); it replaces MCTS_STRAIGHT and its counting.
@@ -194,7 +194,8 @@ def ladder(net_variable="MCTS_NET"):
     if not path:
         return None
     if path not in _ladders:
-        table = np.ascontiguousarray(np.load(path), np.float64)
+        loaded = np.load(path)
+        table = np.ascontiguousarray(loaded["table"] if path.endswith(".npz") else loaded, np.float64)
         if table.shape != LADDER_SHAPE:
             raise ValueError(f"{path}: shape {table.shape}, not {LADDER_SHAPE}")
         _ladders[path] = table

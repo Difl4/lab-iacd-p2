@@ -182,6 +182,9 @@ def test_an_entry_with_a_history_table_searches_with_it_and_compiles_nothing_in_
     monkeypatch.setenv("MCTS_ITERATIONS", "20")
     P = importlib.reload(P)
     assert P.ladder("MCTS_NET_B").shape == S.LADDER_SHAPE and P.ladder() is None
+    np.savez_compressed(tmp_path / "ladder.npz", table=np.load(path))
+    monkeypatch.setenv("MCTS_LADDER_C", str(tmp_path / "ladder.npz"))
+    np.testing.assert_array_equal(P.ladder("MCTS_NET_C"), P.ladder("MCTS_NET_B"))
     game = TronGame(4, 64, seed=2)
     dispatchers = {n: f for n, f in list(vars(O).items()) + list(vars(P).items()) if hasattr(f, "signatures")}
     before = {n: len(f.signatures) for n, f in dispatchers.items()}

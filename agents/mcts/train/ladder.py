@@ -3,8 +3,8 @@ on stored games: counts of the moves riders played in each context, every rung f
 below it where its context was seen rarely (experiments/2026-11-13-opponent-history scores the rungs).
 
     python -m agents.mcts.train.ladder --sources weekly/2026-11-09 weekly/2026-11-10 --skip-team the-gummy-bears \\
-        --rungs 2 5 --out agents/mcts/weights/ladder_staff     # -> ladder_staff_r2.npy, ladder_staff_r5.npy
-    (--sides: every rung after the first also knows the walls to the left and right: ladder_staff_sides_r2.npy, ...)
+        --rungs 2 5 --out agents/mcts/weights/ladder_staff     # -> ladder_staff_r2.npz, ladder_staff_r5.npz
+    (--sides: every rung after the first also knows the walls to the left and right: ladder_staff_sides_r2.npz, ...)
 
 Only open-game decisions count: a rider alive, not yet sealed off from every other rider, with two free moves or
 more. Before the rider's first turn, and on the rungs that do not know its last turn, left and right are pooled
@@ -233,15 +233,15 @@ def main():
     ap.add_argument("--alpha", type=float, default=ALPHA)
     ap.add_argument("--sides", action="store_true", help="the walls to the left and right in every rung after the first")
     ap.add_argument("--jobs", type=int, default=8)
-    ap.add_argument("--out", required=True, help="path prefix: <out>_r<rung>.npy")
+    ap.add_argument("--out", required=True, help="path prefix: <out>_r<rung>.npz")
     args = ap.parse_args()
     rows, games = collect(set(args.sources), args.skip_team, args.jobs)
     ladder = Ladder(rows, args.alpha, sides=args.sides)
     out = args.out + ("_sides" if args.sides else "")
     print(f"{games} games, {len(rows)} open decisions")
     for rung in args.rungs:
-        np.save(f"{out}_r{rung}.npy", ladder.table(rung))
-        print(f"  -> {out}_r{rung}.npy (rung {rung}: {ladder.names[rung]})")
+        np.savez_compressed(f"{out}_r{rung}.npz", table=ladder.table(rung))
+        print(f"  -> {out}_r{rung}.npz (rung {rung}: {ladder.names[rung]})")
 
 
 if __name__ == "__main__":

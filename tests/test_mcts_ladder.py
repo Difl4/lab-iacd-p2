@@ -81,8 +81,8 @@ def test_the_fit_and_the_search_read_the_same_context():
     checked = 0
     for _ in range(200):
         hist = _random_history(rng, 2)
-        wall = S.wall_ahead(board, heads[0, 0], heads[0, 1], heading[0])
-        ctx, mv, _ = L.decision(7, wall, tuple(int(x) for x in hist[0]), 2)
+        wall, left, right = (S.wall_ahead(board, heads[0, 0], heads[0, 1], (heading[0] + S.TURN[m]) % 4) for m in range(3))
+        ctx, mv, _ = L.decision(7, wall, tuple(int(x) for x in hist[0]), 2, left=left, right=right)
         table = np.zeros(S.LADDER_SHAPE)
         table[..., 0] = 1.0                        # everywhere else: straight
         table[ctx] = (0.0, 0.0, 0.0)
@@ -194,3 +194,36 @@ def test_an_entry_with_a_history_table_searches_with_it_and_compiles_nothing_in_
     P._ladders.clear()
     with pytest.raises(ValueError):
         P.ladder("MCTS_NET_B")
+
+
+def test_the_walls_to_each_side_are_read_in_the_riders_frame():
+    """A wall three cells to the rider's right: right side 2 free cells, left side open; a rider whose last turn
+    was right reads them swapped (its frame's left is its right)."""
+    from tron.encoding import DC, DR, TURN
+    board, heads, heading = _open()
+    h = (int(heading[0]) + int(TURN[2])) % 4
+    board[(heads[0, 0] + DR[h] * 3) % 32, (heads[0, 1] + DC[h] * 3) % 32] = 1
+    for side1, frame_sides, expected in ((0, (4, 1), 1), (2, (1, 4), 2)):
+        hist = S.new_history(2)
+        if side1:
+            S.history_step(hist, 0, side1)
+        table = np.zeros(S.LADDER_SHAPE)
+        table[..., 0] = 1.0
+        table[:, :, frame_sides[0], frame_sides[1]] = (0.0, 1.0, 0.0)   # here: the frame's left
+        for move in (S.ladder_move, O.nb_ladder_move):
+            assert move(board, heads, heading, 0, hist, table, 0.5) == expected
+
+
+def test_a_ladder_with_side_walls_learns_them_and_one_without_ignores_them():
+    near_right = (17, 0.0, 99, 1, 9, 1)            # a wall right beside it on the right
+    rows = [_row(7, (0, 0, 0, -1), 1, near_right)] * 80 + [_row(7, (0, 0, 0, -1), 0)] * 80
+    with_sides = L.Ladder(rows, alpha=1.0, sides=True)
+    ctx_near, _, _ = L.decision(7, 9, (0, 0, 0, -1), 0, left=9, right=1)
+    ctx_open, _, _ = L.decision(7, 9, (0, 0, 0, -1), 0)
+    assert with_sides.names[1] == L.SIDE_WALLS and len(with_sides.names) == len(L.RUNGS) + 1
+    assert with_sides.distributions(ctx_near)[-2][1] > 0.6     # turns away from the wall
+    assert with_sides.distributions(ctx_open)[-2][0] > 0.6     # goes straight in the open
+    without = L.Ladder(rows, alpha=1.0).table(L.TABLE_RUNGS - 1)
+    np.testing.assert_array_equal(without[7, 5, 0, 0], without[7, 5, 4, 4])
+    with pytest.raises(ValueError):
+        with_sides.table(with_sides.table_rungs)

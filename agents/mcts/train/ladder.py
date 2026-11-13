@@ -4,6 +4,7 @@ below it where its context was seen rarely (experiments/2026-11-13-opponent-hist
 
     python -m agents.mcts.train.ladder --sources weekly/2026-11-09 weekly/2026-11-10 --skip-team the-gummy-bears \\
         --rungs 2 5 --out agents/mcts/weights/ladder_staff     # -> ladder_staff_r2.npy, ladder_staff_r5.npy
+    (--sides: every rung after the first also knows the walls to the left and right: ladder_staff_sides_r2.npy, ...)
 
 Only open-game decisions count: a rider alive, not yet sealed off from every other rider, with two free moves or
 more. Before the rider's first turn, and on the rungs that do not know its last turn, left and right are pooled
@@ -25,8 +26,9 @@ from tron.optimized.rules import nb_step
 
 RUNGS = ("legal moves + wall ahead", "+ previous move", "+ straights in a row", "+ side of the last turn",
          "+ side of the turn before", "+ run against the run before", "+ game phase")
+SIDE_WALLS = "+ walls left and right"
 TABLE_RUNGS = 6          # the search does not know the game's turn: the phase rung is scored, never exported
-SIDED = 3                # rungs from this one on know the side of the last turn
+SIDED = 3                # rungs from this one on know the side of the last turn (one later with side walls)
 ALPHA = 50.0             # experiments/2026-11-13-opponent-history: 5, 50 and 500 compared
 MIRROR_MOVE = (0, 2, 1)
 
@@ -60,20 +62,34 @@ PHASES = {
 }
 
 
-def rung_keys(ctx, phase=0):
-    mask, w, rb, turned, before, gap = ctx
-    return [(mask, w), (mask, w, int(rb == 0 and turned)), (mask, w, rb), (mask, w, rb, turned),
-            (mask, w, rb, turned, before), (mask, w, rb, turned, before, gap),
-            (mask, w, rb, turned, before, gap, phase)]
+def rung_names(sides=False):
+    return RUNGS[:1] + ((SIDE_WALLS,) if sides else ()) + RUNGS[1:]
+
+
+def rung_keys(ctx, phase=0, sides=False):
+    """Each rung's context; with `sides` the walls to the left and right come right after the wall ahead (where
+    they predicted our own riders best: experiments/2026-11-13-opponent-history) and stay in every finer rung."""
+    mask, w, sl, sr, rb, turned, before, gap = ctx
+    base = (mask, w, sl, sr) if sides else (mask, w)
+    return [(mask, w)] + ([base] if sides else []) + [
+        base + (int(rb == 0 and turned),), base + (rb,), base + (rb, turned), base + (rb, turned, before),
+        base + (rb, turned, before, gap), base + (rb, turned, before, gap, phase)]
+
+
+def flipped(ctx):
+    """The context of the decision's mirror image: left and right swapped."""
+    mask, w, sl, sr = ctx[:4]
+    return (mirror_mask(mask), w, sr, sl) + ctx[4:]
 
 
 def legal(mask):
     return [m for m in range(3) if mask >> m & 1]
 
 
-def decision(mask, wall, hist_row, move, turn=0):
-    """(table context, the move in the table's frame, phase) of one decision."""
-    mirrored, ctx = ladder_context(mask, wall, *hist_row)
+def decision(mask, wall, hist_row, move, turn=0, left=9, right=9):
+    """(table context, the move in the table's frame, phase) of one decision; left and right: free cells to the
+    rider's sides before a wall (at most 9 counted)."""
+    mirrored, ctx = ladder_context(mask, wall, left, right, *hist_row)
     return ctx, MIRROR_MOVE[move] if mirrored else move, phase_bucket(turn)
 
 
@@ -150,18 +166,23 @@ def collect(sources, skip_team="", jobs=8):
 
 class Ladder:
     """Counts per rung and context; a rung's distribution is smoothed towards the rung below (rung 0 towards
-    uniform over the legal moves) with weight alpha."""
+    uniform over the legal moves) with weight alpha. sides: the rungs after the first know the walls to the left
+    and right (rung_keys), one rung more."""
 
-    def __init__(self, rows, alpha=ALPHA, phase="turn"):
+    def __init__(self, rows, alpha=ALPHA, phase="turn", sides=False):
         self.alpha = alpha
         self.phase = PHASES[phase]
-        self.counts = [collections.defaultdict(lambda: np.zeros(3)) for _ in RUNGS]
+        self.sides = sides
+        self.names = rung_names(sides)
+        self.sided = SIDED + int(sides)
+        self.table_rungs = TABLE_RUNGS + int(sides)
+        self.counts = [collections.defaultdict(lambda: np.zeros(3)) for _ in self.names]
         for row in rows:
-            ctx, mv, _ = decision(*row[1:6])
-            flipped = (mirror_mask(ctx[0]),) + ctx[1:]
-            for r, (key, other) in enumerate(zip(rung_keys(ctx, self.phase(row, False)),
-                                                 rung_keys(flipped, self.phase(row, True)))):
-                if r < SIDED or not ctx[3]:
+            ctx, mv, _ = decision(*row[1:6], left=row[6][4], right=row[6][5])
+            keys = rung_keys(ctx, self.phase(row, False), sides)
+            others = rung_keys(flipped(ctx), self.phase(row, True), sides)
+            for r, (key, other) in enumerate(zip(keys, others)):
+                if r < self.sided or not ctx[5]:
                     self.counts[r][key][mv] += 0.5
                     self.counts[r][other][MIRROR_MOVE[mv]] += 0.5
                 else:
@@ -173,7 +194,7 @@ class Ladder:
         parent = np.zeros(3)
         parent[ok] = 1 / len(ok)
         out = []
-        for r, key in enumerate(rung_keys(ctx, phase)):
+        for r, key in enumerate(rung_keys(ctx, phase, self.sides)):
             c = self.counts[r].get(key)
             p = np.zeros(3)
             if c is None:
@@ -185,14 +206,22 @@ class Ladder:
         return out
 
     def table(self, rung):
-        """The search's table (LADDER_SHAPE) at this rung (< TABLE_RUNGS); contexts that cannot occur (fewer than
-        two legal moves) stay zero."""
-        if not 0 <= rung < TABLE_RUNGS:
-            raise ValueError(f"rung {rung}: the table holds rungs 0 to {TABLE_RUNGS - 1}")
+        """The search's table (LADDER_SHAPE) at this rung (< table_rungs); contexts that cannot occur (fewer than
+        two legal moves) stay zero. Without sides the side-wall axes repeat one another."""
+        if not 0 <= rung < self.table_rungs:
+            raise ValueError(f"rung {rung}: the table holds rungs 0 to {self.table_rungs - 1}")
         out = np.zeros(LADDER_SHAPE)
-        for ctx in itertools.product(*(range(s) for s in LADDER_SHAPE[:-1])):
-            if len(legal(ctx[0])) >= 2:
-                out[ctx] = self.distributions(ctx)[rung]
+        side_axes = [range(s) for s in LADDER_SHAPE[2:4]] if self.sides else [range(1), range(1)]
+        rest = [range(s) for s in LADDER_SHAPE[4:-1]]
+        for mask, w, *more in itertools.product(range(8), range(LADDER_SHAPE[1]), *side_axes, *rest):
+            if len(legal(mask)) < 2:
+                continue
+            ctx = (mask, w, *more)
+            p = self.distributions(ctx)[rung]
+            if self.sides:
+                out[ctx] = p
+            else:
+                out[(mask, w, slice(None), slice(None), *more[2:])] = p
         return out
 
 
@@ -202,15 +231,17 @@ def main():
     ap.add_argument("--skip-team", default="", help="a team whose riders are not counted (ourselves)")
     ap.add_argument("--rungs", type=int, nargs="+", default=[TABLE_RUNGS - 1], help="one table per rung, one fit")
     ap.add_argument("--alpha", type=float, default=ALPHA)
+    ap.add_argument("--sides", action="store_true", help="the walls to the left and right in every rung after the first")
     ap.add_argument("--jobs", type=int, default=8)
     ap.add_argument("--out", required=True, help="path prefix: <out>_r<rung>.npy")
     args = ap.parse_args()
     rows, games = collect(set(args.sources), args.skip_team, args.jobs)
-    ladder = Ladder(rows, args.alpha)
+    ladder = Ladder(rows, args.alpha, sides=args.sides)
+    out = args.out + ("_sides" if args.sides else "")
     print(f"{games} games, {len(rows)} open decisions")
     for rung in args.rungs:
-        np.save(f"{args.out}_r{rung}.npy", ladder.table(rung))
-        print(f"  -> {args.out}_r{rung}.npy (rung {rung}: {RUNGS[rung]})")
+        np.save(f"{out}_r{rung}.npy", ladder.table(rung))
+        print(f"  -> {out}_r{rung}.npy (rung {rung}: {ladder.names[rung]})")
 
 
 if __name__ == "__main__":

@@ -109,6 +109,13 @@ def nb_ladder_move(board, heads, heading, i, hist, ladder, u):
                               (heads[i, 1] + DC[heading[i]] * (d + 1)) % n] == 0:
             d += 1
     w = 0 if d == 0 else 1 if d == 1 else 2 if d == 2 else 3 if d <= 4 else 4 if d <= 8 else 5
+    sides = np.zeros(2, np.int64)
+    for k in range(2):
+        h = (heading[i] + TURN[k + 1]) % 4
+        e = 0
+        while e < 9 and board[(heads[i, 0] + DR[h] * (e + 1)) % n, (heads[i, 1] + DC[h] * (e + 1)) % n] == 0:
+            e += 1
+        sides[k] = 0 if e <= 1 else 1 if e == 2 else 2 if e <= 4 else 3 if e <= 8 else 4
     run, side1, side2, prun = hist[i, 0], hist[i, 1], hist[i, 2], hist[i, 3]
     rb = 0 if run == 0 else 1 if run == 1 else 2 if run == 2 else 3 if run <= 4 else 4 if run <= 8 else 5 if run <= 16 else 6
     before = 0 if side2 == 0 else 1 if side2 == side1 else 2
@@ -121,9 +128,10 @@ def nb_ladder_move(board, heads, heading, i, hist, ladder, u):
     key = (mask & 1) | (right << 1) | (left << 2) if mirrored else mask
     o1, o2 = (2, 1) if mirrored else (1, 2)
     turned = 1 if side1 != 0 else 0
-    p0 = ladder[key, w, rb, turned, before, gap, 0]
-    p1 = ladder[key, w, rb, turned, before, gap, 1]
-    p2 = ladder[key, w, rb, turned, before, gap, 2]
+    sl, sr = (sides[1], sides[0]) if mirrored else (sides[0], sides[1])
+    p0 = ladder[key, w, sl, sr, rb, turned, before, gap, 0]
+    p1 = ladder[key, w, sl, sr, rb, turned, before, gap, 1]
+    p2 = ladder[key, w, sl, sr, rb, turned, before, gap, 2]
     total = 0.0
     if mask & 1:
         total += p0

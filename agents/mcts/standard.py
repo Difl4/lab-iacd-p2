@@ -158,10 +158,11 @@ def wall_bucket(d):
 
 
 # The history table (experiments/2026-11-13-opponent-history): a rider's move distribution by its legal moves, the
-# wall ahead and its own recent moves, in a frame mirrored so that its last turn was to the left. Axes: legal-move
-# mask (bit m: move m free), wall bucket, straights in a row, turned before, the turn before that one (none / same
-# side / opposite side), this run against the run before the last turn, the move.
-LADDER_SHAPE = (8, 6, 7, 2, 3, 7, 3)
+# walls around it and its own recent moves, in a frame mirrored so that its last turn was to the left. Axes:
+# legal-move mask (bit m: move m free), wall ahead, wall to the frame's left, to its right, straights in a row,
+# turned before, the turn before that one (none / same side / opposite side), this run against the run before the
+# last turn, the move.
+LADDER_SHAPE = (8, 6, 5, 5, 7, 2, 3, 7, 3)
 #: columns of a rider's history row
 RUN, SIDE1, SIDE2, PREV_RUN = range(4)
 
@@ -189,6 +190,11 @@ def ladder_wall_bucket(d):
     return 0 if d == 0 else 1 if d == 1 else 2 if d == 2 else 3 if d <= 4 else 4 if d <= 8 else 5
 
 
+def ladder_side_bucket(d):
+    """Free cells to one side before a wall: 0-1, 2, 3-4, 5-8, 9 or more."""
+    return 0 if d <= 1 else 1 if d == 2 else 2 if d <= 4 else 3 if d <= 8 else 4
+
+
 def ladder_run_bucket(k):
     return 0 if k == 0 else 1 if k == 1 else 2 if k == 2 else 3 if k <= 4 else 4 if k <= 8 else 5 if k <= 16 else 6
 
@@ -206,13 +212,17 @@ def mirror_mask(mask):
     return (mask & 1) | ((mask >> 2) & 1) << 1 | ((mask >> 1) & 1) << 2
 
 
-def ladder_context(mask, wall, run, side1, side2, previous_run):
+def ladder_context(mask, wall, left, right, run, side1, side2, previous_run):
     """(mirrored, the table's index without the move axis) for a rider with this legal-move mask, `wall` free cells
-    ahead (at most 9 counted) and history; mirrored: its last turn was right, so left and right swap."""
+    ahead, `left` and `right` free cells to its sides (at most 9 counted each) and history; mirrored: its last turn
+    was right, so left and right swap."""
     mirrored = side1 == 2
     before = 0 if side2 == 0 else 1 if side2 == side1 else 2
-    return mirrored, (mirror_mask(mask) if mirrored else mask, ladder_wall_bucket(wall), ladder_run_bucket(run),
-                      int(side1 != 0), before, ladder_gap_bucket(run, previous_run))
+    if mirrored:
+        left, right = right, left
+    return mirrored, (mirror_mask(mask) if mirrored else mask, ladder_wall_bucket(wall), ladder_side_bucket(left),
+                      ladder_side_bucket(right), ladder_run_bucket(run), int(side1 != 0), before,
+                      ladder_gap_bucket(run, previous_run))
 
 
 def ladder_move(board, heads, heading, i, hist, ladder, u):
@@ -227,7 +237,10 @@ def ladder_move(board, heads, heading, i, hist, ladder, u):
     if mask in (0, 1, 2, 4):
         return -1
     wall = wall_ahead(board, heads[i, 0], heads[i, 1], heading[i]) if mask & 1 else 0
-    mirrored, ctx = ladder_context(mask, wall, hist[i, RUN], hist[i, SIDE1], hist[i, SIDE2], hist[i, PREV_RUN])
+    left = wall_ahead(board, heads[i, 0], heads[i, 1], (heading[i] + TURN[1]) % 4)
+    right = wall_ahead(board, heads[i, 0], heads[i, 1], (heading[i] + TURN[2]) % 4)
+    mirrored, ctx = ladder_context(mask, wall, left, right, hist[i, RUN], hist[i, SIDE1], hist[i, SIDE2],
+                                   hist[i, PREV_RUN])
     p = ladder[ctx]
     order = (0, 2, 1) if mirrored else (0, 1, 2)       # the table's move j is the rider's move order[j]
     total = 0.0

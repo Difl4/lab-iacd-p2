@@ -25,7 +25,7 @@ def scores(ladder, rows):
     for row in rows:
         _, mask, wall, hist_row, move, turn, _ = row
         ctx, mv, _ = decision(mask, wall, hist_row, move, turn)
-        probs = ladder.distributions(ctx, ladder.phase(row))
+        probs = ladder.distributions(ctx, ladder.phase(row, False))
         out.append([math.log(max(p[mv], 1e-12)) for p in probs])
         straight = probs[1][0]
         turns = len([m for m in legal(mask) if m != 0])

@@ -39,13 +39,24 @@ def _bucket(x, edges):
     return sum(x >= e for e in edges)
 
 
-#: what the last rung splits by: functions of a decision row (game_decisions); only "turn" is unknown to play()
+def _side_walls(row, flip):
+    """(the table frame's left, its right) free cells before a wall, bucketed: the frame is mirrored when the
+    rider's last turn was right (ladder_context), and once more for the pooled mirror image (flip)."""
+    left, right = row[6][4], row[6][5]
+    if (row[3][1] == 2) != flip:
+        left, right = right, left
+    return _bucket(left, (2, 3, 5, 9)), _bucket(right, (2, 3, 5, 9))
+
+
+#: what the last rung splits by: functions of a decision row (game_decisions) and of whether the row is being
+#: counted as its mirror image; only "turn" is unknown to play()
 PHASES = {
-    "turn": lambda row: phase_bucket(row[5]),
-    "riders alive": lambda row: _bucket(row[6][0], (7, 11, 15)),
-    "board filled": lambda row: _bucket(row[6][1], (0.05, 0.15, 0.30)),
-    "nearest head": lambda row: _bucket(row[6][2], (4, 8, 16)),
-    "crowding 7x7": lambda row: _bucket(row[6][3], (4, 9, 17)),
+    "turn": lambda row, flip: phase_bucket(row[5]),
+    "riders alive": lambda row, flip: _bucket(row[6][0], (7, 11, 15)),
+    "board filled": lambda row, flip: _bucket(row[6][1], (0.05, 0.15, 0.30)),
+    "nearest head": lambda row, flip: _bucket(row[6][2], (4, 8, 16)),
+    "crowding 7x7": lambda row, flip: _bucket(row[6][3], (4, 9, 17)),
+    "walls left and right": _side_walls,
 }
 
 
@@ -69,7 +80,7 @@ def decision(mask, wall, hist_row, move, turn=0):
 def game_decisions(job):
     """A stored game's open decisions as (game id, legal mask, wall ahead, history row, move, turn, situation);
     situation = (riders alive, share of the board filled, steps to the nearest other head on the torus, filled cells
-    in the 7x7 square around the head). `skip` holds the seats whose riders are not counted."""
+    in the 7x7 square around the head, free cells to the left before a wall, to the right; at most 9 counted). `skip` holds the seats whose riders are not counted."""
     gid, skip = job
     g = archive.load(gid)
     n = g["size"]
@@ -111,8 +122,15 @@ def game_decisions(job):
             nearest = int((np.minimum(dr, n - dr) + np.minimum(dc, n - dc)).min())
             rr = (heads[i, 0] + np.arange(-3, 4)) % n
             cc = (heads[i, 1] + np.arange(-3, 4)) % n
+            side = []
+            for m in (1, 2):
+                h = (heading[i] + TURN[m]) % 4
+                d = 0
+                while d < 9 and board[(heads[i, 0] + DR[h] * (d + 1)) % n, (heads[i, 1] + DC[h] * (d + 1)) % n] == 0:
+                    d += 1
+                side.append(d)
             situation = (int(alive.sum()), float(np.count_nonzero(board)) / (n * n), nearest,
-                         int(np.count_nonzero(board[np.ix_(rr, cc)])))
+                         int(np.count_nonzero(board[np.ix_(rr, cc)])), side[0], side[1])
             rows.append((gid, mask, wall, tuple(int(x) for x in hist[i]), int(moves[turn][i]), turn, situation))
         for i in np.flatnonzero(alive):
             history_step(hist, i, int(moves[turn][i]))
@@ -140,9 +158,9 @@ class Ladder:
         self.counts = [collections.defaultdict(lambda: np.zeros(3)) for _ in RUNGS]
         for row in rows:
             ctx, mv, _ = decision(*row[1:6])
-            phase = self.phase(row)
             flipped = (mirror_mask(ctx[0]),) + ctx[1:]
-            for r, (key, other) in enumerate(zip(rung_keys(ctx, phase), rung_keys(flipped, phase))):
+            for r, (key, other) in enumerate(zip(rung_keys(ctx, self.phase(row, False)),
+                                                 rung_keys(flipped, self.phase(row, True)))):
                 if r < SIDED or not ctx[3]:
                     self.counts[r][key][mv] += 0.5
                     self.counts[r][other][MIRROR_MOVE[mv]] += 0.5

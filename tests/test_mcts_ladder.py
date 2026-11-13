@@ -124,7 +124,7 @@ def test_the_twins_search_alike_with_the_table_and_it_changes_the_search():
     assert looked >= 8
 
 
-def _row(mask, hist_row, move, situation=(17, 0.0, 99, 1)):
+def _row(mask, hist_row, move, situation=(17, 0.0, 99, 1, 9, 9)):
     return ("g", mask, 9, hist_row, move, 0, situation)
 
 

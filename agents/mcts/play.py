@@ -69,8 +69,8 @@ except ModuleNotFoundError as e:
     from agents.mcts.standard import sync_roots
     from tron.standard.fill import isolated
     learned_value = None                          # the learned leaf value is Numba only (MCTS_VALUE)
-from agents.mcts.standard import (LADDER_SHAPE, history_step, load_net, new_history, read_table, rider_tables,
-                                  straight_table, wall_ahead, wall_bucket)
+from agents.mcts.standard import (LADDER_SHAPE, history_step, load_net, new_history, read_ladder, read_table,
+                                  rider_tables, straight_table, wall_ahead, wall_bucket)
 
 CAPACITY = 1 << 17       # nodes per tree; one per iteration, so far above what a move's budget reaches
 MIN_ITERATIONS = 3       # every root move tried once before the clock may stop the search
@@ -194,11 +194,7 @@ def ladder(net_variable="MCTS_NET"):
     if not path:
         return None
     if path not in _ladders:
-        loaded = np.load(path)
-        table = np.ascontiguousarray(loaded["table"] if path.endswith(".npz") else loaded, np.float64)
-        if table.shape != LADDER_SHAPE:
-            raise ValueError(f"{path}: shape {table.shape}, not {LADDER_SHAPE}")
-        _ladders[path] = table
+        _ladders[path] = read_ladder(path)
     return _ladders[path]
 
 

@@ -230,3 +230,24 @@ def test_a_ladder_with_side_walls_learns_them_and_one_without_ignores_them():
     np.testing.assert_array_equal(without[7, 5, 0, 0], without[7, 5, 4, 4])
     with pytest.raises(ValueError):
         with_sides.table(with_sides.table_rungs)
+
+
+def test_a_table_is_fitted_on_a_generators_games(tmp_path):
+    from agents.mcts.train.generate import generate
+    generate(range(3), tmp_path / "games", 1, riders=4, size=24, iterations=10, window=7)
+    table, decisions, games = L.fit_folders([tmp_path / "games"])
+    assert games == 3 and decisions > 50 and table.shape == S.LADDER_SHAPE
+    for mask in (3, 5, 6, 7):
+        sums = table[mask].sum(axis=-1)
+        np.testing.assert_allclose(sums[sums > 0], 1.0)
+        assert (sums > 0).all()
+    with pytest.raises(ValueError):
+        L.fit_folders([tmp_path / "nothing"])
+
+
+def test_the_wall_blind_table_reads_every_wall_as_open_road():
+    table = _random_table(np.random.default_rng(6))
+    blind = L.wall_blind(table)
+    np.testing.assert_array_equal(blind[7, 2, 0, 3], table[7, 5, 4, 4])         # straight free: all walls open
+    np.testing.assert_array_equal(blind[6, 0, 1, 2], table[6, 0, 4, 4])         # straight blocked: that stays
+    assert not np.array_equal(blind, table)

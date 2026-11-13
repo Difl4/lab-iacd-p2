@@ -467,3 +467,41 @@ def test_a_warm_candidate_starts_from_the_best_net_and_only_then(tmp_path, monke
     assert {k: v for k, v in seen.items() if k in ("init", "lr")} == expected
     report = json.loads((tmp_path / "gen_001" / "train.json").read_text())
     assert report["started_from"] == expected.get("init", "")
+
+
+# --- the history table in the loop ---------------------------------------------------------------------
+
+def test_the_history_table_comes_from_the_settings_and_is_refitted_on_the_last_generation(tmp_path):
+    assert L.ladder_for(tmp_path, 1) is None
+    (tmp_path / "settings.json").write_text(json.dumps({"ladder": "some/ladder.npz", "wall_blind_share": 0.2}))
+    assert L.ladder_for(tmp_path, 3) == "some/ladder.npz" and L.wall_blind_share(tmp_path) == 0.2
+    (tmp_path / "settings.json").write_text(json.dumps({"ladder": "refit"}))
+    with pytest.raises(ValueError, match="ladder_start"):
+        L.ladder_for(tmp_path, 1)
+    (tmp_path / "settings.json").write_text(json.dumps({"ladder": "refit", "ladder_start": "start.npz",
+                                                       "ladder_sides": True}))
+    assert L.ladder_for(tmp_path, 1) == "start.npz"
+    L.generate(range(2), tmp_path / "gen_001" / "games", 1, riders=4, size=24, iterations=10, window=7)
+    path = L.ladder_for(tmp_path, 2)
+    assert path == str(tmp_path / "gen_002" / "ladder.npz")
+    from agents.mcts.standard import LADDER_SHAPE, read_ladder
+    assert read_ladder(path).shape == LADDER_SHAPE
+    (tmp_path / "settings.json").write_text(json.dumps({"ladder": "refit", "straight": "x.json"}))
+    with pytest.raises(ValueError, match="not two"):
+        L.ladder_for(tmp_path, 2)
+
+
+def test_the_gate_gives_both_nets_the_history_table(tmp_path, monkeypatch):
+    envs = []
+    fake = _fake_evaluate(True, [])
+    def run(cmd, env, **kwargs):
+        envs.append(env)
+        return fake(cmd, env, **kwargs)
+    monkeypatch.setattr(L.subprocess, "run", run)
+    L.head_to_head("best.npz", "cand.npz", tmp_path, range(2), size=24, pairs=1, field=0, iterations=10, threads=1,
+                   puct=1.0, workers=1, ladder="h.npz")
+    assert envs and all(e["MCTS_LADDER"] == "h.npz" and e["MCTS_LADDER_B"] == "h.npz" for e in envs)
+    envs.clear()
+    L.head_to_head("", "cand.npz", tmp_path, range(2), size=24, pairs=1, field=0, iterations=10, threads=1,
+                   puct=1.0, workers=1, ladder="h.npz")
+    assert all(e["MCTS_LADDER"] == "" and e["MCTS_LADDER_B"] == "h.npz" for e in envs)   # no net: no table

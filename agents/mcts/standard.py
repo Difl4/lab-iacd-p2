@@ -167,6 +167,16 @@ LADDER_SHAPE = (8, 6, 5, 5, 7, 2, 3, 7, 3)
 RUN, SIDE1, SIDE2, PREV_RUN = range(4)
 
 
+def read_ladder(path):
+    """A history table file (agents/mcts/train/ladder.py): an .npz holding `table`, or an .npy, of LADDER_SHAPE."""
+    path = str(path)
+    loaded = np.load(path)
+    table = np.ascontiguousarray(loaded["table"] if path.endswith(".npz") else loaded, np.float64)
+    if table.shape != LADDER_SHAPE:
+        raise ValueError(f"{path}: shape {table.shape}, not {LADDER_SHAPE}")
+    return table
+
+
 def new_history(riders):
     """Every rider before its first move: no run, never turned."""
     hist = np.zeros((riders, 4), np.int32)

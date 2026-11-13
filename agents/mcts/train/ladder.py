@@ -15,10 +15,11 @@ import argparse
 import collections
 import itertools
 import multiprocessing
+from pathlib import Path
 
 import numpy as np
 
-from agents.mcts.standard import LADDER_SHAPE, history_step, ladder_context, mirror_mask, new_history
+from agents.mcts.standard import LADDER_SHAPE, history_step, ladder_context, mirror_mask, new_history, read_ladder
 from tron import archive
 from tron.encoding import DC, DR, TURN
 from tron.optimized.fill import nb_isolated
@@ -96,17 +97,37 @@ def decision(mask, wall, hist_row, move, turn=0, left=9, right=9):
 def game_decisions(job):
     """A stored game's open decisions as (game id, legal mask, wall ahead, history row, move, turn, situation);
     situation = (riders alive, share of the board filled, steps to the nearest other head on the torus, filled cells
-    in the 7x7 square around the head, free cells to the left before a wall, to the right; at most 9 counted). `skip` holds the seats whose riders are not counted."""
+    in the 7x7 square around the head, free cells to the left before a wall, to the right; at most 9 counted).
+    `skip` holds the seats whose riders are not counted."""
     gid, skip = job
     g = archive.load(gid)
     n = g["size"]
-    starts, moves = np.asarray(g["starts"]), np.asarray(g["moves"], np.int32)
+    starts = np.asarray(g["starts"])
     board = np.zeros((n, n), np.uint8)
     if g.get("obstacles") is not None:
         board |= np.asarray(g["obstacles"]).astype(np.uint8)
     heads = np.ascontiguousarray(starts[:, :2], np.int32)
     heading = np.ascontiguousarray(starts[:, 2], np.int8)
     board[heads[:, 0], heads[:, 1]] = 1
+    return replay_decisions(gid, board, heads, heading, np.asarray(g["moves"], np.int32), skip)
+
+
+def shard_decisions(path):
+    """game_decisions for a generator's shard (agents/mcts/train/generate.py), whose riders count as sealed off
+    where its `isolated` says (the generator's own fill)."""
+    from tron.encoding import from_game
+    from tron.engine import TronGame
+    with np.load(path) as d:
+        moves, isolated, obstacles, seed = d["moves"].astype(np.int32), d["isolated"], d["obstacles"], int(d["seed"])
+    board, heads, heading, _, _ = from_game(TronGame(n_riders=moves.shape[1], size=obstacles.shape[0], seed=seed))
+    board |= obstacles
+    return replay_decisions(str(path), board, heads, heading, moves, set(), isolated)
+
+
+def replay_decisions(gid, board, heads, heading, moves, skip, isolated=None):
+    """The open decisions of a game replayed from this start (game_decisions); isolated[turn, rider]: when each
+    rider counts as sealed off, else asked of the board."""
+    n = board.shape[0]
     k = len(heads)
     alive = np.ones(k, np.bool_)
     death = np.full(k, -1, np.int32)
@@ -117,7 +138,9 @@ def game_decisions(job):
         for i in np.flatnonzero(alive):
             if i in skip:
                 continue
-            if not sealed[i] and nb_isolated(board, heads, alive, i):
+            if isolated is not None:
+                sealed[i] = isolated[turn, i]
+            elif not sealed[i] and nb_isolated(board, heads, alive, i):
                 sealed[i] = True
             if sealed[i]:
                 continue
@@ -162,6 +185,27 @@ def collect(sources, skip_team="", jobs=8):
             work.append((r["id"], {i for i, team in enumerate(r.get("seats") or []) if team == skip_team}))
     with multiprocessing.Pool(jobs) as pool:
         return [x for part in pool.map(game_decisions, work, chunksize=1) for x in part], len(work)
+
+
+def fit_folders(folders, rung=None, sides=False, alpha=ALPHA):
+    """(table at `rung` (default the finest), open decisions, games) of every generator shard in `folders`."""
+    shards = sorted(f for folder in folders for f in Path(folder).glob("seed_*.npz"))
+    if not shards:
+        raise ValueError(f"no games to fit a table on in {[str(f) for f in folders]}")
+    rows = [row for s in shards for row in shard_decisions(s)]
+    ladder = Ladder(rows, alpha, sides=sides)
+    return ladder.table(ladder.table_rungs - 1 if rung is None else rung), len(rows), len(shards)
+
+
+def wall_blind(table):
+    """The table with the walls ahead and to both sides at their open-road values (9 or more free cells): riders
+    that do not turn away as walls come near, so the search sees gaps being closed. Where straight is not free the
+    wall ahead is no choice and stays."""
+    out = np.array(table, np.float64)
+    out[:] = out[:, :, 4:5, 4:5]
+    for mask in range(1, 8, 2):                 # straight free
+        out[mask, 1:5] = out[mask, 5:6]
+    return out
 
 
 class Ladder:

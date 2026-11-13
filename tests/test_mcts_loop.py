@@ -505,3 +505,15 @@ def test_the_gate_gives_both_nets_the_history_table(tmp_path, monkeypatch):
     L.head_to_head("", "cand.npz", tmp_path, range(2), size=24, pairs=1, field=0, iterations=10, threads=1,
                    puct=1.0, workers=1, ladder="h.npz")
     assert all(e["MCTS_LADDER"] == "" and e["MCTS_LADDER_B"] == "h.npz" for e in envs)   # no net: no table
+
+
+def test_other_agents_in_the_generated_games_come_from_the_settings(tmp_path, monkeypatch):
+    assert L.others_settings(tmp_path) == ([], None)
+    (tmp_path / "settings.json").write_text(json.dumps({"others": ["agents.mm_fill.play:play"] * 3,
+                                                       "others_time": 0.25}))
+    assert L.others_settings(tmp_path) == (["agents.mm_fill.play:play"] * 3, 0.25)
+    seen = {}
+    monkeypatch.setattr(L, "generate", lambda seeds, shards, *a, **k: seen.update(k) or (_ for _ in ()).throw(StopIteration))
+    with pytest.raises(StopIteration):
+        L.run_generation(tmp_path, 1, best="", seed_data=[], others=["x:y"], others_time=0.3, **TINY)
+    assert seen["others"] == ["x:y"] and seen["others_time"] == 0.3

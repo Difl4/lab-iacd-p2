@@ -339,3 +339,26 @@ def test_a_history_table_changes_the_games_and_cannot_be_used_with_a_straight_ta
         play_game(**GAME, net=net, ladder=_ladder_file(tmp_path), straight=_table_file(tmp_path, 0.5))
     with pytest.raises(ValueError, match="needs --net"):
         play_game(**GAME, ladder=_ladder_file(tmp_path))
+
+
+def test_other_agents_play_their_seats_and_give_no_samples():
+    from agents.greedy_space.play import play as greedy
+    from agents.mcts.train.generate import observation, other_seats
+    from tron.optimized.rules import nb_step
+    others = ["agents.greedy_space.play:play"] * 2
+    d = play_game(**GAME, others=others)
+    seats = [i for i, spec in enumerate(d["others"]) if spec]
+    assert len(seats) == 2 and list(d["others"]) == other_seats(GAME["seed"], GAME["riders"], others)
+    assert not set(d["rider"].tolist()) & set(seats) and len(d["rider"]) > 0
+    board, heads, heading, alive, death = from_game(TronGame(n_riders=GAME["riders"], size=GAME["size"],
+                                                             seed=GAME["seed"]))
+    checked = 0
+    for turn, moves in enumerate(d["moves"]):
+        for i in seats:
+            if alive[i]:
+                assert ("forward", "left", "right").index(greedy(*observation(board, heads, heading, alive, i))) \
+                    == moves[i]
+                checked += 1
+        nb_step(board, heads, heading, alive, death, turn, moves.astype(np.int32))
+    assert checked >= 10
+    assert other_seats(9, 4, others) == other_seats(9, 4, others) != other_seats(10, 4, [])

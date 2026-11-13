@@ -37,6 +37,8 @@ net made. {"wall_blind_share": x}: that share of a generation's games plays with
 opponent's own run length, turn sides and walls around it) instead of the straight-on one: "refit" fits
 gen_<g>/ladder.npz on the games of the generation before ({"ladder_start": path} for the first), at rung
 {"ladder_rung": r} (default the finest), with the walls to each side when {"ladder_sides": true}. Not both.
+{"others": [spec, ...], "others_time": t}: that many seats of every generated game are played by those agents
+(generate.py: e.g. the minimax ones, at t seconds a move), so the games are not all our own riders.
 {"raw_check": {"iterations": i, "games": n}}: after training, best and candidate also meet at i iterations a
 move (gen_<g>/raw.json; seats as the head-to-head gate's, or 8 pairs and one greedy_space). It decides nothing:
 it says whether the candidate itself got better (a gain with almost no search) apart from what the search adds,
@@ -251,6 +253,13 @@ def ladder_for(root, g):
     return str(path)
 
 
+def others_settings(root):
+    """(agent specs, seconds a move) of the seats other agents play in generated games ("others", "others_time")."""
+    settings = _settings(root)
+    t = settings.get("others_time")
+    return list(settings.get("others", [])), (float(t) if t is not None else None)
+
+
 def wall_blind_share(root):
     return float(_settings(root).get("wall_blind_share", 0.0))
 
@@ -285,7 +294,7 @@ def run_generation(root, g, best, seed_data, games, riders, size, iterations, wi
                    eval_games, eval_field, eval_iterations, eval_threads, workers, test_every, puct=1.0,
                    margin=0.0, opponents=0, budgets=None, policy_min_iterations=0, weak=None, head_to_head_gate=None, gate_options=None,
                    train_generations=None, straight=None, wall_blind_share=0.0, raw_check=None, warm_lr=None,
-                   ladder=None):
+                   ladder=None, others=(), others_time=None):
     root = Path(root)
     gen = root / f"gen_{g:03d}"
     seeds = game_seeds(g, games)
@@ -294,7 +303,7 @@ def run_generation(root, g, best, seed_data, games, riders, size, iterations, wi
         generate(seeds, shards, workers, riders=riders, size=size, iterations=iterations, window=window,
                  net=best, puct=puct, opponents=opponents, budgets=budgets, weak=weak,
                  straight=straight if best else None, wall_blind_share=wall_blind_share,
-                 ladder=ladder if best else None)
+                 ladder=ladder if best else None, others=list(others), others_time=others_time)
     candidate = gen / "candidate.npz"
     if not candidate.exists():
         first = max(1, g - train_generations + 1) if train_generations else 1
@@ -381,7 +390,8 @@ def main():
                                opponents, budgets, policy_min_iterations, weak, gate_settings(root),
                                train_generations=train_window(root), gate_options=gate_options(root),
                                straight=straight, wall_blind_share=wall_blind_share(root),
-                               raw_check=raw_check_settings(root), warm_lr=warm_start(root), ladder=ladder)
+                               raw_check=raw_check_settings(root), warm_lr=warm_start(root), ladder=ladder,
+                               **dict(zip(("others", "others_time"), others_settings(root))))
         gate_report = json.loads((root / f"gen_{g:03d}" / "gate.json").read_text())
         print(f"generation {g}: candidate - best rank gain {gate_report['mean']:+.2f} "
               f"[{gate_report['low']:+.2f}, {gate_report['high']:+.2f}] over {gate_report['games']} games; "

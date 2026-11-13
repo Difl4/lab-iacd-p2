@@ -23,6 +23,11 @@ counting as s decisions (standard.rider_tables; each entry its own: MCTS_COUNT_B
 DEFAULT_COUNT). MCTS_CARRY=w starts every opponent of a later game with w decisions at the rates seen in this
 process's earlier games; MCTS_PREV=0 forgets the opponents' previous move at the root (an ablation). Unset, play() with its default net uses DEFAULT_STRAIGHT; set empty, or unset for any other entry or net: any
 free move alike. Each entry its own: MCTS_STRAIGHT_B, ...; it needs a net.
+MCTS_LADDER names a history table file (agents.mcts.train.ladder, a .npy of standard.LADDER_SHAPE): the opponents
+the net does not move then draw left, straight or right by their legal moves, the wall ahead and their own recent
+moves (run length, the sides of their last two turns, the run before; experiments/2026-11-13-opponent-history),
+each opponent's history followed from call to call (root_history); it replaces MCTS_STRAIGHT and its counting.
+Each entry its own: MCTS_LADDER_B, ...; it needs a net.
 MCTS_ROOT_CUT=f lowers by f the root priors of moves that cut our reachable space below half the best move's
 (agents.mcts.value.root_cut_priors; each entry its own: MCTS_ROOT_CUT_B, ...); it needs a net.
 MCTS_VALUE names a learned leaf value (agents.mcts.value, a weights file in weights/) that scores the search's leaves
@@ -64,7 +69,8 @@ except ModuleNotFoundError as e:
     from agents.mcts.standard import sync_roots
     from tron.standard.fill import isolated
     learned_value = None                          # the learned leaf value is Numba only (MCTS_VALUE)
-from agents.mcts.standard import load_net, read_table, rider_tables, straight_table, wall_ahead, wall_bucket
+from agents.mcts.standard import (LADDER_SHAPE, history_step, load_net, new_history, read_table, rider_tables,
+                                  straight_table, wall_ahead, wall_bucket)
 
 CAPACITY = 1 << 17       # nodes per tree; one per iteration, so far above what a move's budget reaches
 MIN_ITERATIONS = 3       # every root move tried once before the clock may stop the search
@@ -179,6 +185,22 @@ def straight(net_variable="MCTS_NET"):
     return _tables[value]
 
 
+_ladders = {}
+
+
+def ladder(net_variable="MCTS_NET"):
+    """The entry's MCTS_LADDER table (MCTS_NET_B -> MCTS_LADDER_B), read once per path; None unset or empty."""
+    path = os.environ.get(net_variable.replace("MCTS_NET", "MCTS_LADDER"))
+    if not path:
+        return None
+    if path not in _ladders:
+        table = np.ascontiguousarray(np.load(path), np.float64)
+        if table.shape != LADDER_SHAPE:
+            raise ValueError(f"{path}: shape {table.shape}, not {LADDER_SHAPE}")
+        _ladders[path] = table
+    return _ladders[path]
+
+
 def count(net_variable="MCTS_NET"):
     """The entry's MCTS_COUNT (MCTS_NET_B -> MCTS_COUNT_B): how many decisions the table is worth against what
     each opponent is seen to do in this game (standard.rider_tables); None unset or empty: the table for all.
@@ -242,6 +264,33 @@ def root_prev(heads, heading, last_heads, last_heading, n):
             source[i] = j
             prev[i] = int(last_heading[j]) != h
     return prev, source
+
+
+def root_history(heads, heading, last, n):
+    """Each rider's history (standard.new_history) at this call: the rider of the last call found by root_prev's
+    matching, stepped by the move it made since (its heading turned left, right or not); a rider not found, and
+    every rider at a first call, starts with none."""
+    hist = new_history(len(heads))
+    if last is None or last.get("hist") is None:
+        return hist
+    _, source = root_prev(heads, heading, last["heads"], last["heading"], n)
+    for i in range(len(heads)):
+        j = int(source[i])
+        if j < 0:
+            continue
+        hist[i] = last["hist"][j]
+        d = (int(heading[i]) - int(last["heading"][j])) % 4
+        history_step(hist, i, 0 if d == 0 else 1 if d == int(TURN[1]) % 4 else 2)
+    return hist
+
+
+def history_model(b, heads, heading, entry="MCTS_NET"):
+    """Every rider's history for this search (root_history), and the seat's memory brought up to this call."""
+    hist = root_history(heads, heading, _seat(b, heads, heading), b.shape[0])
+    _seats[(int(heads[0, 0]), int(heads[0, 1]))] = dict(
+        board=None, heads=heads.copy(), heading=heading.copy(), prev=np.zeros(len(heads), np.int32), seen=None,
+        total=np.zeros((2, 3)), trails=int(np.count_nonzero(b)), entry=entry, hist=hist)
+    return hist
 
 
 def observed(last, source, heading, table):
@@ -334,8 +383,12 @@ def value_net(net_variable):
     return _values[path]
 
 
-def _search(tree, b, heads, heading, alive, iterations, with_net, with_value=None, how_straight=None, prev=None):
-    if how_straight is not None and with_net is not None:
+def _search(tree, b, heads, heading, alive, iterations, with_net, with_value=None, how_straight=None, prev=None,
+            how_history=None, hist=None):
+    if how_history is not None and with_net is not None:
+        extra = {} if with_value is None else {"value_net": with_value}
+        search_net(tree, b, heads, heading, alive, 0, iterations, *with_net, ladder=how_history, hist=hist, **extra)
+    elif how_straight is not None and with_net is not None:
         if with_value is not None:
             search_net(tree, b, heads, heading, alive, 0, iterations, *with_net, with_value, how_straight, prev)
         else:
@@ -395,6 +448,9 @@ def _warm_up():
     if straight() is not None or any(k.startswith("MCTS_STRAIGHT") and v for k, v in os.environ.items()):
         search_net(tree, b, heads, heading, alive, 0, 4, _no_weights(), 1, 1.0, 1, straight=straight_table(0.5),
                    prev=np.zeros(2, np.int32))
+    if any(k.startswith("MCTS_LADDER") and v for k, v in os.environ.items()):
+        search_net(tree, b, heads, heading, alive, 0, 4, _no_weights(), 1, 1.0, 1, ladder=np.zeros(LADDER_SHAPE),
+                   hist=new_history(2))
     if count() is not None or any(k.startswith("MCTS_COUNT") and v for k, v in os.environ.items()):
         isolated(b, heads, alive, 1)                         # observed() asks it of every opponent, from Python
     if any(k.startswith("MCTS_VALUE") and v for k, v in os.environ.items()):
@@ -461,7 +517,12 @@ def _play(board, position, opponent_heads, net_variable):
     with_net = net(net_variable)
     with_value = value_net(net_variable)
     how_straight, prev = straight(net_variable), None
-    if how_straight is not None:
+    how_history, hist = ladder(net_variable), None
+    if how_history is not None:
+        if with_net is None:
+            raise ValueError(f"{net_variable.replace('MCTS_NET', 'MCTS_LADDER')} needs a net in {net_variable}")
+        how_straight, hist = None, history_model(b, heads, heading, net_variable)
+    elif how_straight is not None:
         how_straight, prev = opponents_model(b, heads, heading, how_straight, count(net_variable), net_variable,
                                              carry(net_variable), prev_known(net_variable))
     if with_value is not None and with_net is None:
@@ -478,7 +539,8 @@ def _play(board, position, opponent_heads, net_variable):
         total = max(pinned, MIN_ITERATIONS)
         parts = SYNC_CHECKPOINTS if sync_on() else 1
         for k in range(parts):                  # a search in parts equals the whole (tested)
-            _search(tree, b, heads, heading, alive, total * (k + 1) // parts - total * k // parts, with_net, with_value, how_straight, prev)
+            _search(tree, b, heads, heading, alive, total * (k + 1) // parts - total * k // parts, with_net, with_value, how_straight, prev,
+                    how_history, hist)
             if k < parts - 1:
                 sync_roots(tree)
         chosen = int(best_move(tree))
@@ -493,7 +555,8 @@ def _play(board, position, opponent_heads, net_variable):
                                                     # one ending in our death far less, and a search whose
                                                     # first chunks were all deaths once overshot by 650 ms
     first = time.perf_counter()
-    _search(tree, b, heads, heading, alive, MIN_ITERATIONS, with_net, with_value, how_straight, prev)
+    _search(tree, b, heads, heading, alive, MIN_ITERATIONS, with_net, with_value, how_straight, prev,
+                    how_history, hist)
     done = MIN_ITERATIONS
     now = time.perf_counter()
     latest = (now - first) / MIN_ITERATIONS         # seconds per iteration; timed without the setup,
@@ -502,7 +565,8 @@ def _play(board, position, opponent_heads, net_variable):
         chunk = min(int((deadline - now) / (FRACTION * rate)), CAPACITY - done - 1)
         if chunk < 1 or now + 2 * rate * chunk > deadline:
             break
-        _search(tree, b, heads, heading, alive, chunk, with_net, with_value, how_straight, prev)
+        _search(tree, b, heads, heading, alive, chunk, with_net, with_value, how_straight, prev,
+                    how_history, hist)
         if sync_on():
             sync_roots(tree)
         done += chunk

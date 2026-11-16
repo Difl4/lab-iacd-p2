@@ -1,0 +1,8 @@
+escape: 40 positions, 15 with a cutting move
+   root prior of cutting moves x 1.0: plays the escape in 14/40
+   root prior of cutting moves x 0.5: plays the escape in 16/40
+   root prior of cutting moves x 0.2: plays the escape in 19/40
+reference: 150 positions, 1 with a cutting move
+   root prior of cutting moves x 1.0: plays the agent move in 148/150
+   root prior of cutting moves x 0.5: plays the agent move in 148/150
+   root prior of cutting moves x 0.2: plays the agent move in 148/150

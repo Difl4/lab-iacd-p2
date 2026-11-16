@@ -1,0 +1,11 @@
+train 118499 decisions (1 days), test 119846 (['loop/gen_002']); three free in test: 53744
+model                           log-lik    acc | three free:  log-lik    acc
+uniform                         -0.8750  0.537 |  -1.0986  0.197
+flat                            -0.7187  0.718 |  -0.9793  0.600
+markov                          -0.6450  0.690 |  -0.9039  0.600
+markov+team online              -0.6446  0.701 |  -0.8702  0.609
+markov+features                 -0.5655  0.743 |  -0.7811  0.656
+markov+features+team online     -0.6430  0.705 |  -0.8670  0.611
+net1                            -0.6376  0.747 |  -0.8726  0.670
+
+per team on the test days (log-lik): flat · markov · markov+team online · markov+features · net1

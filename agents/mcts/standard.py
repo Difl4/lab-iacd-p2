@@ -86,10 +86,76 @@ def opponent_moves(board, heads, heading, alive, me, rng, moves):
                 k -= 1
 
 
-def opponent_moves_net(board, heads, heading, alive, me, rng, moves, weights, crop, radius):
-    """opponent_moves, except that an opponent whose head is within `radius` cells of ours (torus,
-    either axis) samples its move from the net's policy (net_input from its own view) among its free
-    moves. One random number per opponent either way, so radius 0 is opponent_moves exactly."""
+def nearest_reachable(board, heads, alive, me, k):
+    """The k living opponents fewest steps from our head through free cells, as a mask over the riders.
+    An opponent walled off from us is never one: it cannot meet us in this position or in any below it."""
+    n = board.shape[0]
+    dist = np.full((n, n), -1, np.int32)
+    dist[heads[me, 0], heads[me, 1]] = 0
+    queue, first = [(int(heads[me, 0]), int(heads[me, 1]))], 0
+    while first < len(queue):
+        r, c = queue[first]
+        first += 1
+        for d in range(4):
+            rr, cc = (r + DR[d]) % n, (c + DC[d]) % n
+            if board[rr, cc] == 0 and dist[rr, cc] < 0:
+                dist[rr, cc] = dist[r, c] + 1
+                queue.append((rr, cc))
+    steps = {}
+    for i in range(len(alive)):
+        if i == me or not alive[i]:
+            continue
+        near = [int(dist[(heads[i, 0] + DR[d]) % n, (heads[i, 1] + DC[d]) % n]) for d in range(4)]
+        if any(v >= 0 for v in near):
+            steps[i] = min(v for v in near if v >= 0) + 1
+    chosen = np.zeros(len(alive), np.bool_)
+    chosen[sorted(steps, key=lambda i: (steps[i], i))[:k]] = True
+    return chosen
+
+
+def straight_table(p):
+    """A constant P(straight): opponent_moves_net's table filled with p."""
+    return np.full((2, 2, 5), float(p))
+
+
+def rider_tables(table, seen, strength):
+    """opponent_moves_net's table with two rows per rider: `table` moved, for each rider and previous move, by
+    what that rider was seen to do. seen[i, previous move] = (its decisions seen, the times it kept straight, the
+    times `table` expected it to in those same situations); the gap between the last two, in log-odds and with
+    `strength` pseudo-decisions on each side (half of them straight), shifts every cell of that row alike, so
+    the table keeps its shape: a rider seen only on open road still turns at a wall."""
+    base = np.clip(np.asarray(table, np.float64), 1e-6, 1 - 1e-6)
+    logit = np.log(base / (1 - base))
+    n, s, e = seen[:, :, 0], seen[:, :, 1], seen[:, :, 2]
+    c = strength / 2
+    shift = np.log((s + c) / (n - s + c)) - np.log((e + c) / (n - e + c))
+    out = 1 / (1 + np.exp(-(logit[None] + shift[:, :, None, None])))
+    return np.ascontiguousarray(out.reshape(2 * len(seen), *base.shape[1:]))
+
+
+def wall_ahead(board, r, c, h, cap=9):
+    """Free cells from (r, c) straight on in heading h before a wall, at most cap."""
+    n = board.shape[0]
+    d = 0
+    while d < cap and board[(r + DR[h] * (d + 1)) % n, (c + DC[h] * (d + 1)) % n] == 0:
+        d += 1
+    return d
+
+
+def wall_bucket(d):
+    """The table's last axis for d free cells ahead: 1, 2, 3-4, 5-8, 9 or more."""
+    return 0 if d <= 1 else 1 if d == 2 else 2 if d <= 4 else 3 if d <= 8 else 4
+
+
+def opponent_moves_net(board, heads, heading, alive, me, rng, moves, weights, crop, radius, chosen, straight=None, prev=None):
+    """opponent_moves, except that an opponent that is `chosen`, or whose head is within `radius` cells of
+    ours (torus, either axis), samples its move from the net's policy (net_input from its own view) among
+    its free moves. The others, given a `straight` table, keep straight on with probability
+    straight[its previous move (0 straight, 1 turned), its free moves - 2, wall_bucket(wall_ahead)] when
+    they can and have a choice (the turns share the rest; experiments/2026-11-12-opponent-model); a table of
+    two rows per rider (rider i's at 2 i and 2 i + 1) gives each opponent its own (rider_tables); without
+    one they pick any free move alike. One random number per opponent either way, so radius 0, nobody
+    chosen and no table is opponent_moves exactly."""
     n = board.shape[0]
     for i in range(len(alive)):
         moves[i] = 0
@@ -101,7 +167,7 @@ def opponent_moves_net(board, heads, heading, alive, me, rng, moves, weights, cr
         u = uniform(rng)
         dr = abs(int(heads[i, 0]) - int(heads[me, 0]))
         dc = abs(int(heads[i, 1]) - int(heads[me, 1]))
-        if free and max(min(dr, n - dr), min(dc, n - dc)) <= radius:
+        if free and (chosen[i] or max(min(dr, n - dr), min(dc, n - dc)) <= radius):
             p = net_forward(weights, net_input(board, heads, heading, alive, i, crop))[0]
             total = sum(float(p[m]) for m in free)
             x = u * total
@@ -111,6 +177,10 @@ def opponent_moves_net(board, heads, heading, alive, me, rng, moves, weights, cr
                 if x < 0:
                     moves[i] = m
                     break
+        elif straight is not None and len(free) > 1 and free[0] == 0:
+            row = prev[i] + (2 * i if len(straight) > 2 else 0)
+            p = straight[row, len(free) - 2, wall_bucket(wall_ahead(board, heads[i, 0], heads[i, 1], heading[i]))]
+            moves[i] = 0 if u < p else free[1 + int((u - p) / (1.0 - p) * (len(free) - 1))]
         elif free:
             moves[i] = free[int(u * len(free))]
 
@@ -277,14 +347,17 @@ def life_value(board, heads, alive, start_alive, me, n0):
 
 def search(tree, board, heads, heading, alive, me, iterations, leaf=LEAF_TERRITORY):
     """Run `iterations` more iterations on `tree` from the root position (the arguments, left unchanged)."""
-    search_net(tree, board, heads, heading, alive, me, iterations, None, 0, 0.0, 0, leaf)
+    search_net(tree, board, heads, heading, alive, me, iterations, None, 0, 0.0, 0, None, None, leaf)
 
 
-def search_net(tree, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0,
+def search_net(tree, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0, straight=None, prev=None,
                leaf=LEAF_TERRITORY):
     """search, selecting by PUCT with the net's policy (load_net) as priors when puct > 0. A node's
     prior is the net on the first position the search walks through it in. opponents > 0: opponents
-    within that many cells move by the net too (opponent_moves_net). leaf picks the evaluation of a
+    within that many cells move by the net too (opponent_moves_net); opponents < 0: the -opponents
+    nearest ones that can reach us at the root do (nearest_reachable), wherever the search takes us.
+    straight: the other opponents' straight-on table (opponent_moves_net), prev their moves before the root
+    (play.root_prev; unknown: straight), carried through the simulation. leaf picks the evaluation of a
     position the tree has not seen: leaf_value (LEAF_TERRITORY) or life_value (LEAF_LIFE)."""
     child, visits, value, meta, rng, prior = tree
     capacity = child.shape[0]
@@ -295,12 +368,18 @@ def search_net(tree, board, heads, heading, alive, me, iterations, weights, crop
     death = np.full(R, -1, np.int32)
     moves = np.zeros(R, np.int32)
     path = np.zeros(capacity + 1, np.int64)
+    chosen, radius = np.zeros(R, np.bool_), opponents
+    if opponents < 0:
+        chosen, radius = nearest_reachable(board, heads, alive, me, -opponents), -1
+    root_prev = np.zeros(R, np.int32) if prev is None else np.asarray(prev, np.int32)
+    pv = root_prev.copy()
     for _ in range(iterations):
         b[:] = board
         hd[:] = heads
         hg[:] = heading
         al[:] = alive
         death[:] = -1
+        pv[:] = root_prev
         turn, node, length = 0, 0, 1
         path[0] = 0
         while True:
@@ -310,12 +389,14 @@ def search_net(tree, board, heads, heading, alive, me, iterations, weights, crop
                 a = select_puct(child, visits, value, prior, node, puct)
             else:
                 a = select(child, visits, value, node)
-            if opponents > 0:
-                opponent_moves_net(b, hd, hg, al, me, rng, moves, weights, crop, opponents)
+            if opponents != 0 or straight is not None:
+                opponent_moves_net(b, hd, hg, al, me, rng, moves, weights, crop, radius, chosen, straight, pv)
             else:
                 opponent_moves(b, hd, hg, al, me, rng, moves)
             moves[me] = a
             turn = step(b, hd, hg, al, death, turn, moves)
+            for i in range(R):
+                pv[i] = 0 if moves[i] == 0 else 1
             nxt = child[node, a]
             leaf_node = nxt < 0
             if leaf_node and meta[NODES] < capacity:
@@ -430,14 +511,14 @@ def clear_forest(forest, seed):
 
 def forest_search(forest, board, heads, heading, alive, me, iterations, leaf=LEAF_TERRITORY):
     """`iterations` more in every tree; the trees share nothing, so the order does not matter."""
-    forest_search_net(forest, board, heads, heading, alive, me, iterations, None, 0, 0.0, 0, leaf)
+    forest_search_net(forest, board, heads, heading, alive, me, iterations, None, 0, 0.0, 0, None, None, leaf)
 
 
 def forest_search_net(forest, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0,
-                      leaf=LEAF_TERRITORY):
+                      straight=None, prev=None, leaf=LEAF_TERRITORY):
     for p in range(forest[0].shape[0]):
         search_net(forest_tree(forest, p), board, heads, heading, alive, me, iterations, weights, crop, puct,
-                   opponents, leaf)
+                   opponents, straight, prev, leaf)
 
 
 def forest_reroot(forest, move):

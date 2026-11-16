@@ -1,0 +1,25 @@
+# Move times per arm, from the run folders' tron.evaluate files (the archive keeps moves, not times). Only moves
+# the agent was asked for: games stop once every rider is sealed off. 'over 1 s' moves were played forward (an incident).
+# arena800: laptop, 16 games at once on 8 cores / 16 threads (from 22:17, at most 8 on one thread per core); count16: desktop, 9 sessions on 9 cores.
+
+arena800 (201 games)
+  arm                 moves   median      p99      max  over 1 s
+  greedy_space       121581      0ms      3ms     24ms         0
+  nearest1+table     278954    213ms    400ms   1133ms         1
+  nearest2           278742    253ms    535ms   1456ms        18
+  radius7            281719    157ms    292ms    734ms         0
+  table              280108    160ms    278ms    718ms         0
+  wallblind          281876    157ms    275ms    607ms         0
+
+count16 (50 games)
+  arm                 moves   median      p99      max  over 1 s
+  counting            40605    146ms    173ms    263ms         0
+  counting+carry      42117    144ms    172ms    297ms         0
+  greedy_space        12961      0ms      1ms      1ms         0
+  mm_brs              15483    250ms    251ms    340ms         0
+  mm_fill             25767    250ms    251ms    251ms         0
+  mm_ordering         27333    250ms    251ms    251ms         0
+  mm_paranoid_all     14178    250ms    250ms    250ms         0
+  radius7             42300    137ms    208ms    295ms         0
+  table               41306    141ms    166ms    238ms         0
+  table+prev          40822    142ms    165ms    256ms         0

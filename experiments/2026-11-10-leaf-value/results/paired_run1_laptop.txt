@@ -1,0 +1,10 @@
+24 games from /home/tiago/lab-iacd-data/paired_value
+moves: 199359, > 1 s: 1, max 1.045 s
+  mean rank greedy_space  14.42
+  mean rank territory   8.45
+  mean rank value-basic   8.30
+  mean rank value-plugs   8.08
+difference vs territory (rank units, > 0 = better than territory), 95% t-interval:
+  greedy_space -5.97 [-7.29, -4.64]  n=24
+  value-basic +0.15 [-0.85, +1.15]  n=24
+  value-plugs +0.37 [-0.75, +1.49]  n=24

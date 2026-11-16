@@ -46,6 +46,7 @@ import numpy as np
 from agents.mcts.optimized import (nb_best_move, nb_endgame_move, nb_leaf_value, nb_search, nb_search_net,
                                    new_tree)
 from agents.mcts.standard import load_net
+from agents.mcts.value import load_value
 from agents.mcts.train.obstacles import layout
 from tron.engine import TronGame
 from tron.encoding import from_game
@@ -76,12 +77,15 @@ def rider_budgets(seed, riders, iterations, budgets=None, weak=None):
 
 
 def play_game(seed, riders=17, size=128, iterations=800, window=31, max_turns=2000, net=None, puct=1.0,
-              opponents=0, budgets=None, weak=None, obstacles="none", obstacle_games=None, caps=None):
+              opponents=0, budgets=None, weak=None, obstacles="none", obstacle_games=None, caps=None, value=None):
     budget = rider_budgets(seed, riders, iterations, budgets, weak)
     weak_rider = budget != iterations
     if not net:
         puct, opponents = 0.0, 0
     weights, crop = (load_net(net)[::-1]) if net else (None, 0)
+    if value and not net:
+        raise ValueError("--value needs --net: the learned leaf value runs in the search with priors")
+    value_net = load_value(value) if value else None
     board, heads, heading, alive, death = from_game(TronGame(n_riders=riders, size=size, seed=seed))
     obstacles, filled = layout(obstacles, seed, size, heads, obstacle_games)
     board |= filled
@@ -117,7 +121,8 @@ def play_game(seed, riders=17, size=128, iterations=800, window=31, max_turns=20
             for t in range(trees):
                 tree = new_tree(CAPACITY, _tree_seed(seed, turn, i) + 7_919 * t)
                 if puct > 0 or opponents > 0:
-                    nb_search_net(tree, board, heads, heading, alive, i, b // trees, weights, crop, puct, opponents)
+                    nb_search_net(tree, board, heads, heading, alive, i, b // trees, weights, crop, puct, opponents,
+                                  value_net)
                 else:
                     nb_search(tree, board, heads, heading, alive, i, b // trees)
                 child, visits, value = tree[0], tree[1], tree[2]
@@ -188,6 +193,7 @@ def main():
     ap.add_argument("--net", help="search with this net's policy as PUCT priors (agents/mcts/weights/*.npz)")
     ap.add_argument("--puct", type=float, default=1.0)
     ap.add_argument("--opponents", type=int, default=0, help="simulated opponents this close move by the net")
+    ap.add_argument("--value", help="score the search's leaves by this learned value (agents/mcts/value.py)")
     ap.add_argument("--budgets", type=int, nargs=2, metavar=("LOW", "HIGH"),
                     help="each rider's iterations drawn log-uniformly from [LOW, HIGH] (default: --iterations)")
     ap.add_argument("--weak", type=int, help="only this many riders (picked by the seed) take --budgets")
@@ -200,7 +206,7 @@ def main():
     a = ap.parse_args()
     kw = dict(riders=a.riders, size=a.size, iterations=a.iterations, window=a.window, net=a.net, puct=a.puct,
               opponents=a.opponents, budgets=a.budgets, weak=a.weak, obstacles=a.obstacles,
-              obstacle_games=a.obstacle_games,
+              obstacle_games=a.obstacle_games, value=a.value,
               caps=dict(zip(("full", "fast", "opening", "later"),
                             (a.caps[0] if a.caps_later_share is None else (a.caps[0], a.caps_later_share),
                              *map(int, a.caps[1:]))), trees=a.caps_trees) if a.caps else None)

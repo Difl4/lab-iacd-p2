@@ -4,7 +4,8 @@ Monte-Carlo tree search sobre as nossas jogadas apenas (sugestão do enunciado, 
 de fim de jogo quando ficamos isolados.
 
 **Procura.** Árvore *open-loop*: um nó é uma sequência das nossas jogadas, não um tabuleiro. Cada
-iteração repete a posição da raiz; os adversários jogam um movimento aleatório que não bate num rasto.
+iteração repete a posição da raiz; os adversários dão um passo simulado em cada nível (ver **Adversários
+simulados**; sem rede nem tabela, um movimento aleatório que não bate num rasto).
 UCB1 para descer; uma folha vale:
 
 - se morremos: a nossa classificação normalizada exata (como `rules.ranks`);
@@ -12,7 +13,7 @@ UCB1 para descer; uma folha vale:
 - senão: metade "quantos adversários vivos têm mais território do que nós", metade a nossa parte do
   território face à média deles. Pesos por afinar — é esta função que uma rede de valor substitui.
 
-`play()` procura por blocos até ao fim do orçamento: 1 s menos uma folga de 20 ms menos o dobro do maior atraso já medido,
+`play()` procura por blocos até ao fim do orçamento: 1 s menos uma folga de 50 ms (`MCTS_RESERVE_S`) menos o dobro do maior atraso já medido,
 para se adaptar a qualquer CPU (`MCTS_BUDGET_S` fixa o orçamento; `MCTS_ITERATIONS` fixa as iterações). Joga o filho mais visitado.
 Com `MCTS_REUSE=1`, guarda entre jogadas a sub-árvore da jogada feita e continua-a; por omissão está desligado
 (ver abaixo). Vale a pena medir de novo quando os adversários simulados vierem de uma rede em vez do acaso.
@@ -50,10 +51,47 @@ serviria a um mapa do tabuleiro inteiro em coordenadas fixas.
 - `train/generate.py` gera partidas (`--net` para jogar com uma rede); `train/train.py` treina e exporta
   para `weights/*.npz`; `train/loop.py` corre as gerações (retoma onde parou).
 - `MCTS_NET=agents/mcts/weights/net0.npz` liga as probabilidades a priori em `play()` (`MCTS_PUCT` a
-  constante, 1,0 por omissão). Por omissão (`MCTS_NET` não definida) `play()` usa a `net1` com os adversários a
-  até 7 casas movidos por ela (`MCTS_OPPONENTS=7`): a primeira do ranking nos jogos completos
-  (`experiments/ranking/ranking.ipynb`; 17 riders, 128², 1 s; entre as três redes a diferença está dentro do
-  ruído, todas batem a procura sem rede). `MCTS_NET=` (vazia) dá a procura UCB1 como acima.
+  constante, 1,0 por omissão). Por omissão (`MCTS_NET` não definida) `play()` usa a `net1`: a primeira do
+  ranking nos jogos completos (`experiments/ranking/ranking.ipynb`; 17 riders, 128², 1 s; entre as três redes a
+  diferença está dentro do ruído, todas batem a procura sem rede). `MCTS_NET=` (vazia) dá a procura UCB1 como
+  acima.
+
+**Adversários simulados** (`experiments/2026-11-12-opponent-model`). Em cada iteração cada adversário dá um passo
+simulado; quem o escolhe:
+
+- **Por omissão, uma tabela para todos** (`MCTS_STRAIGHT`, por omissão `weights/straight_staff_open.json`):
+  P(seguir em frente) pela jogada anterior do rider, as suas jogadas livres e as células livres em frente antes de
+  uma parede; o resto dividido pelas viragens livres. Ajustada às decisões dos riders das outras equipas nas
+  partidas da equipa docente de 9–12 nov., só antes de cada rider ficar isolado (45 204 decisões). Nenhum adversário
+  é movido pela rede (`MCTS_OPPONENTS=0`): ela só escolhe as nossas jogadas. `MCTS_STRAIGHT=` (vazia) desliga a
+  tabela; `MCTS_STRAIGHT=p` dá a mesma probabilidade em toda a parte.
+- **A jogada anterior de cada adversário** lê-se comparando as cabeças e as direções com as da nossa jogada
+  anterior; a memória é de cada rider nosso (vários lugares nossos no mesmo processo não se misturam) e uma partida
+  nova apaga a anterior. Até 12 nov. esta leitura dizia sempre "seguiu em frente"; `MCTS_PREV=0` repõe esse
+  comportamento, para comparar.
+- **Contagem por adversário** (`MCTS_COUNT=s`, por omissão 20): o agente conta, para cada adversário e jogada
+  anterior, as decisões que o viu tomar nesta partida, quantas em frente e quantas a tabela esperava nessas mesmas
+  situações (sem as jogadas forçadas e os riders já isolados), e desloca as linhas desse adversário em log-odds pela
+  diferença; a tabela vale `s` decisões. Mantém a forma da tabela: um rider visto só em estrada aberta continua a
+  virar ao chegar a uma parede. Custa 2–5 ms por jogada com 17 riders.
+- **Contagem levada entre partidas** (`MCTS_CARRY=w`, **desligada**): se o mesmo processo jogar várias partidas,
+  cada adversário de uma partida nova começa com `w` decisões às taxas vistas nas anteriores. Só serve se o torneio
+  mantiver o processo entre partidas; numa primeira partida não muda nada.
+- **Sonda** (`MCTS_PROBE`, ligada; `MCTS_PROBE=0` desliga): não sabemos se o torneio mantém o processo entre as
+  partidas de uma execução, e é disso que depende levar a contagem. Por isso, depois de isolados (onde uma jogada
+  custa ~1 ms e já nada muda o nosso lugar), cada jogada demora mais 0,1 s por partida que o processo já jogou (no
+  máximo 0,3 s). A equipa docente publica o tempo médio por jogada de cada equipa em cada partida: se cada partida for
+  um processo novo, lê-se ~1 ms nessas jogadas em todas as partidas; se o processo continuar, uma escada de 0, 100,
+  200, 300 ms ao longo das quatro partidas. É para retirar depois de uma execução semanal.
+
+Em partidas emparelhadas a 800 iterações (só variantes nossas e `greedy_space`), mover todos os adversários por uma
+tabela (a das nossas partidas de treino) ficou +1,13 [+0,61; +1,64] lugares à frente da rede a ≤ 7 células
+(201 de 300 partidas, a leitura de confirmação). A tabela das outras equipas e a contagem só têm, por agora, 50
+partidas contra os agentes minimax, que não as separam da tabela simples: ver o relatório da experiência.
+
+**Comparar com o agente de antes:** a rede a mover os adversários a ≤ 7 células e os outros ao acaso precisa agora
+de `MCTS_STRAIGHT= MCTS_OPPONENTS=7` (sem a tabela, a contagem também fica desligada). Cada entrada tem as suas
+variáveis: `MCTS_STRAIGHT_B`, `MCTS_COUNT_B`, `MCTS_CARRY_B`, `MCTS_PREV_B`, … para `play_b`, e assim por diante.
 
 Medido no piloto (65 partidas de 17 riders, MCTS a 800 iterações; 7 partidas inteiras de teste):
 

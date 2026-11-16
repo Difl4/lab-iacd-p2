@@ -13,8 +13,9 @@ enche a região com o solver. A rede treina-se por **Expert Iteration**: a procu
 rede aprende a imitar as jogadas da procura, e a rede nova guia a procura da geração seguinte. Detalhes em
 [`agents/mcts/README.md`](../agents/mcts/README.md).
 
-**Estado:** a `net1` está submetida (1.º na execução semanal 1). A geração 3 está em preparação: a sua receita
-decide-se em `2026-11-09-gen3-recipe`.
+**Estado:** a `net1` está submetida (1.º de 6 no dia 1 do torneio, 5.º de 8 no dia 2). No torneio interno a rede 1 ficou muito à frente da
+procura sem rede, e as redes 2 e 3 não se distinguiram dela: o ciclo deixou de melhorar. Antes da geração 3 testa-se
+porquê (`2026-11-10-leaf-value`).
 
 ## Por ordem
 
@@ -28,19 +29,22 @@ decide-se em `2026-11-09-gen3-recipe`.
 | [`2026-11-08-training-budget`](2026-11-08-training-budget) | mais procura no treino muda a jogada que a rede imita? | terminada | sim: a concordância com o agente do torneio sobe de ~0,90 (1 600 iterações) para 0,946 (12 800) |
 | [`2026-11-08-board-variants`](2026-11-08-board-variants) | que tabuleiros de treino dão mais situações apertadas por cálculo? | terminada | 64²: 3,3× colapsos e 9,6× armadilhas do 128²; rastos reais ~1,9× |
 | [`2026-11-08-mistake-finder`](2026-11-08-mistake-finder) | onde erra a nossa rede, e havia fuga? | terminada; continua no ciclo se ajudar | 40 erros com fuga robusta; a rede treinada neles decora-os |
-| [`2026-11-09-gen3-recipe`](2026-11-09-gen3-recipe) | a receita da geração 3 | **a decorrer** | a igual custo, 800 em todas as jogadas fica; execuções 3, 4 e o fatorial em fila |
-| [`2026-11-09-weekly-run1`](2026-11-09-weekly-run1) | a primeira execução semanal da equipa docente | terminada | 1.º de 6; as derrotas vêm de ficar isolado cedo numa região pequena |
-| [`2026-11-10-life-leaf`](2026-11-10-life-leaf) | uma folha que ordena os riders pelo tempo de vida esperado (célula disputada = metade de uma selada) joga melhor, com 6 riders? | terminada | sela 145 turnos mais cedo, mas o lugar fica igual (−0,01 [−0,42; +0,41]); fica como opção `MCTS_LEAF=life` |
+| [`2026-11-09-gen3-recipe`](2026-11-09-gen3-recipe) | a receita da geração 3 | execuções 1–4 terminadas; o fatorial em espera | a `net1` continua a gerar; os rótulos de fuga ficam de fora (N1L contra N1R +0,36 [−0,27; +1,00], 96 partidas) |
+| [`2026-11-09-tournament-day1`](2026-11-09-tournament-day1) | o 1.º dia do torneio da equipa docente | terminada | 1.º de 6; as derrotas vêm de ficar isolado cedo numa região pequena |
+| [`2026-11-10-tournament-day2`](2026-11-10-tournament-day2) | o 2.º dia do torneio da equipa docente | terminada | 5.º de 8 (lugar médio 4,13); em 3 das 4 partidas isolámo-nos a nós próprios numa região pequena |
+| [`2026-11-10-window-size`](2026-11-10-window-size) | uma janela maior ou menor do que 15×15 escolhe melhores jogadas? | terminada | não: 11, 15, 21 e 31 empatam contra a jogada do agente do torneio; a abertura é onde todas erram mais |
+| [`2026-11-10-root-veto`](2026-11-10-root-veto) | uma verificação na raiz evita fecharmo-nos a nós próprios? | terminada (offline); partidas por fazer | corrige 15–19 de 40 erros confirmados sem falsos alarmes em 150 posições; não apanha as armadilhas lentas |
+| [`2026-11-10-leaf-value`](2026-11-10-leaf-value) | um valor aprendido avalia melhor as folhas da procura do que o território? | **a decorrer** | prevê o lugar final com 21% menos erro, mas não joga melhor com a `net1`; a procura ficou ~1/3 mais rápida para todos |
+| [`2026-11-10-life-leaf`](2026-11-10-life-leaf) | uma folha que ordena os riders pelo tempo de vida esperado (célula disputada = metade de uma selada) joga melhor, com 6 riders? | corrida 1 terminada; a 2 (contra `voronoi_greedy`) por correr | sela 145 turnos mais cedo, mas o lugar fica igual (−0,01 [−0,42; +0,41]); fica como opção `MCTS_LEAF=life` |
 | [`2026-11-10-puct`](2026-11-10-puct) | a constante do PUCT (1,0 desde o início) joga melhor a 0,5 ou a 2,0, com 6 riders? | terminada | igual: −0,05 [−0,58; +0,48] e −0,09 [−0,64; +0,46] lugares; fica 1,0 |
+| [`2026-11-12-opponent-model`](2026-11-12-opponent-model) | como mover os adversários simulados na procura? | **a decorrer** (arenas) | uma tabela P(em frente) prevê as outras equipas muito melhor do que a rede (−0,33 contra −0,65); na procura, +1,13 [+0,61; +1,64] lugares contra o agente de antes (201 de 300 partidas, a leitura de confirmação); a contagem por adversário prevê melhor, nas partidas ainda não se separa da tabela (50) |
 
 ## O que está a correr (nos dois PCs, sozinho)
 
-1. Execução 3: rótulos de fuga contra a mesma rede sem rótulos.
-2. Execução 4: que rede gera a geração 3 (`net1`, sem rótulos, + fuga, + fuga e fecho).
-3. O fatorial, gerado pela rede escolhida: "Mais procura" contra "Mais partidas", com e sem 25% de tabuleiros
-   alternativos.
-
-As regras de decisão estão escritas no README de `2026-11-09-gen3-recipe` e foram fixadas antes dos resultados.
+1. 150 + até 200 partidas de treino jogadas com o valor aprendido (tampões locais) nas folhas.
+2. Duas redes de jogadas treinadas nelas: só essas partidas, e essas + as gerações 1 e 2.
+3. Partidas emparelhadas: `net1` + território (o agente de hoje) contra `net1` + valor aprendido contra as redes novas
+   + valor aprendido. Responde se uma rede treinada para o seu valor das folhas melhora o agente.
 
 ## Perguntas em aberto (onde dá jeito ajuda)
 
@@ -51,6 +55,8 @@ As regras de decisão estão escritas no README de `2026-11-09-gen3-recipe` e fo
 - **Custo do detetor por partida:** decide se corre em todas as gerações ou em metade.
 - **Previsão de território** (`2026-11-08-territory-forecast`): em pausa; a retomar com mais dados ou usada uma vez
   por jogada, na raiz.
+- **Janela escolhida pela rede** (`2026-11-10-window-size`): em vez de um quadrado fixo, a rede aprende a que pontos do
+  tabuleiro atender (cabeças, tampões, bordas, pontos ao acaso longe).
 - **Aumento de dados por simetria** no treino (espelhar a janela): por fazer, com o teste "a janela de uma partida
   espelhada é a janela espelhada".
 

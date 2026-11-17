@@ -109,12 +109,30 @@ def policy_mask(data, min_iterations=0):
     return np.where(data.kind >= 0, (data.kind == FULL) | fast_enough, by_budget)
 
 
-def fit(train, hidden=(64, 64), epochs=5, batch=1024, lr=1e-3, seed=0, policy_min_iterations=0):
-    """The value head learns from every sample; the policy head only from `policy_mask` samples."""
+@torch.no_grad()
+def load_into(model, path):
+    """A net exported by `export` copied into `model`, which must have its shapes: training continues from it."""
+    body = [m for m in model.body if isinstance(m, nn.Linear)]
+    with np.load(path) as d:
+        pairs = [(body[0].weight, d["w0"].T), (body[0].bias, d["b0"]), (body[1].weight, d["w1"].T),
+                 (body[1].bias, d["b1"]), (model.policy.weight, d["wp"].T), (model.policy.bias, d["bp"]),
+                 (model.value.weight, d["wv"].T), (model.value.bias, d["bv"])]
+        for param, array in pairs:
+            if tuple(param.shape) != array.shape:
+                raise ValueError(f"{path}: a layer of shape {array.shape} where the net has {tuple(param.shape)}")
+            param.copy_(torch.as_tensor(np.ascontiguousarray(array), dtype=param.dtype))
+
+
+def fit(train, hidden=(64, 64), epochs=5, batch=1024, lr=1e-3, seed=0, policy_min_iterations=0, init=None):
+    """The value head learns from every sample; the policy head only from `policy_mask` samples. init: an exported
+    net to start from (load_into) instead of random weights."""
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
     device = _device()
-    model = Net(train.window.shape[-1], hidden, train.scalars.shape[1]).to(device)
+    model = Net(train.window.shape[-1], hidden, train.scalars.shape[1])
+    if init:
+        load_into(model, init)
+    model = model.to(device)
     opt = torch.optim.Adam(model.parameters(), lr=lr)
     target_p = train.visits / np.maximum(1, train.visits.sum(axis=1, keepdims=True))
     use_p = policy_mask(train, policy_min_iterations).astype(np.float32)

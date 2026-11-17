@@ -1,0 +1,35 @@
+406200 rows, 26081 cases; ranking of the cases per horizon 10 / 30 / 100
+   race                   0.713 0.697 0.649
+   territory              0.576 0.600 0.636
+   size                   0.450 0.437 0.488
+   reach                  0.478 0.487 0.528
+   run5_29079             0.517 0.527 0.501
+   forecast sum           0.534 0.532 0.564
+   run5_29079 cut head    0.864 0.822 0.798
+   cut head share         0.864 0.869 0.877
+within size strata (rows with the rider's territory in the bin): race | territory | size | reach | run5_29079 | forecast sum | run5_29079 cut head | cut head share
+   size   20-   50 k= 30 rows   5152 cases    54: 0.806 0.917 0.752 0.923 0.482 0.750 0.921 0.887
+   size   20-   50 k=100 rows   5152 cases    96: 0.770 0.929 0.740 0.935 0.278 0.697 0.932 0.892
+   size   50-  100 k= 10 rows   8230 cases    71: 0.748 0.845 0.515 0.835 0.862 0.884 0.927 0.928
+   size   50-  100 k= 30 rows   8230 cases   330: 0.726 0.826 0.541 0.824 0.799 0.830 0.895 0.889
+   size   50-  100 k=100 rows   8230 cases   921: 0.747 0.865 0.577 0.880 0.640 0.680 0.903 0.888
+   size  100-  200 k= 10 rows  15423 cases   123: 0.753 0.780 0.499 0.768 0.822 0.824 0.912 0.913
+   size  100-  200 k= 30 rows  15423 cases   675: 0.711 0.797 0.498 0.784 0.834 0.835 0.884 0.887
+   size  100-  200 k=100 rows  15423 cases  3127: 0.698 0.816 0.524 0.807 0.827 0.822 0.883 0.886
+   size  200-  400 k= 10 rows  27140 cases   229: 0.700 0.661 0.521 0.652 0.733 0.735 0.907 0.902
+   size  200-  400 k= 30 rows  27140 cases  1063: 0.687 0.685 0.500 0.672 0.748 0.744 0.872 0.876
+   size  200-  400 k=100 rows  27140 cases  5785: 0.667 0.747 0.499 0.732 0.803 0.791 0.874 0.889
+   size  400-  800 k= 10 rows  40688 cases   258: 0.699 0.442 0.462 0.419 0.479 0.474 0.893 0.895
+   size  400-  800 k= 30 rows  40688 cases  1165: 0.682 0.456 0.452 0.430 0.503 0.494 0.863 0.870
+   size  400-  800 k=100 rows  40688 cases  7324: 0.624 0.504 0.464 0.466 0.547 0.549 0.847 0.864
+   size  800-99999 k= 10 rows  35349 cases   132: 0.657 0.211 0.463 0.177 0.237 0.233 0.894 0.902
+   size  800-99999 k= 30 rows  35349 cases   598: 0.662 0.232 0.485 0.190 0.238 0.244 0.894 0.901
+   size  800-99999 k=100 rows  35349 cases  4121: 0.599 0.263 0.510 0.207 0.252 0.294 0.870 0.881
+rows with race flag 1 (another rider nearer to some of its territory):
+   k= 10 rows  14967 cases   439 (53% of the horizon's): territory 0.461 run5_29079 0.539 run5_29079 cut head 0.665 cut head share 0.650
+   k= 30 rows  14967 cases  1919 (49% of the horizon's): territory 0.495 run5_29079 0.557 run5_29079 cut head 0.601 cut head share 0.613
+   k=100 rows  14967 cases  7735 (36% of the horizon's): territory 0.490 run5_29079 0.544 run5_29079 cut head 0.588 cut head share 0.568
+rows with race flag 0 (nobody nearer: the seals):
+   k= 10 rows 120433 cases   383 (47% of the horizon's): territory 0.556 run5_29079 0.521 run5_29079 cut head 0.893 cut head share 0.872
+   k= 30 rows 120433 cases  1966 (51% of the horizon's): territory 0.589 run5_29079 0.534 run5_29079 cut head 0.846 cut head share 0.883
+   k=100 rows 120433 cases 13639 (64% of the horizon's): territory 0.642 run5_29079 0.499 run5_29079 cut head 0.818 cut head share 0.884

@@ -126,3 +126,17 @@ def test_files_without_kinds_keep_the_budget_rule(tmp_path):
     _write(tmp_path, [1], n=10)
     data, _ = T.load(tmp_path, crop=7, test_every=1000)
     np.testing.assert_array_equal(data.kind, -1)
+
+
+def test_a_net_starts_from_an_exported_one_and_training_moves_it(tmp_path):
+    _write(tmp_path, range(10))
+    train, _ = T.load(tmp_path, crop=7, test_every=5)
+    T.export(T.fit(train, hidden=(16, 8), epochs=1, seed=1).cpu(), 7, tmp_path / "start.npz")
+    T.export(T.fit(train, hidden=(16, 8), epochs=0, seed=2, init=tmp_path / "start.npz").cpu(), 7, tmp_path / "same.npz")
+    T.export(T.fit(train, hidden=(16, 8), epochs=1, seed=2, init=tmp_path / "start.npz").cpu(), 7, tmp_path / "moved.npz")
+    start, same, moved = (np.load(tmp_path / f"{name}.npz") for name in ("start", "same", "moved"))
+    for k in ("w0", "b0", "w1", "b1", "wp", "bp", "wv", "bv"):
+        np.testing.assert_array_equal(start[k], same[k])
+    assert any(not np.array_equal(start[k], moved[k]) for k in ("w0", "wp", "wv"))
+    with pytest.raises(ValueError):
+        T.fit(train, hidden=(8, 8), epochs=0, init=tmp_path / "start.npz")

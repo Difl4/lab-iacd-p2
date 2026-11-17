@@ -21,6 +21,7 @@ a SplitMix64 stream kept in the tree, identical in both twins.
 """
 
 import math
+from pathlib import Path
 
 import numpy as np
 
@@ -118,6 +119,16 @@ def straight_table(p):
     return np.full((2, 2, 5), float(p))
 
 
+def read_table(path):
+    """A table file's (2, 2, 5) P(straight): its "table" maps "previous move,free moves,wall bucket" to P."""
+    import json
+    table = np.zeros((2, 2, 5))
+    for key, p in json.loads(Path(path).read_text())["table"].items():
+        prev, nfree, bucket = (int(x) for x in key.split(","))
+        table[prev, nfree - 2, bucket - 1] = p
+    return table
+
+
 def rider_tables(table, seen, strength):
     """opponent_moves_net's table with two rows per rider: `table` moved, for each rider and previous move, by
     what that rider was seen to do. seen[i, previous move] = (its decisions seen, the times it kept straight, the
@@ -147,15 +158,140 @@ def wall_bucket(d):
     return 0 if d <= 1 else 1 if d == 2 else 2 if d <= 4 else 3 if d <= 8 else 4
 
 
-def opponent_moves_net(board, heads, heading, alive, me, rng, moves, weights, crop, radius, chosen, straight=None, prev=None):
+# The history table (experiments/2026-11-13-opponent-history): a rider's move distribution by its legal moves, the
+# walls around it and its own recent moves, in a frame mirrored so that its last turn was to the left. Axes:
+# legal-move mask (bit m: move m free), wall ahead, wall to the frame's left, to its right, straights in a row,
+# turned before, the turn before that one (none / same side / opposite side), this run against the run before the
+# last turn, the move.
+LADDER_SHAPE = (8, 6, 5, 5, 7, 2, 3, 7, 3)
+#: columns of a rider's history row
+RUN, SIDE1, SIDE2, PREV_RUN = range(4)
+
+
+def read_ladder(path):
+    """A history table file (agents/mcts/train/ladder.py): an .npz holding `table`, or an .npy, of LADDER_SHAPE."""
+    path = str(path)
+    loaded = np.load(path)
+    table = np.ascontiguousarray(loaded["table"] if path.endswith(".npz") else loaded, np.float64)
+    if table.shape != LADDER_SHAPE:
+        raise ValueError(f"{path}: shape {table.shape}, not {LADDER_SHAPE}")
+    return table
+
+
+def new_history(riders):
+    """Every rider before its first move: no run, never turned."""
+    hist = np.zeros((riders, 4), np.int32)
+    hist[:, PREV_RUN] = -1
+    return hist
+
+
+def history_step(hist, i, move):
+    """Rider i's history after it plays `move` (0 straight, 1 left, 2 right)."""
+    if move == 0:
+        hist[i, RUN] += 1
+    else:
+        hist[i, PREV_RUN] = hist[i, RUN] if hist[i, SIDE1] else -1
+        hist[i, RUN] = 0
+        hist[i, SIDE2] = hist[i, SIDE1]
+        hist[i, SIDE1] = move
+
+
+def ladder_wall_bucket(d):
+    """Free cells straight ahead: 0 (blocked), 1, 2, 3-4, 5-8, 9 or more."""
+    return 0 if d == 0 else 1 if d == 1 else 2 if d == 2 else 3 if d <= 4 else 4 if d <= 8 else 5
+
+
+def ladder_side_bucket(d):
+    """Free cells to one side before a wall: 0-1, 2, 3-4, 5-8, 9 or more."""
+    return 0 if d <= 1 else 1 if d == 2 else 2 if d <= 4 else 3 if d <= 8 else 4
+
+
+def ladder_run_bucket(k):
+    return 0 if k == 0 else 1 if k == 1 else 2 if k == 2 else 3 if k <= 4 else 4 if k <= 8 else 5 if k <= 16 else 6
+
+
+def ladder_gap_bucket(run, previous_run):
+    """This run against the one before the last turn (boxes and spirals turn when they match); 0: none before."""
+    if previous_run < 0:
+        return 0
+    g = run - previous_run
+    return 1 if g <= -3 else 2 if g == -2 else 3 if g == -1 else 4 if g == 0 else 5 if g == 1 else 6
+
+
+def mirror_mask(mask):
+    """The legal-move mask with left (bit 1) and right (bit 2) swapped."""
+    return (mask & 1) | ((mask >> 2) & 1) << 1 | ((mask >> 1) & 1) << 2
+
+
+def ladder_context(mask, wall, left, right, run, side1, side2, previous_run):
+    """(mirrored, the table's index without the move axis) for a rider with this legal-move mask, `wall` free cells
+    ahead, `left` and `right` free cells to its sides (at most 9 counted each) and history; mirrored: its last turn
+    was right, so left and right swap."""
+    mirrored = side1 == 2
+    before = 0 if side2 == 0 else 1 if side2 == side1 else 2
+    if mirrored:
+        left, right = right, left
+    return mirrored, (mirror_mask(mask) if mirrored else mask, ladder_wall_bucket(wall), ladder_side_bucket(left),
+                      ladder_side_bucket(right), ladder_run_bucket(run), int(side1 != 0), before,
+                      ladder_gap_bucket(run, previous_run))
+
+
+def ladder_probs(board, heads, heading, i, hist, ladder):
+    """(legal-move mask, mirrored, the table's three weights in its frame) for rider i; None when it has fewer than
+    two free moves. The table's move j is the rider's move (0, 2, 1)[j] when mirrored, else j."""
+    n = board.shape[0]
+    mask = 0
+    for m in range(3):
+        h = (heading[i] + TURN[m]) % 4
+        if board[(heads[i, 0] + DR[h]) % n, (heads[i, 1] + DC[h]) % n] == 0:
+            mask |= 1 << m
+    if mask in (0, 1, 2, 4):
+        return None
+    wall = wall_ahead(board, heads[i, 0], heads[i, 1], heading[i]) if mask & 1 else 0
+    left = wall_ahead(board, heads[i, 0], heads[i, 1], (heading[i] + TURN[1]) % 4)
+    right = wall_ahead(board, heads[i, 0], heads[i, 1], (heading[i] + TURN[2]) % 4)
+    mirrored, ctx = ladder_context(mask, wall, left, right, hist[i, RUN], hist[i, SIDE1], hist[i, SIDE2],
+                                   hist[i, PREV_RUN])
+    return mask, mirrored, ladder[ctx]
+
+
+def ladder_move(board, heads, heading, i, hist, ladder, u, shift=None):
+    """Rider i's move drawn with the uniform number u from the history table, among its free moves; -1 when it
+    has fewer than two (the caller's rule). shift[i]: what rider i is seen to do, as factors on the table's three
+    moves in its frame (play.ladder_shift)."""
+    found = ladder_probs(board, heads, heading, i, hist, ladder)
+    if found is None:
+        return -1
+    mask, mirrored, p = found
+    if shift is not None:
+        p = p * shift[i]
+    order = (0, 2, 1) if mirrored else (0, 1, 2)       # the table's move j is the rider's move order[j]
+    total = 0.0
+    for j in range(3):
+        if mask >> order[j] & 1:
+            total += float(p[j])
+    x = u * total
+    last = 0
+    for j in range(3):
+        if mask >> order[j] & 1:
+            last = order[j]
+            x -= float(p[j])
+            if x < 0:
+                return order[j]
+    return last
+
+
+def opponent_moves_net(board, heads, heading, alive, me, rng, moves, weights, crop, radius, chosen, straight=None, prev=None,
+                       ladder=None, hist=None, shift=None):
     """opponent_moves, except that an opponent that is `chosen`, or whose head is within `radius` cells of
     ours (torus, either axis), samples its move from the net's policy (net_input from its own view) among
     its free moves. The others, given a `straight` table, keep straight on with probability
     straight[its previous move (0 straight, 1 turned), its free moves - 2, wall_bucket(wall_ahead)] when
     they can and have a choice (the turns share the rest; experiments/2026-11-12-opponent-model); a table of
     two rows per rider (rider i's at 2 i and 2 i + 1) gives each opponent its own (rider_tables); without
-    one they pick any free move alike. One random number per opponent either way, so radius 0, nobody
-    chosen and no table is opponent_moves exactly."""
+    one they pick any free move alike. Given a `ladder` (LADDER_SHAPE) and every rider's `hist`ory, the others draw
+    from it instead (ladder_move). One random number per opponent either way, so radius 0, nobody chosen and no
+    table is opponent_moves exactly."""
     n = board.shape[0]
     for i in range(len(alive)):
         moves[i] = 0
@@ -177,6 +313,8 @@ def opponent_moves_net(board, heads, heading, alive, me, rng, moves, weights, cr
                 if x < 0:
                     moves[i] = m
                     break
+        elif ladder is not None and len(free) > 1:
+            moves[i] = ladder_move(board, heads, heading, i, hist, ladder, u, shift)
         elif straight is not None and len(free) > 1 and free[0] == 0:
             row = prev[i] + (2 * i if len(straight) > 2 else 0)
             p = straight[row, len(free) - 2, wall_bucket(wall_ahead(board, heads[i, 0], heads[i, 1], heading[i]))]
@@ -347,18 +485,20 @@ def life_value(board, heads, alive, start_alive, me, n0):
 
 def search(tree, board, heads, heading, alive, me, iterations, leaf=LEAF_TERRITORY):
     """Run `iterations` more iterations on `tree` from the root position (the arguments, left unchanged)."""
-    search_net(tree, board, heads, heading, alive, me, iterations, None, 0, 0.0, 0, None, None, leaf)
+    search_net(tree, board, heads, heading, alive, me, iterations, None, 0, 0.0, 0, None, None, leaf=leaf)
 
 
 def search_net(tree, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0, straight=None, prev=None,
-               leaf=LEAF_TERRITORY):
+               ladder=None, hist=None, shift=None, leaf=LEAF_TERRITORY):
     """search, selecting by PUCT with the net's policy (load_net) as priors when puct > 0. A node's
     prior is the net on the first position the search walks through it in. opponents > 0: opponents
     within that many cells move by the net too (opponent_moves_net); opponents < 0: the -opponents
     nearest ones that can reach us at the root do (nearest_reachable), wherever the search takes us.
     straight: the other opponents' straight-on table (opponent_moves_net), prev their moves before the root
-    (play.root_prev; unknown: straight), carried through the simulation. leaf picks the evaluation of a
-    position the tree has not seen: leaf_value (LEAF_TERRITORY) or life_value (LEAF_LIFE)."""
+    (play.root_prev; unknown: straight), carried through the simulation. ladder: the history table instead, hist
+    every rider's history at the root (new_history, history_step), carried through the simulation likewise;
+    shift each rider's factors on the table (ladder_move). leaf picks the evaluation of a position the tree has
+    not seen: leaf_value (LEAF_TERRITORY) or life_value (LEAF_LIFE)."""
     child, visits, value, meta, rng, prior = tree
     capacity = child.shape[0]
     R = len(alive)
@@ -373,6 +513,8 @@ def search_net(tree, board, heads, heading, alive, me, iterations, weights, crop
         chosen, radius = nearest_reachable(board, heads, alive, me, -opponents), -1
     root_prev = np.zeros(R, np.int32) if prev is None else np.asarray(prev, np.int32)
     pv = root_prev.copy()
+    root_hist = new_history(R) if hist is None else np.asarray(hist, np.int32)
+    hs = root_hist.copy()
     for _ in range(iterations):
         b[:] = board
         hd[:] = heads
@@ -380,6 +522,7 @@ def search_net(tree, board, heads, heading, alive, me, iterations, weights, crop
         al[:] = alive
         death[:] = -1
         pv[:] = root_prev
+        hs[:] = root_hist
         turn, node, length = 0, 0, 1
         path[0] = 0
         while True:
@@ -389,14 +532,16 @@ def search_net(tree, board, heads, heading, alive, me, iterations, weights, crop
                 a = select_puct(child, visits, value, prior, node, puct)
             else:
                 a = select(child, visits, value, node)
-            if opponents != 0 or straight is not None:
-                opponent_moves_net(b, hd, hg, al, me, rng, moves, weights, crop, radius, chosen, straight, pv)
+            if opponents != 0 or straight is not None or ladder is not None:
+                opponent_moves_net(b, hd, hg, al, me, rng, moves, weights, crop, radius, chosen, straight, pv, ladder, hs,
+                                   shift)
             else:
                 opponent_moves(b, hd, hg, al, me, rng, moves)
             moves[me] = a
             turn = step(b, hd, hg, al, death, turn, moves)
             for i in range(R):
                 pv[i] = 0 if moves[i] == 0 else 1
+                history_step(hs, i, moves[i])
             nxt = child[node, a]
             leaf_node = nxt < 0
             if leaf_node and meta[NODES] < capacity:
@@ -511,14 +656,14 @@ def clear_forest(forest, seed):
 
 def forest_search(forest, board, heads, heading, alive, me, iterations, leaf=LEAF_TERRITORY):
     """`iterations` more in every tree; the trees share nothing, so the order does not matter."""
-    forest_search_net(forest, board, heads, heading, alive, me, iterations, None, 0, 0.0, 0, None, None, leaf)
+    forest_search_net(forest, board, heads, heading, alive, me, iterations, None, 0, 0.0, 0, None, None, leaf=leaf)
 
 
 def forest_search_net(forest, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0,
-                      straight=None, prev=None, leaf=LEAF_TERRITORY):
+                      straight=None, prev=None, ladder=None, hist=None, shift=None, leaf=LEAF_TERRITORY):
     for p in range(forest[0].shape[0]):
         search_net(forest_tree(forest, p), board, heads, heading, alive, me, iterations, weights, crop, puct,
-                   opponents, straight, prev, leaf)
+                   opponents, straight, prev, ladder, hist, shift, leaf)
 
 
 def forest_reroot(forest, move):

@@ -65,3 +65,7 @@ forma da `net1` (janela 15, MLP 256-128); usam-se com `MCTS_NET=data/nets/<nome>
 | `N1R` | os dados da `net1` (piloto + geração 1), treinados de novo | execuções 3 e 4 (o controlo) |
 | `N1L` | `N1R` + os rótulos de fuga do detetor de erros | execuções 3 e 4 |
 | `N1LT` | `N1L` + os exemplos de fecho | execução 4 |
+| `N1V_new` | 150 partidas geradas com a `net1` e o valor aprendido nas folhas (`value_plugs_local`) | `experiments/2026-11-10-leaf-value`; com o valor aprendido, pior do que `net1` + território (−2,35 [−4,21; −0,49] em 20 partidas, leitura intermédia) |
+| `N1V_all` | essas 150 + as gerações 1 e 2 do ciclo | idem (−1,99 [−3,65; −0,34], leitura intermédia) |
+| `N1V_new_T2` | a `N1V_new` com a camada da política a dividir por 2 (política mais plana) | idem, diagnóstico |
+| `net_plain`, `net_mix` | partidas de geração no 128² vazio (`board-variants/train_128`) / misturadas com os outros tabuleiros (64, 96, quase construído, rastos) | `experiments/2026-11-08-board-variants`; a 800 iterações, `mix` − `plain` −0,15 [−0,62; +0,32] em 107 partidas: sem diferença |

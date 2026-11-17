@@ -35,8 +35,11 @@ porquê (`2026-11-10-leaf-value`).
 | [`2026-11-10-window-size`](2026-11-10-window-size) | uma janela maior ou menor do que 15×15 escolhe melhores jogadas? | terminada | não: 11, 15, 21 e 31 empatam contra a jogada do agente do torneio; a abertura é onde todas erram mais |
 | [`2026-11-10-root-veto`](2026-11-10-root-veto) | uma verificação na raiz evita fecharmo-nos a nós próprios? | terminada (offline); partidas por fazer | corrige 15–19 de 40 erros confirmados sem falsos alarmes em 150 posições; não apanha as armadilhas lentas |
 | [`2026-11-10-leaf-value`](2026-11-10-leaf-value) | um valor aprendido avalia melhor as folhas da procura do que o território? | **a decorrer** | prevê o lugar final com 21% menos erro, mas não joga melhor com a `net1`; a procura ficou ~1/3 mais rápida para todos |
+| [`2026-11-10-root-cnn`](2026-11-10-root-cnn) | uma CNN na raiz escolhe melhor a jogada nas posições difíceis (cortes, armadilhas)? | sem relatório ainda | os scripts, os testes e os resultados como correram |
+| [`2026-11-10-whole-board-net`](2026-11-10-whole-board-net) | as amostras e o treino da primeira rede de tabuleiro inteiro | sem relatório ainda | continuou no AlphaZero de 32×32 (`2026-11-14-alphazero`) |
 | [`2026-11-12-opponent-model`](2026-11-12-opponent-model) | como mover os adversários simulados na procura? | **a decorrer** (arenas) | uma tabela P(em frente) prevê as outras equipas muito melhor do que a rede (−0,33 contra −0,65); na procura, +1,13 [+0,61; +1,64] lugares contra o agente de antes (201 de 300 partidas, a leitura de confirmação); a contagem por adversário prevê melhor, nas partidas ainda não se separa da tabela (50) |
 | [`2026-11-17-mm-opponent-table`](2026-11-17-mm-opponent-table) | a tabela dos adversários também melhora os minimax? | **a decorrer** | o `mm_brs_table` chega 1,6 rondas mais fundo do que o `mm_brs` (3,60 contra 2,00); partidas a 0,25 s a correr |
+| [`2026-11-17-tournaments`](2026-11-17-tournaments) | os torneios da equipa docente de 16 e 17 de novembro | terminada | 1.º de 15 (lugar médio 3,75) e 8.º de 14 (6,75); nas 8 partidas fomos nós que nos isolámos, cedo (turnos 251–497) |
 
 ## O que está a correr (nos dois PCs, sozinho)
 

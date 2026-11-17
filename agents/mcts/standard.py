@@ -10,7 +10,8 @@ An iteration walks down by UCB1, adds one node, and scores the position it reach
 * we died: our exact normalised rank among the riders alive at the root, as `rules.ranks` gives it;
 * everyone else died: 1;
 * otherwise `leaf_value`, a guess at the normalised rank from territory. This is the function a
-  learned value replaces.
+  learned value replaces. With leaf=LEAF_LIFE (MCTS_LEAF=life), `life_value`: the same guess from each
+  rider's expected lifetime, where a cell sealed off counts in full and a contested one about half.
 
 Values are normalised ranks, (N - rank) / (N - 1) over the N riders alive at the root: 1 first, 0 last.
 
@@ -322,6 +323,64 @@ def opponent_moves_net(board, heads, heading, alive, me, rng, moves, weights, cr
             moves[i] = free[int(u * len(free))]
 
 
+def torus_distance(n, r0, c0, r1, c1):
+    """Steps between two cells on the n x n torus with no trails in the way (Manhattan, wrapped)."""
+    dr, dc = abs(int(r0) - int(r1)), abs(int(c0) - int(c1))
+    return min(dr, n - dr) + min(dc, n - dc)
+
+
+def hostile_moves(board, heads, heading, alive, me, rng, moves, hostile, p):
+    """With probability p, each living rider in the `hostile` mask drops its sampled move for the free move that
+    brings its head closest to ours (torus_distance; ties to forward, then left, then right): an opponent that
+    contests our space instead of minding its own (experiments/2026-11-17-kept-space). One random number per
+    hostile rider still alive, whatever it plays, so the stream does not depend on the board."""
+    n = board.shape[0]
+    for i in range(len(alive)):
+        if i == me or not alive[i] or not hostile[i]:
+            continue
+        if uniform(rng) >= p:
+            continue
+        best, best_d = -1, 0
+        for m in range(3):
+            h = (heading[i] + TURN[m]) % 4
+            r, c = (heads[i, 0] + DR[h]) % n, (heads[i, 1] + DC[h]) % n
+            if board[r, c] == 0:
+                d = torus_distance(n, r, c, heads[me, 0], heads[me, 1])
+                if best < 0 or d < best_d:
+                    best, best_d = m, d
+        if best >= 0:
+            moves[i] = best
+
+
+def rollout_move(board, heads, heading, me, u):
+    """Our move in a rollout: any free move whose cell is not a dead end (it has a free neighbour), alike; else any
+    free move; else forward. Cheap on purpose: it only has to carry the line past the tree without suicide."""
+    n = board.shape[0]
+    safe, free = [], []
+    for m in range(3):
+        h = (heading[me] + TURN[m]) % 4
+        r, c = (heads[me, 0] + DR[h]) % n, (heads[me, 1] + DC[h]) % n
+        if board[r, c]:
+            continue
+        free.append(m)
+        if any(board[(r + DR[d]) % n, (c + DC[d]) % n] == 0 for d in range(4)):
+            safe.append(m)
+    pool = safe or free
+    return pool[int(u * len(pool))] if pool else 0
+
+
+def simulated_opponents(b, hd, hg, al, me, rng, moves, weights, crop, radius, chosen, straight, pv, ladder, hs, shift,
+                        hostile, hostile_p, modelled):
+    """Every opponent's move for one simulated step: opponent_moves_net when `modelled` (a net radius, a table),
+    else opponent_moves; then the hostile ones (hostile_moves) when hostile_p > 0."""
+    if modelled:
+        opponent_moves_net(b, hd, hg, al, me, rng, moves, weights, crop, radius, chosen, straight, pv, ladder, hs, shift)
+    else:
+        opponent_moves(b, hd, hg, al, me, rng, moves)
+    if hostile_p > 0:
+        hostile_moves(b, hd, hg, al, me, rng, moves, hostile, hostile_p)
+
+
 def select(child, visits, value, node):
     """The first move never tried from `node`, else the move with the highest UCB1 score."""
     for a in range(3):
@@ -391,13 +450,106 @@ def leaf_value(board, heads, alive, start_alive, me, n0):
     return RANK_WEIGHT * rank_value + (1 - RANK_WEIGHT) * share
 
 
-def search(tree, board, heads, heading, alive, me, iterations):
+#: leaf evaluations: LEAF_TERRITORY is leaf_value (the default), LEAF_LIFE is life_value
+LEAF_TERRITORY, LEAF_LIFE = 0, 1
+
+#: life_value's estimate of the turns a rider still in contact lives: LIFE_OWNED per cell it reaches first, plus
+#: LIFE_BASE. A cell still contested is worth about half a sealed one. Chosen on the games in data/games by how
+#: well it orders the riders (experiments/2026-11-10-life-leaf/rank_fit.py); a sealed-off rider's is exact instead.
+LIFE_OWNED, LIFE_BASE = 0.5, 100.0
+
+
+def front_territory(board, heads, alive):
+    """Per rider: (owned, front, even). owned is territory(): the free cells it reaches strictly first.
+    front counts the owned cells next to a free cell it does not own (someone else's, or a tie): the
+    border it can still lose; the head counts as one of its cells there, since two sides of a head touch
+    only through it. even counts the owned cells (r + c) even, for the colour bound.
+
+    front == 0 means sealed off: nobody else reaches any cell it reaches (fill.isolated, from the board)."""
+    n = board.shape[0]
+    R = len(alive)
+    dist = np.full(board.shape, -1, dtype=np.int32)
+    owner = np.full(board.shape, -1, dtype=np.int32)    # rider index, -2 a tie, -1 not reached
+    queue = []
+    for i in range(R):
+        if alive[i]:
+            r, c = heads[i]
+            dist[r, c] = 0
+            owner[r, c] = i if owner[r, c] == -1 else -2
+            queue.append((r, c))
+    k = 0
+    while k < len(queue):                               # breadth first, as territory()
+        r, c = queue[k]
+        k += 1
+        for d in range(4):
+            nr, nc = (r + DR[d]) % n, (c + DC[d]) % n
+            if board[nr, nc]:
+                continue
+            if dist[nr, nc] == -1:
+                dist[nr, nc] = dist[r, c] + 1
+                owner[nr, nc] = owner[r, c]
+                queue.append((nr, nc))
+            elif dist[nr, nc] == dist[r, c] + 1 and owner[nr, nc] != owner[r, c]:
+                owner[nr, nc] = -2
+    owned = np.zeros(R, np.int64)
+    front = np.zeros(R, np.int64)
+    even = np.zeros(R, np.int64)
+    for r, c in queue:
+        i = owner[r, c]
+        if i < 0:
+            continue                                    # ties belong to nobody
+        if dist[r, c] > 0:                              # a head is trail: it borders, but is not owned
+            owned[i] += 1
+            even[i] += (r + c) % 2 == 0
+        for d in range(4):
+            nr, nc = (r + DR[d]) % n, (c + DC[d]) % n
+            if board[nr, nc] == 0 and owner[nr, nc] != i:
+                front[i] += 1
+                break
+    return owned, front, even
+
+
+def life(owned, front, even):
+    """Turns a rider is expected to live from now. Sealed off (front 0): the colour bound of its region,
+    which the fill reaches almost exactly (median 0.99 of it in the stored games). Still in contact: the line."""
+    if front == 0:
+        return float(min(owned, 2 * min(even, owned - even) + 1))
+    return LIFE_OWNED * owned + LIFE_BASE
+
+
+def life_value(board, heads, alive, start_alive, me, n0):
+    """leaf_value with each rider's expected lifetime (life) in place of its territory.
+
+    The tournament ranks by survival, and a cell we reach first but can still lose is worth less than a
+    cell sealed off: this is what lets the search prefer closing a big region to contesting a bigger one."""
+    owned, front, even = front_territory(board, heads, alive)
+    mine = life(owned[me], front[me], even[me])
+    better, others, total = 0.0, 0, 0.0
+    for i in range(len(alive)):
+        if i == me or not alive[i]:
+            continue
+        theirs = life(owned[i], front[i], even[i])
+        others += 1
+        total += theirs
+        if theirs > mine:
+            better += 1.0
+        elif theirs == mine:
+            better += 0.5
+    rank_value = (n0 - 1 - better) / (n0 - 1)
+    mean = total / others
+    share = 0.5 if mine + mean == 0 else mine / (mine + mean)
+    return RANK_WEIGHT * rank_value + (1 - RANK_WEIGHT) * share
+
+
+def search(tree, board, heads, heading, alive, me, iterations, leaf=LEAF_TERRITORY, hostile_k=0, hostile_p=0.0,
+           rollout=0):
     """Run `iterations` more iterations on `tree` from the root position (the arguments, left unchanged)."""
-    search_net(tree, board, heads, heading, alive, me, iterations, None, 0, 0.0)
+    search_net(tree, board, heads, heading, alive, me, iterations, None, 0, 0.0, 0, None, None, leaf=leaf,
+               hostile_k=hostile_k, hostile_p=hostile_p, rollout=rollout)
 
 
 def search_net(tree, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0, straight=None, prev=None,
-               ladder=None, hist=None, shift=None):
+               ladder=None, hist=None, shift=None, leaf=LEAF_TERRITORY, hostile_k=0, hostile_p=0.0, rollout=0):
     """search, selecting by PUCT with the net's policy (load_net) as priors when puct > 0. A node's
     prior is the net on the first position the search walks through it in. opponents > 0: opponents
     within that many cells move by the net too (opponent_moves_net); opponents < 0: the -opponents
@@ -405,7 +557,14 @@ def search_net(tree, board, heads, heading, alive, me, iterations, weights, crop
     straight: the other opponents' straight-on table (opponent_moves_net), prev their moves before the root
     (play.root_prev; unknown: straight), carried through the simulation. ladder: the history table instead, hist
     every rider's history at the root (new_history, history_step), carried through the simulation likewise;
-    shift each rider's factors on the table (ladder_move)."""
+    shift each rider's factors on the table (ladder_move). leaf picks the evaluation of a position the tree has
+    not seen: leaf_value (LEAF_TERRITORY) or life_value (LEAF_LIFE).
+
+    hostile_k > 0 and hostile_p > 0: the hostile_k opponents nearest to us at the root by free cells
+    (nearest_reachable) close on our head with probability hostile_p at every simulated step (hostile_moves), after
+    their model has drawn. rollout > 0: a line that leaves the tree alive plays up to that many more steps, ours by
+    rollout_move and the opponents as in the tree, before the leaf is scored; a death on the way scores as one.
+    Both off (the defaults) draw no random number more, so the search is the one before them exactly."""
     child, visits, value, meta, rng, prior = tree
     capacity = child.shape[0]
     R = len(alive)
@@ -422,6 +581,12 @@ def search_net(tree, board, heads, heading, alive, me, iterations, weights, crop
     pv = root_prev.copy()
     root_hist = new_history(R) if hist is None else np.asarray(hist, np.int32)
     hs = root_hist.copy()
+    hostile = np.zeros(R, np.bool_)
+    if hostile_k > 0 and hostile_p > 0:
+        hostile = nearest_reachable(board, heads, alive, me, hostile_k)
+    else:
+        hostile_p = 0.0
+    modelled = opponents != 0 or straight is not None or ladder is not None
     for _ in range(iterations):
         b[:] = board
         hd[:] = heads
@@ -439,19 +604,16 @@ def search_net(tree, board, heads, heading, alive, me, iterations, weights, crop
                 a = select_puct(child, visits, value, prior, node, puct)
             else:
                 a = select(child, visits, value, node)
-            if opponents != 0 or straight is not None or ladder is not None:
-                opponent_moves_net(b, hd, hg, al, me, rng, moves, weights, crop, radius, chosen, straight, pv, ladder, hs,
-                                   shift)
-            else:
-                opponent_moves(b, hd, hg, al, me, rng, moves)
+            simulated_opponents(b, hd, hg, al, me, rng, moves, weights, crop, radius, chosen, straight, pv, ladder, hs,
+                                shift, hostile, hostile_p, modelled)
             moves[me] = a
             turn = step(b, hd, hg, al, death, turn, moves)
             for i in range(R):
                 pv[i] = 0 if moves[i] == 0 else 1
                 history_step(hs, i, moves[i])
             nxt = child[node, a]
-            leaf = nxt < 0
-            if leaf and meta[NODES] < capacity:
+            leaf_node = nxt < 0
+            if leaf_node and meta[NODES] < capacity:
                 nxt = meta[NODES]
                 meta[NODES] += 1
                 child[node, a] = nxt
@@ -465,8 +627,27 @@ def search_net(tree, board, heads, heading, alive, me, iterations, weights, crop
             if int(al.sum()) == 1:
                 v = 1.0
                 break
-            if leaf:
-                v = leaf_value(b, hd, al, alive, me, n0)
+            if leaf_node:
+                ended = False
+                for _ in range(rollout):
+                    simulated_opponents(b, hd, hg, al, me, rng, moves, weights, crop, radius, chosen, straight, pv,
+                                        ladder, hs, shift, hostile, hostile_p, modelled)
+                    moves[me] = rollout_move(b, hd, hg, me, uniform(rng))
+                    turn = step(b, hd, hg, al, death, turn, moves)
+                    for i in range(R):
+                        pv[i] = 0 if moves[i] == 0 else 1
+                        history_step(hs, i, moves[i])
+                    if not al[me]:
+                        v, ended = death_value(al, death, alive, me, turn, n0), True
+                        break
+                    if int(al.sum()) == 1:
+                        v, ended = 1.0, True
+                        break
+                if not ended:
+                    if leaf == LEAF_LIFE:
+                        v = life_value(b, hd, al, alive, me, n0)
+                    else:
+                        v = leaf_value(b, hd, al, alive, me, n0)
                 break
         for k in range(length):
             visits[path[k]] += 1
@@ -558,16 +739,19 @@ def clear_forest(forest, seed):
         rng[p, 0] = tree_seed(seed, p)
 
 
-def forest_search(forest, board, heads, heading, alive, me, iterations):
+def forest_search(forest, board, heads, heading, alive, me, iterations, leaf=LEAF_TERRITORY, hostile_k=0,
+                  hostile_p=0.0, rollout=0):
     """`iterations` more in every tree; the trees share nothing, so the order does not matter."""
-    forest_search_net(forest, board, heads, heading, alive, me, iterations, None, 0, 0.0)
+    forest_search_net(forest, board, heads, heading, alive, me, iterations, None, 0, 0.0, 0, None, None, leaf=leaf,
+                      hostile_k=hostile_k, hostile_p=hostile_p, rollout=rollout)
 
 
 def forest_search_net(forest, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0,
-                      straight=None, prev=None, ladder=None, hist=None, shift=None):
+                      straight=None, prev=None, ladder=None, hist=None, shift=None, leaf=LEAF_TERRITORY, hostile_k=0,
+                      hostile_p=0.0, rollout=0):
     for p in range(forest[0].shape[0]):
         search_net(forest_tree(forest, p), board, heads, heading, alive, me, iterations, weights, crop, puct,
-                   opponents, straight, prev, ladder, hist, shift)
+                   opponents, straight, prev, ladder, hist, shift, leaf, hostile_k, hostile_p, rollout)
 
 
 def forest_reroot(forest, move):

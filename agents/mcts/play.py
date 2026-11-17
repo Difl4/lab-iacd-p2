@@ -10,6 +10,13 @@ past its deadline play() has returned). The search itself already scales to the 
 clock, at the slowest rate seen. Read at every call: MCTS_BUDGET_S pins a fixed budget (evaluations),
 MCTS_ITERATIONS pins the iterations per move and tree
 instead (evaluations on a loaded machine, self-play), MCTS_THREADS the number of trees (default: the cores), MCTS_SYNC=1 pools the trees' root statistics at every checkpoint, MCTS_RESERVE_S sets the reserve, MCTS_ENDGAME=0 turns the fill off and MCTS_REUSE=1 the tree reuse on (ablations).
+MCTS_LEAF=life evaluates the leaves by expected lifetime (standard.life_value) instead of territory; a learned
+value (MCTS_VALUE) takes its place when both are set.
+MCTS_HOSTILE=k:q makes the k opponents nearest to us by free cells close on our head with probability q at every
+simulated step (standard.hostile_moves; "q" alone: k = 1). MCTS_ROLLOUT=d plays a line that leaves the tree d more
+steps before scoring it (standard.rollout_move). Both off by default (experiments/2026-11-17-kept-space).
+A setting can differ per seat, to seat variants in one game: play_b reads MCTS_<NAME>_B before MCTS_<NAME>
+(play_c _C, play_d _D, play_e _E), for LEAF, HOSTILE, ROLLOUT and PUCT as MCTS_NET_B already does for the net.
 MCTS_NET names a policy net (agents.mcts.train.train.export) whose move probabilities lead the search
 as PUCT priors, with MCTS_PUCT its constant; unset, play() uses DEFAULT_NET, and set empty the search is
 plain UCB1. With a net, MCTS_OPPONENTS=r makes the simulated opponents within r cells move by it too
@@ -57,6 +64,7 @@ try:
     from agents.mcts.optimized import nb_forest_search as search
     from agents.mcts.optimized import nb_forest_search_net as search_net
     from agents.mcts.optimized import nb_leaf_value as leaf_value
+    from agents.mcts.optimized import nb_life_value as life_value
     from agents.mcts.optimized import nb_policy as policy
     from agents.mcts.optimized import nb_sync_roots as sync_roots
     from tron.optimized.fill import nb_isolated as isolated
@@ -64,7 +72,7 @@ try:
 except ModuleNotFoundError as e:
     if e.name != "numba":
         raise
-    from agents.mcts.standard import clear_forest, endgame_move, leaf_value, new_forest, policy
+    from agents.mcts.standard import clear_forest, endgame_move, leaf_value, life_value, new_forest, policy
     from agents.mcts.standard import forest_best_move as best_move
     from agents.mcts.standard import forest_reroot as reroot
     from agents.mcts.standard import forest_search as search
@@ -72,8 +80,9 @@ except ModuleNotFoundError as e:
     from agents.mcts.standard import sync_roots
     from tron.standard.fill import isolated
     learned_value = None                          # the learned leaf value is Numba only (MCTS_VALUE)
-from agents.mcts.standard import (LADDER_SHAPE, history_step, ladder_probs, load_net, new_history, read_ladder, read_table,
-                                  rider_tables, straight_table, wall_ahead, wall_bucket)
+from agents.mcts.standard import (LADDER_SHAPE, LEAF_LIFE, LEAF_TERRITORY, history_step, ladder_probs, load_net,
+                                  new_history, read_ladder, read_table, rider_tables, straight_table, wall_ahead,
+                                  wall_bucket)
 
 CAPACITY = 1 << 17       # nodes per tree; one per iteration, so far above what a move's budget reaches
 MIN_ITERATIONS = 3       # every root move tried once before the clock may stop the search
@@ -106,6 +115,53 @@ def budget():
     if pinned:
         return float(pinned)
     return max(MIN_BUDGET_S, LIMIT_S - reserve() - 2 * max(0.0, _late["worst"]))
+
+
+def seat_of(net_variable):
+    """The seat an entry's net variable names: "" for MCTS_NET (play), "B" for MCTS_NET_B (play_b), ..."""
+    return net_variable[len("MCTS_NET_"):] if net_variable.startswith("MCTS_NET_") else ""
+
+
+def setting(name, seat=""):
+    """MCTS_<name>_<seat> when this seat has its own value (play_b is seat "B"), else MCTS_<name>; None if unset."""
+    if seat:
+        own = os.environ.get(f"MCTS_{name}_{seat}")
+        if own is not None:
+            return own
+    return os.environ.get(f"MCTS_{name}")
+
+
+LEAVES = {"territory": LEAF_TERRITORY, "life": LEAF_LIFE}
+
+
+def leaf(seat=""):
+    """The leaf evaluation this seat searches with: MCTS_LEAF (territory by default, or life)."""
+    return LEAVES[setting("LEAF", seat) or "territory"]
+
+
+def hostile(seat=""):
+    """(k, q) from this seat's MCTS_HOSTILE ("k:q", or "q" for k = 1); (0, 0.0) unset: nobody hostile."""
+    value = setting("HOSTILE", seat)
+    if not value:
+        return 0, 0.0
+    k, _, q = value.rpartition(":")
+    return int(k or 1), float(q)
+
+
+def rollout(seat=""):
+    """The steps this seat's MCTS_ROLLOUT plays past the tree before a leaf is scored; 0 unset."""
+    value = setting("ROLLOUT", seat)
+    return int(value) if value else 0
+
+
+def knobs(seat=""):
+    """The search's leaf, hostile and rollout arguments for this seat, always all four and always of the same types:
+    Numba compiles one variant per set of arguments given, and _warm_up compiles this one (KNOBS_OFF)."""
+    k, q = hostile(seat)
+    return dict(leaf=leaf(seat), hostile_k=int(k), hostile_p=float(q), rollout=int(rollout(seat)))
+
+
+KNOBS_OFF = dict(leaf=LEAF_TERRITORY, hostile_k=0, hostile_p=0.0, rollout=0)
 
 
 def endgame_on():
@@ -150,9 +206,11 @@ DEFAULT_COUNT = 20.0                    # MCTS_COUNT for play() with its default
 DEFAULT_STRAIGHT = ("weights", "straight_staff_open.json")   # the other teams' riders, 9-12 Nov, before they are sealed off
 
 
-def net(variable="MCTS_NET"):
+def net(variable="MCTS_NET", seat=None):
     """(weights, crop, puct, opponent radius) of the net named in `variable`, loaded once per path; None: no net.
     play()'s own variable, unset, means DEFAULT_NET with opponents DEFAULT_OPPONENTS; set empty, no net."""
+    if seat is None:
+        seat = seat_of(variable)
     path = os.environ.get(variable)
     default = path is None and variable == "MCTS_NET"
     if default:
@@ -164,7 +222,7 @@ def net(variable="MCTS_NET"):
         _nets[path] = (weights, crop)
     radius = os.environ.get(variable.replace("MCTS_NET", "MCTS_OPPONENTS"),
                             os.environ.get("MCTS_OPPONENTS", str(DEFAULT_OPPONENTS) if default else "0"))
-    return (*_nets[path], float(os.environ.get("MCTS_PUCT", "1.0")), int(radius))
+    return (*_nets[path], float(setting("PUCT", seat) or "1.0"), int(radius))
 
 
 _tables = {}
@@ -437,23 +495,25 @@ def value_net(net_variable):
 
 
 def _search(tree, b, heads, heading, alive, iterations, with_net, with_value=None, how_straight=None, prev=None,
-            how_history=None, hist=None, shift=None):
-    if how_history is not None and with_net is not None:
-        extra = {} if with_value is None else {"value_net": with_value}
+            how_history=None, hist=None, shift=None, options=None):
+    """One call of the search with this entry's options. The value, the straight table and the history table are
+    passed only when on, the options (knobs) always: Numba compiles a variant per set of arguments given, and
+    _warm_up compiles these, so the two leaves share one and a seat on the life leaf compiles nothing in a game."""
+    options = KNOBS_OFF if options is None else options
+    if with_net is None:
+        search(tree, b, heads, heading, alive, 0, iterations, options["leaf"], options["hostile_k"],
+               options["hostile_p"], options["rollout"])
+        return
+    extra = {}
+    if with_value is not None:
+        extra["value_net"] = with_value
+    if how_history is not None:
+        extra["ladder"], extra["hist"] = how_history, hist
         if shift is not None:
             extra["shift"] = shift
-        search_net(tree, b, heads, heading, alive, 0, iterations, *with_net, ladder=how_history, hist=hist, **extra)
-    elif how_straight is not None and with_net is not None:
-        if with_value is not None:
-            search_net(tree, b, heads, heading, alive, 0, iterations, *with_net, with_value, how_straight, prev)
-        else:
-            search_net(tree, b, heads, heading, alive, 0, iterations, *with_net, straight=how_straight, prev=prev)
-    elif with_value is not None:
-        search_net(tree, b, heads, heading, alive, 0, iterations, *with_net, with_value)
-    elif with_net is None:
-        search(tree, b, heads, heading, alive, 0, iterations)
-    else:
-        search_net(tree, b, heads, heading, alive, 0, iterations, *with_net)
+    elif how_straight is not None:
+        extra["straight"], extra["prev"] = how_straight, prev
+    search_net(tree, b, heads, heading, alive, 0, iterations, *with_net, **options, **extra)
 
 
 def _continued_tree(b, heads, heading):
@@ -483,10 +543,10 @@ def warm(with_net):
     heads = np.array([[1, 1], [5, 5]], np.int32)
     heading, alive = np.zeros(2, np.int8), np.ones(2, np.bool_)
     tree = new_forest(2, 8, 1)
-    if with_net:
-        search_net(tree, b, heads, heading, alive, 0, 4, _no_weights(), 1, 1.0, 1)
+    if with_net:                   # the arguments exactly as _search passes them, or Numba compiles again
+        search_net(tree, b, heads, heading, alive, 0, 4, _no_weights(), 1, 1.0, 1, **KNOBS_OFF)
     else:
-        search(tree, b, heads, heading, alive, 0, 4)
+        search(tree, b, heads, heading, alive, 0, 4, *KNOBS_OFF.values())
     return tree, b, heads, heading, alive
 
 
@@ -502,19 +562,19 @@ def _warm_up():
         nb_net_policy(_no_weights(), nb_net_input(b, heads, heading, alive, 0, 1))   # the root's own prior
     if straight() is not None or any(k.startswith("MCTS_STRAIGHT") and v for k, v in os.environ.items()):
         search_net(tree, b, heads, heading, alive, 0, 4, _no_weights(), 1, 1.0, 1, straight=straight_table(0.5),
-                   prev=np.zeros(2, np.int32))
+                   prev=np.zeros(2, np.int32), **KNOBS_OFF)
     if any(k.startswith("MCTS_LADDER") and v for k, v in os.environ.items()):
         search_net(tree, b, heads, heading, alive, 0, 4, _no_weights(), 1, 1.0, 1, ladder=np.zeros(LADDER_SHAPE),
-                   hist=new_history(2))
+                   hist=new_history(2), **KNOBS_OFF)
     if any(k.startswith("MCTS_LADDER_COUNT") and v for k, v in os.environ.items()):
         search_net(tree, b, heads, heading, alive, 0, 4, _no_weights(), 1, 1.0, 1, ladder=np.zeros(LADDER_SHAPE),
-                   hist=new_history(2), shift=np.ones((2, 3)))
+                   hist=new_history(2), shift=np.ones((2, 3)), **KNOBS_OFF)
         isolated(b, heads, alive, 1)                         # ladder_counts asks it of every opponent, from Python
     if count() is not None or any(k.startswith("MCTS_COUNT") and v for k, v in os.environ.items()):
         isolated(b, heads, alive, 1)                         # observed() asks it of every opponent, from Python
     if any(k.startswith("MCTS_VALUE") and v for k, v in os.environ.items()):
         from agents.mcts.value import no_value
-        search_net(tree, b, heads, heading, alive, 0, 4, _no_weights(), 1, 1.0, 1, no_value())
+        search_net(tree, b, heads, heading, alive, 0, 4, _no_weights(), 1, 1.0, 1, no_value(), **KNOBS_OFF)
         learned_value(b, heads, alive, 0, 2, no_value())     # play() times one leaf with it before searching
     best_move(tree)
     reroot(tree, int(best_move(tree)))
@@ -523,6 +583,7 @@ def _warm_up():
     _forest["trees"] = new_forest(threads(), CAPACITY, 0)
     endgame_move(b, heads, heading, alive, 0)
     leaf_value(b, heads, alive, alive, 0, 2)
+    life_value(b, heads, alive, alive, 0, 2)                 # play() times one leaf with it on MCTS_LEAF=life
 
 
 def _no_weights():
@@ -574,6 +635,8 @@ def _play(board, position, opponent_heads, net_variable):
     if tree is None:
         tree = _fresh_forest(_seed(heads, b))
     with_net = net(net_variable)
+    options = knobs(seat_of(net_variable))
+    leaf_kind = options["leaf"]
     with_value = value_net(net_variable)
     how_straight, prev = straight(net_variable), None
     how_history, hist, shift = ladder(net_variable), None, None
@@ -598,24 +661,24 @@ def _play(board, position, opponent_heads, net_variable):
         total = max(pinned, MIN_ITERATIONS)
         parts = SYNC_CHECKPOINTS if sync_on() else 1
         for k in range(parts):                  # a search in parts equals the whole (tested)
-            _search(tree, b, heads, heading, alive, total * (k + 1) // parts - total * k // parts, with_net, with_value, how_straight, prev,
-                    how_history, hist, shift)
+            _search(tree, b, heads, heading, alive, total * (k + 1) // parts - total * k // parts, with_net,
+                    with_value, how_straight, prev, how_history, hist, shift, options)
             if k < parts - 1:
                 sync_roots(tree)
         chosen = int(best_move(tree))
         _remember(tree, b, heads, heading, chosen)
         return move_name(chosen)
     first = time.perf_counter()
-    if with_value is None:
-        leaf_value(b, heads, alive, alive, 0, int(alive.sum()))
-    else:
+    if with_value is not None:
         learned_value(b, heads, alive, 0, int(alive.sum()), with_value)
+    else:
+        (life_value if leaf_kind == LEAF_LIFE else leaf_value)(b, heads, alive, alive, 0, int(alive.sum()))
     fill = time.perf_counter() - first              # an iteration that reaches a leaf costs about this;
                                                     # one ending in our death far less, and a search whose
                                                     # first chunks were all deaths once overshot by 650 ms
     first = time.perf_counter()
     _search(tree, b, heads, heading, alive, MIN_ITERATIONS, with_net, with_value, how_straight, prev,
-                    how_history, hist, shift)
+            how_history, hist, shift, options)
     done = MIN_ITERATIONS
     now = time.perf_counter()
     latest = (now - first) / MIN_ITERATIONS         # seconds per iteration; timed without the setup,
@@ -625,7 +688,7 @@ def _play(board, position, opponent_heads, net_variable):
         if chunk < 1 or now + 2 * rate * chunk > deadline:
             break
         _search(tree, b, heads, heading, alive, chunk, with_net, with_value, how_straight, prev,
-                    how_history, hist, shift)
+                how_history, hist, shift, options)
         if sync_on():
             sync_roots(tree)
         done += chunk

@@ -61,7 +61,7 @@ import numpy as np
 
 from agents.mcts.optimized import (nb_best_move, nb_endgame_move, nb_leaf_value, nb_search, nb_search_net,
                                    new_tree)
-from agents.mcts.standard import history_step, load_net, new_history, read_ladder, read_table
+from agents.mcts.standard import LEAF_LIFE, LEAF_TERRITORY, history_step, load_net, new_history, read_ladder, read_table
 from agents.mcts.train import ladder as history_table
 from agents.mcts.train.table import wall_blind
 from agents.mcts.value import load_value
@@ -96,7 +96,15 @@ def rider_budgets(seed, riders, iterations, budgets=None, weak=None):
 
 def play_game(seed, riders=17, size=128, iterations=800, window=31, max_turns=2000, net=None, puct=1.0,
               opponents=0, budgets=None, weak=None, obstacles="none", obstacle_games=None, caps=None, value=None,
-              straight=None, wall_blind_share=0.0, ladder=None, others=(), others_time=None):
+              straight=None, wall_blind_share=0.0, ladder=None, others=(), others_time=None, leaf="territory",
+              hostile=(0, 0.0), rollout=0):
+    """One game of self-play. leaf, hostile (k, q) and rollout set the search as MCTS_LEAF, MCTS_HOSTILE and
+    MCTS_ROLLOUT do in play() (experiments/2026-11-17-kept-space): a net trained on these games imitates a search
+    that scores its leaves the same way (experiments/2026-11-10-leaf-value, explanation 3)."""
+    opts = dict(leaf={"territory": LEAF_TERRITORY, "life": LEAF_LIFE}[leaf], hostile_k=int(hostile[0]),
+                hostile_p=float(hostile[1]), rollout=int(rollout))
+    if opts == dict(leaf=LEAF_TERRITORY, hostile_k=0, hostile_p=0.0, rollout=0):
+        opts = {}                           # all off: the search is called exactly as before the options
     budget = rider_budgets(seed, riders, iterations, budgets, weak)
     weak_rider = budget != iterations
     if not net:
@@ -166,15 +174,15 @@ def play_game(seed, riders=17, size=128, iterations=800, window=31, max_turns=20
                 tree = new_tree(CAPACITY, _tree_seed(seed, turn, i) + 7_919 * t)
                 if history is not None:
                     nb_search_net(tree, board, heads, heading, alive, i, b // trees, weights, crop, puct, opponents,
-                                  value_net, None, None, history, hist)
+                                  value_net, None, None, history, hist, **opts)
                 elif table is not None:
                     nb_search_net(tree, board, heads, heading, alive, i, b // trees, weights, crop, puct, opponents,
-                                  value_net, table, prev)
+                                  value_net, table, prev, **opts)
                 elif puct > 0 or opponents > 0:
                     nb_search_net(tree, board, heads, heading, alive, i, b // trees, weights, crop, puct, opponents,
-                                  value_net)
+                                  value_net, **opts)
                 else:
-                    nb_search(tree, board, heads, heading, alive, i, b // trees)
+                    nb_search(tree, board, heads, heading, alive, i, b // trees, **opts)
                 child, visits, value = tree[0], tree[1], tree[2]
                 for a in range(3):
                     if child[0, a] >= 0:
@@ -289,6 +297,10 @@ def main():
     ap.add_argument("--others-time", type=float, help="the minimax agents' seconds a move")
     ap.add_argument("--wall-blind-share", type=float, default=0.0, help="with --straight or --ladder: this share of the games plays with the table blind to walls")
     ap.add_argument("--value", help="score the search's leaves by this learned value (agents/mcts/value.py)")
+    ap.add_argument("--leaf", choices=("territory", "life"), default="territory", help="the leaf score (MCTS_LEAF)")
+    ap.add_argument("--hostile", type=float, nargs=2, metavar=("K", "Q"), default=(0, 0.0),
+                    help="the K nearest simulated opponents close on us with probability Q (MCTS_HOSTILE)")
+    ap.add_argument("--rollout", type=int, default=0, help="steps played past the tree before a leaf is scored (MCTS_ROLLOUT)")
     ap.add_argument("--budgets", type=int, nargs=2, metavar=("LOW", "HIGH"),
                     help="each rider's iterations drawn log-uniformly from [LOW, HIGH] (default: --iterations)")
     ap.add_argument("--weak", type=int, help="only this many riders (picked by the seed) take --budgets")
@@ -303,6 +315,7 @@ def main():
               opponents=a.opponents, budgets=a.budgets, weak=a.weak, obstacles=a.obstacles,
               obstacle_games=a.obstacle_games, value=a.value, straight=a.straight,
               wall_blind_share=a.wall_blind_share, ladder=a.ladder, others=a.others, others_time=a.others_time,
+              leaf=a.leaf, hostile=(int(a.hostile[0]), a.hostile[1]), rollout=a.rollout,
               caps=dict(zip(("full", "fast", "opening", "later"),
                             (a.caps[0] if a.caps_later_share is None else (a.caps[0], a.caps_later_share),
                              *map(int, a.caps[1:]))), trees=a.caps_trees) if a.caps else None)

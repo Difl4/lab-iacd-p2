@@ -362,3 +362,15 @@ def test_other_agents_play_their_seats_and_give_no_samples():
         nb_step(board, heads, heading, alive, death, turn, moves.astype(np.int32))
     assert checked >= 10
     assert other_seats(9, 4, others) == other_seats(9, 4, others) != other_seats(10, 4, [])
+
+
+def test_the_search_options_off_are_the_game_before_them():
+    """--leaf territory, --hostile 0 0 and --rollout 0 (the defaults) play the same game as before the options;
+    switched on, the same seed plays another game."""
+    plain = play_game(**GAME)
+    off = play_game(**GAME, leaf="territory", hostile=(0, 0.0), rollout=0)
+    for key in plain:
+        np.testing.assert_array_equal(plain[key], off[key])
+    on = play_game(**GAME, leaf="life", hostile=(1, 0.5), rollout=6)
+    assert any(not np.array_equal(plain[k], on[k]) for k in plain if plain[k].shape == on[k].shape) or \
+        any(plain[k].shape != on[k].shape for k in plain)

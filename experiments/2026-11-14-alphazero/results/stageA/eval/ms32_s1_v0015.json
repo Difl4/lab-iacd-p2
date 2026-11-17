@@ -1,0 +1,106 @@
+{
+ "net": "stageA/out_l/ms32_s1/nets/v0015.pt",
+ "small": {
+  "rows": 4098,
+  "net_abs": 0.2911142199026757,
+  "net_corr": 0.34768341081233795,
+  "terr_abs": 0.3301610541727672,
+  "terr_corr": 0.23525976657183373,
+  "phase_0_0.25": {
+   "rows": 1069,
+   "net_corr": 0.097,
+   "terr_corr": 0.036
+  },
+  "phase_0.25_0.5": {
+   "rows": 1145,
+   "net_corr": 0.186,
+   "terr_corr": 0.118
+  },
+  "phase_0.5_0.75": {
+   "rows": 1107,
+   "net_corr": 0.37,
+   "terr_corr": 0.29
+  },
+  "phase_0.75_1.01": {
+   "rows": 777,
+   "net_corr": 0.632,
+   "terr_corr": 0.643
+  },
+  "near_0_10": {
+   "rows": 1062,
+   "net_corr": 0.402,
+   "terr_corr": 0.324
+  },
+  "near_10_20": {
+   "rows": 2905,
+   "net_corr": 0.329,
+   "terr_corr": 0.194
+  },
+  "near_20_40": {
+   "rows": 131,
+   "net_corr": 0.269,
+   "terr_corr": 0.299
+  },
+  "pol_ce": 0.8537921976637081,
+  "pol_rows": 1007,
+  "traps": {
+   "n": 1893,
+   "top_small": 0.01531959852086635,
+   "p_small": 0.013684010047980893
+  }
+ },
+ "big": {
+  "rows": 6755,
+  "net_abs": 0.2758677711465065,
+  "net_corr": 0.09211527785466778,
+  "terr_abs": 0.19213311916309694,
+  "terr_corr": 0.5870955788353593,
+  "phase_0_0.25": {
+   "rows": 2666,
+   "net_corr": 0.035,
+   "terr_corr": 0.217
+  },
+  "phase_0.25_0.5": {
+   "rows": 2406,
+   "net_corr": 0.079,
+   "terr_corr": 0.669
+  },
+  "phase_0.5_0.75": {
+   "rows": 1211,
+   "net_corr": 0.185,
+   "terr_corr": 0.924
+  },
+  "phase_0.75_1.01": {
+   "rows": 472,
+   "net_corr": 0.282,
+   "terr_corr": 0.995
+  },
+  "near_0_10": {
+   "rows": 549,
+   "net_corr": 0.002,
+   "terr_corr": 0.465
+  },
+  "near_10_20": {
+   "rows": 1800,
+   "net_corr": 0.126,
+   "terr_corr": 0.531
+  },
+  "near_20_40": {
+   "rows": 3646,
+   "net_corr": 0.083,
+   "terr_corr": 0.543
+  },
+  "near_40_1000000000": {
+   "rows": 760,
+   "net_corr": 0.095,
+   "terr_corr": 0.876
+  },
+  "pol_ce": null,
+  "pol_rows": 0,
+  "traps": {
+   "n": 3491,
+   "top_small": 0.03924376969349756,
+   "p_small": 0.12331676552679914
+  }
+ }
+}

@@ -12,8 +12,11 @@ MCTS_ITERATIONS pins the iterations per move and tree
 instead (evaluations on a loaded machine, self-play), MCTS_THREADS the number of trees (default: the cores), MCTS_SYNC=1 pools the trees' root statistics at every checkpoint, MCTS_RESERVE_S sets the reserve, MCTS_ENDGAME=0 turns the fill off and MCTS_REUSE=1 the tree reuse on (ablations).
 MCTS_LEAF=life evaluates the leaves by expected lifetime (standard.life_value) instead of territory; a learned
 value (MCTS_VALUE) takes its place when both are set.
+MCTS_HOSTILE=k:q makes the k opponents nearest to us by free cells close on our head with probability q at every
+simulated step (standard.hostile_moves; "q" alone: k = 1). MCTS_ROLLOUT=d plays a line that leaves the tree d more
+steps before scoring it (standard.rollout_move). Both off by default (experiments/2026-11-17-kept-space).
 A setting can differ per seat, to seat variants in one game: play_b reads MCTS_<NAME>_B before MCTS_<NAME>
-(play_c _C, play_d _D, play_e _E), for LEAF and PUCT as MCTS_NET_B already does for the net.
+(play_c _C, play_d _D, play_e _E), for LEAF, HOSTILE, ROLLOUT and PUCT as MCTS_NET_B already does for the net.
 MCTS_NET names a policy net (agents.mcts.train.train.export) whose move probabilities lead the search
 as PUCT priors, with MCTS_PUCT its constant; unset, play() uses DEFAULT_NET, and set empty the search is
 plain UCB1. With a net, MCTS_OPPONENTS=r makes the simulated opponents within r cells move by it too
@@ -134,6 +137,31 @@ LEAVES = {"territory": LEAF_TERRITORY, "life": LEAF_LIFE}
 def leaf(seat=""):
     """The leaf evaluation this seat searches with: MCTS_LEAF (territory by default, or life)."""
     return LEAVES[setting("LEAF", seat) or "territory"]
+
+
+def hostile(seat=""):
+    """(k, q) from this seat's MCTS_HOSTILE ("k:q", or "q" for k = 1); (0, 0.0) unset: nobody hostile."""
+    value = setting("HOSTILE", seat)
+    if not value:
+        return 0, 0.0
+    k, _, q = value.rpartition(":")
+    return int(k or 1), float(q)
+
+
+def rollout(seat=""):
+    """The steps this seat's MCTS_ROLLOUT plays past the tree before a leaf is scored; 0 unset."""
+    value = setting("ROLLOUT", seat)
+    return int(value) if value else 0
+
+
+def knobs(seat=""):
+    """The search's leaf, hostile and rollout arguments for this seat, always all four and always of the same types:
+    Numba compiles one variant per set of arguments given, and _warm_up compiles this one (KNOBS_OFF)."""
+    k, q = hostile(seat)
+    return dict(leaf=leaf(seat), hostile_k=int(k), hostile_p=float(q), rollout=int(rollout(seat)))
+
+
+KNOBS_OFF = dict(leaf=LEAF_TERRITORY, hostile_k=0, hostile_p=0.0, rollout=0)
 
 
 def endgame_on():
@@ -467,12 +495,14 @@ def value_net(net_variable):
 
 
 def _search(tree, b, heads, heading, alive, iterations, with_net, with_value=None, how_straight=None, prev=None,
-            how_history=None, hist=None, shift=None, leaf_kind=LEAF_TERRITORY):
+            how_history=None, hist=None, shift=None, options=None):
     """One call of the search with this entry's options. The value, the straight table and the history table are
-    passed only when on, leaf always: Numba compiles a variant per set of arguments given, and _warm_up compiles
-    these, so the two leaves share one and a seat on the life leaf compiles nothing in a game."""
+    passed only when on, the options (knobs) always: Numba compiles a variant per set of arguments given, and
+    _warm_up compiles these, so the two leaves share one and a seat on the life leaf compiles nothing in a game."""
+    options = KNOBS_OFF if options is None else options
     if with_net is None:
-        search(tree, b, heads, heading, alive, 0, iterations, leaf_kind)
+        search(tree, b, heads, heading, alive, 0, iterations, options["leaf"], options["hostile_k"],
+               options["hostile_p"], options["rollout"])
         return
     extra = {}
     if with_value is not None:
@@ -483,7 +513,7 @@ def _search(tree, b, heads, heading, alive, iterations, with_net, with_value=Non
             extra["shift"] = shift
     elif how_straight is not None:
         extra["straight"], extra["prev"] = how_straight, prev
-    search_net(tree, b, heads, heading, alive, 0, iterations, *with_net, leaf=leaf_kind, **extra)
+    search_net(tree, b, heads, heading, alive, 0, iterations, *with_net, **options, **extra)
 
 
 def _continued_tree(b, heads, heading):
@@ -514,9 +544,9 @@ def warm(with_net):
     heading, alive = np.zeros(2, np.int8), np.ones(2, np.bool_)
     tree = new_forest(2, 8, 1)
     if with_net:                   # the arguments exactly as _search passes them, or Numba compiles again
-        search_net(tree, b, heads, heading, alive, 0, 4, _no_weights(), 1, 1.0, 1, leaf=LEAF_TERRITORY)
+        search_net(tree, b, heads, heading, alive, 0, 4, _no_weights(), 1, 1.0, 1, **KNOBS_OFF)
     else:
-        search(tree, b, heads, heading, alive, 0, 4, LEAF_TERRITORY)
+        search(tree, b, heads, heading, alive, 0, 4, *KNOBS_OFF.values())
     return tree, b, heads, heading, alive
 
 
@@ -532,19 +562,19 @@ def _warm_up():
         nb_net_policy(_no_weights(), nb_net_input(b, heads, heading, alive, 0, 1))   # the root's own prior
     if straight() is not None or any(k.startswith("MCTS_STRAIGHT") and v for k, v in os.environ.items()):
         search_net(tree, b, heads, heading, alive, 0, 4, _no_weights(), 1, 1.0, 1, straight=straight_table(0.5),
-                   prev=np.zeros(2, np.int32), leaf=LEAF_TERRITORY)
+                   prev=np.zeros(2, np.int32), **KNOBS_OFF)
     if any(k.startswith("MCTS_LADDER") and v for k, v in os.environ.items()):
         search_net(tree, b, heads, heading, alive, 0, 4, _no_weights(), 1, 1.0, 1, ladder=np.zeros(LADDER_SHAPE),
-                   hist=new_history(2), leaf=LEAF_TERRITORY)
+                   hist=new_history(2), **KNOBS_OFF)
     if any(k.startswith("MCTS_LADDER_COUNT") and v for k, v in os.environ.items()):
         search_net(tree, b, heads, heading, alive, 0, 4, _no_weights(), 1, 1.0, 1, ladder=np.zeros(LADDER_SHAPE),
-                   hist=new_history(2), shift=np.ones((2, 3)), leaf=LEAF_TERRITORY)
+                   hist=new_history(2), shift=np.ones((2, 3)), **KNOBS_OFF)
         isolated(b, heads, alive, 1)                         # ladder_counts asks it of every opponent, from Python
     if count() is not None or any(k.startswith("MCTS_COUNT") and v for k, v in os.environ.items()):
         isolated(b, heads, alive, 1)                         # observed() asks it of every opponent, from Python
     if any(k.startswith("MCTS_VALUE") and v for k, v in os.environ.items()):
         from agents.mcts.value import no_value
-        search_net(tree, b, heads, heading, alive, 0, 4, _no_weights(), 1, 1.0, 1, no_value(), leaf=LEAF_TERRITORY)
+        search_net(tree, b, heads, heading, alive, 0, 4, _no_weights(), 1, 1.0, 1, no_value(), **KNOBS_OFF)
         learned_value(b, heads, alive, 0, 2, no_value())     # play() times one leaf with it before searching
     best_move(tree)
     reroot(tree, int(best_move(tree)))
@@ -605,7 +635,8 @@ def _play(board, position, opponent_heads, net_variable):
     if tree is None:
         tree = _fresh_forest(_seed(heads, b))
     with_net = net(net_variable)
-    leaf_kind = leaf(seat_of(net_variable))
+    options = knobs(seat_of(net_variable))
+    leaf_kind = options["leaf"]
     with_value = value_net(net_variable)
     how_straight, prev = straight(net_variable), None
     how_history, hist, shift = ladder(net_variable), None, None
@@ -631,7 +662,7 @@ def _play(board, position, opponent_heads, net_variable):
         parts = SYNC_CHECKPOINTS if sync_on() else 1
         for k in range(parts):                  # a search in parts equals the whole (tested)
             _search(tree, b, heads, heading, alive, total * (k + 1) // parts - total * k // parts, with_net,
-                    with_value, how_straight, prev, how_history, hist, shift, leaf_kind)
+                    with_value, how_straight, prev, how_history, hist, shift, options)
             if k < parts - 1:
                 sync_roots(tree)
         chosen = int(best_move(tree))
@@ -647,7 +678,7 @@ def _play(board, position, opponent_heads, net_variable):
                                                     # first chunks were all deaths once overshot by 650 ms
     first = time.perf_counter()
     _search(tree, b, heads, heading, alive, MIN_ITERATIONS, with_net, with_value, how_straight, prev,
-            how_history, hist, shift, leaf_kind)
+            how_history, hist, shift, options)
     done = MIN_ITERATIONS
     now = time.perf_counter()
     latest = (now - first) / MIN_ITERATIONS         # seconds per iteration; timed without the setup,
@@ -657,7 +688,7 @@ def _play(board, position, opponent_heads, net_variable):
         if chunk < 1 or now + 2 * rate * chunk > deadline:
             break
         _search(tree, b, heads, heading, alive, chunk, with_net, with_value, how_straight, prev,
-                how_history, hist, shift, leaf_kind)
+                how_history, hist, shift, options)
         if sync_on():
             sync_roots(tree)
         done += chunk

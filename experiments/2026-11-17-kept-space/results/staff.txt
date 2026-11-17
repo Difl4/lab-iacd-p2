@@ -1,0 +1,40 @@
+28 staff games, days 2026-11-09, 2026-11-10, 2026-11-11, 2026-11-12, 2026-11-13, 2026-11-16, 2026-11-17
+
+days 2026-11-09 to 2026-11-17 (28 games)
+team                         riders   rank  terr@200  sealed at  region   kept  (n)
+ihavenomouthbutimustscream       24   3.98      1104        221    1267   0.93   14
+MotoGPt                          20   4.90       910        206     922   0.70   12
+the-gummy-bears                  28   5.23      1192        333     635   0.56   25
+tron-labs                        20   5.67       992        240     678   0.64   13
+aarv_the_legacy                  28   6.21       751        144     588   0.91    5
+AAA                              20   6.22       776        167     728   0.73    6
+MCP                              16   6.25       658        194     680   0.97    6
+por-definir-ia                   28   6.89       782        152     732   0.71   11
+TronAI                           12   7.75       573        202     622   0.91    6
+TrainAI                           8   7.94       997        197     889   0.97    3
+Encurralados                     20   8.62       440        190     565   0.98    8
+expired_licence                  28   8.64      1110        235     629   0.72   19
+carreta-furacao-ai               28   8.71       963        207     347   0.45   12
+overfit_squad                    20   8.82       642        167     423   0.92    6
+Tronyaty                         28   9.07       404        208     144   0.40   15
+TronGame                         20  10.88       834        193     533   0.85    8
+
+days 2026-11-11 to 2026-11-17 (20 games)
+team                         riders   rank  terr@200  sealed at  region   kept  (n)
+ihavenomouthbutimustscream       20   4.28      1054        202    1140   0.93   10
+MotoGPt                          20   4.90       910        206     922   0.70   12
+tron-labs                        20   5.67       992        240     678   0.64   13
+aarv_the_legacy                  20   5.90       751        160     766   0.91    5
+the-gummy-bears                  20   6.10      1036        294     530   0.58   18
+MCP                              16   6.25       658        194     680   0.97    6
+AAA                              16   7.09       682        148     705   0.68    3
+TronAI                           12   7.75       573        202     622   0.91    6
+TrainAI                           8   7.94       997        197     889   0.97    3
+por-definir-ia                   20   8.30       632        134     672   0.64    5
+Encurralados                     20   8.62       440        190     565   0.98    8
+overfit_squad                    20   8.82       642        167     423   0.92    6
+carreta-furacao-ai               20  10.38       540        192     520   0.69    6
+expired_licence                  20  10.50       833        210     558   0.72   11
+TronGame                         20  10.88       834        193     533   0.85    8
+Tronyaty                         20  11.15       202        199      92   0.40    9
+

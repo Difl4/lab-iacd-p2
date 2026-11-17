@@ -28,6 +28,21 @@ Medido (48 partidas de 6 riders, 0,25 s): sela 145 turnos mais cedo [58; 232], m
 Cada definição pode ser diferente por lugar (`MCTS_LEAF_B`, `MCTS_PUCT_B`, … para `play_b`), para comparar variantes
 na mesma partida.
 
+**Adversários hostis e rollout** (opções, desligadas; `experiments/2026-11-17-kept-space`). Nas partidas da equipa
+docente chegamos ao turno 200 com o maior território de todas as equipas, mas guardamos ~0,56 dele até ficarmos
+isolados (a equipa mais forte, ~0,93). Duas opções para a procura deixar de dar o território disputado como seguro:
+
+- `MCTS_HOSTILE=k:q`: os `k` adversários mais próximos por células livres, escolhidos na raiz, trocam com probabilidade
+  `q`, em cada passo simulado, a jogada do seu modelo pela jogada livre que mais lhes aproxima a cabeça da nossa
+  (`standard.hostile_moves`). `MCTS_HOSTILE=q` é `k = 1`. Quase não custa iterações.
+- `MCTS_ROLLOUT=d`: uma linha que sai da árvore viva joga mais `d` passos antes de a folha ser avaliada, os adversários
+  como na árvore e nós uma jogada livre que não entra num beco (`standard.rollout_move`); morrer pelo caminho conta como
+  morte. Com `d = 8`, ~10% mais por iteração.
+
+Desligadas, a procura é exatamente a de antes (nenhum número aleatório a mais). `train/generate.py --leaf life
+--hostile K Q --rollout D` joga partidas de treino com elas. Ainda sem partidas que digam se ajudam: a arena da
+experiência está montada, por correr.
+
 **Fim de jogo.** Quando nenhum adversário vivo toca a nossa região (`tron/standard/fill.py`), deixa de
 procurar e joga o movimento que guarda mais células utilizáveis duas jogadas à frente (limite das cores e
 limite da árvore de salas; ver `experiments/2026-11-04-rooms-and-solver`). `MCTS_ENDGAME=0` desliga-o.

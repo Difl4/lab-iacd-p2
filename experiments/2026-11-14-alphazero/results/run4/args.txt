@@ -1,0 +1,4 @@
+2026-11-15T17:26:52+00:00 run4 from v75: selfplay --dir-alpha 4, train --skip-forced --resume-reuse, 6 CPU workers
+2026-11-15T20:09:11+00:00 trainer restarted at v99: + --own-weight 0.5
+2026-11-15T22:25:50+00:00 GPU self-play full-sims 800 (seeds 800000000/850000000, games_d0/d1); multi6 on seeds >= 800000000
+2026-11-16T11:06:55+00:00 run4 stopped at v0161.pt, best {"version": 141} (Tiago: stop for run6)

@@ -36,6 +36,7 @@ porquê (`2026-11-10-leaf-value`).
 | [`2026-11-10-root-veto`](2026-11-10-root-veto) | uma verificação na raiz evita fecharmo-nos a nós próprios? | terminada (offline); partidas por fazer | corrige 15–19 de 40 erros confirmados sem falsos alarmes em 150 posições; não apanha as armadilhas lentas |
 | [`2026-11-10-leaf-value`](2026-11-10-leaf-value) | um valor aprendido avalia melhor as folhas da procura do que o território? | **a decorrer** | prevê o lugar final com 21% menos erro, mas não joga melhor com a `net1`; a procura ficou ~1/3 mais rápida para todos |
 | [`2026-11-12-opponent-model`](2026-11-12-opponent-model) | como mover os adversários simulados na procura? | **a decorrer** (arenas) | uma tabela P(em frente) prevê as outras equipas muito melhor do que a rede (−0,33 contra −0,65); na procura, +1,13 [+0,61; +1,64] lugares contra o agente de antes (201 de 300 partidas, a leitura de confirmação); a contagem por adversário prevê melhor, nas partidas ainda não se separa da tabela (50) |
+| [`2026-11-17-mm-opponent-table`](2026-11-17-mm-opponent-table) | a tabela dos adversários também melhora os minimax? | **a decorrer** | o `mm_brs_table` chega 1,6 rondas mais fundo do que o `mm_brs` (3,60 contra 2,00); partidas a 0,25 s a correr |
 
 ## O que está a correr (nos dois PCs, sozinho)
 

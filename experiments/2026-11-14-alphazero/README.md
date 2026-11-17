@@ -75,8 +75,10 @@ se existe, é pequeno. Parado na v84.
   `promote.py`, `h2h.py`, `gate.py`, `xfer_check.py` (correlação do valor em partidas guardadas), `az_agent.py`, e
   os `check_*.py` (verificações do jogo, do enchimento, da simetria e da cabeça de posse). `noise.py`: o ruído.
 - `scripts/`: como os runs foram lançados nos nossos dois PCs (caminhos dessas máquinas; servem de receita).
-- `nets/`: `stageA_ms64_s0_v15.pt` (o início do run6), `run4_v141.pt` (a melhor do run4, a âncora), `run6_v100.pt`
-  (a melhor do run6 agora).
+- `nets/`: `run6_v100.pt` (a melhor do run6 agora), `run4_v141.pt` (a melhor do run4, a âncora do run6), as
+  melhores dos runs anteriores (`run2_v31.pt`, `run3_v21.pt`) e as oito redes da fase A, duas sementes de cada
+  arquitetura (`stageA_<res|ms32|ms64|dil>_s<0|1>_v15.pt`; a `stageA_ms64_s0_v15.pt` é o início do run6). Abrem-se
+  com `net.make_net` a partir do `cfg` guardado em cada ficheiro.
 - `results/`: os registos do treino, das portas e da âncora (`run4/`, `run6/`), as comparações da fut15, a
   correlação do valor em partidas não vistas e a avaliação da fase A.
 - `games/`: todas as partidas das portas e da âncora (run4, run6) e os confrontos da fase A, com as jogadas. As

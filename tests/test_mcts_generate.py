@@ -225,3 +225,152 @@ def test_a_full_move_can_be_several_trees_whose_visits_add_up():
     one = play_game(**PHASES, caps={**caps, "trees": 1})
     n = min(len(one["moves"]), len(a["moves"]))
     assert len(one["moves"]) != len(a["moves"]) or (one["moves"][:n] != a["moves"][:n]).any()   # trees change play
+
+
+def _table_file(tmp_path, p, name="table.json"):
+    from agents.mcts.train.table import write
+    path = tmp_path / name
+    write(np.full((2, 2, 5), p), path)
+    return str(path)
+
+
+def test_with_a_table_the_search_is_given_every_riders_real_previous_move(tmp_path, monkeypatch):
+    from agents.mcts.train import generate as G
+    seen = []
+    real = G.nb_search_net
+
+    def spy(tree, board, heads, heading, alive, i, iterations, weights, crop, puct, opponents, value_net, table, prev):
+        seen.append((int(board.sum()), prev.copy(), table.copy()))
+        return real(tree, board, heads, heading, alive, i, iterations, weights, crop, puct, opponents, value_net, table, prev)
+
+    monkeypatch.setattr(G, "nb_search_net", spy)
+    d = G.play_game(**GAME, net=str(_net_file(tmp_path, 1)), straight=_table_file(tmp_path, 0.9))
+    assert str(d["straight_kind"]) == "table" and int(d["seed"]) == GAME["seed"]
+    assert all((table == 0.9).all() for _, _, table in seen)
+    turns = sorted({cells for cells, _, _ in seen})                 # the board fills by one cell per living rider
+    by_turn = {cells: prev for cells, prev, _ in seen}
+    assert not by_turn[turns[0]].any()                              # before the first move: nothing known, straight
+    turned = 0
+    for t in range(1, min(len(turns), len(d["moves"]))):
+        np.testing.assert_array_equal(by_turn[turns[t]], d["moves"][t - 1] != 0)
+        turned += int((d["moves"][t - 1] != 0).sum())
+    assert turned > 0                                               # the rule was checked on real turns
+
+
+def test_a_table_changes_the_games_and_no_table_leaves_them_as_before(tmp_path):
+    net = str(_net_file(tmp_path, 0))
+    plain = play_game(**GAME, net=net)
+    assert str(plain["straight"]) == "" and str(plain["straight_kind"]) == ""
+    straight = play_game(**GAME, net=net, straight=_table_file(tmp_path, 0.99))
+    assert not np.array_equal(plain["q"], straight["q"])            # the simulated riders moved differently
+
+
+def test_the_wall_blind_share_of_the_games_is_drawn_by_the_seed(tmp_path):
+    net, table = str(_net_file(tmp_path, 0)), _table_file(tmp_path, 0.5)
+    kinds = [str(play_game(seed=s, riders=3, size=16, iterations=8, window=7, net=net, straight=table,
+                           wall_blind_share=0.5)["straight_kind"]) for s in range(8)]
+    assert set(kinds) == {"table", "wall_blind"}
+    again = str(play_game(seed=3, riders=3, size=16, iterations=8, window=7, net=net, straight=table,
+                          wall_blind_share=0.5)["straight_kind"])
+    assert again == kinds[3]
+
+
+def test_a_table_without_a_net_is_refused(tmp_path):
+    import pytest
+    with pytest.raises(ValueError, match="needs --net"):
+        play_game(**GAME, straight=_table_file(tmp_path, 0.5))
+
+
+def _ladder_file(tmp_path, straight=0.5, name="ladder.npz"):
+    from agents.mcts.standard import LADDER_SHAPE
+    table = np.zeros(LADDER_SHAPE)
+    table[..., 0] = straight
+    table[..., 1:] = (1 - straight) / 2
+    path = tmp_path / name
+    np.savez_compressed(path, table=table)
+    return str(path)
+
+
+def test_with_a_history_table_the_search_is_given_every_riders_real_history(tmp_path, monkeypatch):
+    from agents.mcts.standard import history_step, new_history
+    from agents.mcts.train import generate as G
+    seen = []
+    real = G.nb_search_net
+
+    def spy(tree, board, heads, heading, alive, i, iterations, weights, crop, puct, opponents, value_net, table, prev,
+            ladder, hist):
+        assert table is None and prev is None and ladder is not None
+        seen.append((int(board.sum()), hist.copy(), alive.copy()))
+        return real(tree, board, heads, heading, alive, i, iterations, weights, crop, puct, opponents, value_net,
+                    table, prev, ladder, hist)
+
+    monkeypatch.setattr(G, "nb_search_net", spy)
+    neutral = _net_file(tmp_path, 0)
+    with np.load(neutral) as z:
+        arrays = dict(z)
+    arrays["bp"] = np.zeros(3, np.float32)                          # no move preferred: the search decides
+    np.savez(neutral, **arrays)
+    d = G.play_game(**dict(GAME, size=24), net=str(neutral), ladder=_ladder_file(tmp_path))
+    assert str(d["ladder"]).endswith("ladder.npz") and str(d["ladder_kind"]) == "table" and str(d["straight"]) == ""
+    by_turn = {cells: (hist, alive) for cells, hist, alive in seen}
+    turns = sorted(by_turn)
+    truth = new_history(GAME["riders"])
+    checked, turned = 0, 0
+    for t in range(min(len(turns), len(d["moves"]))):
+        hist, alive = by_turn[turns[t]]
+        np.testing.assert_array_equal(hist[alive], truth[alive])
+        for i in np.flatnonzero(alive):
+            history_step(truth, i, int(d["moves"][t, i]))
+            turned += int(d["moves"][t, i] != 0)
+        checked += 1
+    assert checked >= 5 and turned >= 3                             # riders did turn: the sides were followed
+
+
+def test_a_history_table_changes_the_games_and_cannot_be_used_with_a_straight_table_or_without_a_net(tmp_path):
+    import pytest
+    net = str(_net_file(tmp_path, 0))
+    plain = play_game(**GAME, net=net)
+    with_ladder = play_game(**GAME, net=net, ladder=_ladder_file(tmp_path, 0.99))
+    assert not np.array_equal(plain["q"], with_ladder["q"])
+    kinds = {str(play_game(seed=s, riders=3, size=16, iterations=8, window=7, net=net, ladder=_ladder_file(tmp_path),
+                           wall_blind_share=0.5)["ladder_kind"]) for s in range(8)}
+    assert kinds == {"table", "wall_blind"}
+    with pytest.raises(ValueError, match="one model"):
+        play_game(**GAME, net=net, ladder=_ladder_file(tmp_path), straight=_table_file(tmp_path, 0.5))
+    with pytest.raises(ValueError, match="needs --net"):
+        play_game(**GAME, ladder=_ladder_file(tmp_path))
+
+
+def test_other_agents_play_their_seats_and_give_no_samples():
+    from agents.greedy_space.play import play as greedy
+    from agents.mcts.train.generate import observation, other_seats
+    from tron.optimized.rules import nb_step
+    others = ["agents.greedy_space.play:play"] * 2
+    d = play_game(**GAME, others=others)
+    seats = [i for i, spec in enumerate(d["others"]) if spec]
+    assert len(seats) == 2 and list(d["others"]) == other_seats(GAME["seed"], GAME["riders"], others)
+    assert not set(d["rider"].tolist()) & set(seats) and len(d["rider"]) > 0
+    board, heads, heading, alive, death = from_game(TronGame(n_riders=GAME["riders"], size=GAME["size"],
+                                                             seed=GAME["seed"]))
+    checked = 0
+    for turn, moves in enumerate(d["moves"]):
+        for i in seats:
+            if alive[i]:
+                assert ("forward", "left", "right").index(greedy(*observation(board, heads, heading, alive, i))) \
+                    == moves[i]
+                checked += 1
+        nb_step(board, heads, heading, alive, death, turn, moves.astype(np.int32))
+    assert checked >= 10
+    assert other_seats(9, 4, others) == other_seats(9, 4, others) != other_seats(10, 4, [])
+
+
+def test_the_search_options_off_are_the_game_before_them():
+    """--leaf territory, --hostile 0 0 and --rollout 0 (the defaults) play the same game as before the options;
+    switched on, the same seed plays another game."""
+    plain = play_game(**GAME)
+    off = play_game(**GAME, leaf="territory", hostile=(0, 0.0), rollout=0)
+    for key in plain:
+        np.testing.assert_array_equal(plain[key], off[key])
+    on = play_game(**GAME, leaf="life", hostile=(1, 0.5), rollout=6)
+    assert any(not np.array_equal(plain[k], on[k]) for k in plain if plain[k].shape == on[k].shape) or \
+        any(plain[k].shape != on[k].shape for k in plain)

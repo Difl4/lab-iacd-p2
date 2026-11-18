@@ -6,10 +6,12 @@ import numpy as np
 
 from tron.encoding import DC, DR, TURN
 from tron.optimized._jit import njit, prange
-from tron.optimized.features import CHANNELS, nb_rider_window, nb_territory
+from tron.optimized.features import CHANNELS, _neighbour, nb_rider_window, nb_territory
 from tron.optimized.fill import nb_fill_move, nb_isolated
 from tron.optimized.rules import nb_step
 from agents.mcts.value import learned_value
+
+from agents.mcts.standard import LEAF_LIFE, LEAF_TERRITORY, LIFE_BASE, LIFE_OWNED
 
 CHILD, VISITS, VALUE, META, RNG, PRIOR = range(6)
 NODES, ITERATIONS = 0, 1
@@ -81,7 +83,91 @@ def nb_wall_bucket(board, r, c, h):
 
 
 @njit
-def nb_opponent_moves_net(board, heads, heading, alive, me, rng, moves, weights, crop, radius, chosen, straight=None, prev=None):
+def nb_history_step(hist, i, move):
+    """standard.history_step."""
+    if move == 0:
+        hist[i, 0] += 1
+    else:
+        hist[i, 3] = hist[i, 0] if hist[i, 1] != 0 else -1
+        hist[i, 0] = 0
+        hist[i, 2] = hist[i, 1]
+        hist[i, 1] = move
+
+
+@njit
+def nb_ladder_move(board, heads, heading, i, hist, ladder, u, shift=None):
+    """standard.ladder_move."""
+    n = board.shape[0]
+    mask = 0
+    for m in range(3):
+        h = (heading[i] + TURN[m]) % 4
+        if board[(heads[i, 0] + DR[h]) % n, (heads[i, 1] + DC[h]) % n] == 0:
+            mask |= 1 << m
+    if mask == 0 or mask == 1 or mask == 2 or mask == 4:
+        return -1
+    d = 0
+    if mask & 1:
+        while d < 9 and board[(heads[i, 0] + DR[heading[i]] * (d + 1)) % n,
+                              (heads[i, 1] + DC[heading[i]] * (d + 1)) % n] == 0:
+            d += 1
+    w = 0 if d == 0 else 1 if d == 1 else 2 if d == 2 else 3 if d <= 4 else 4 if d <= 8 else 5
+    sides = np.zeros(2, np.int64)
+    for k in range(2):
+        h = (heading[i] + TURN[k + 1]) % 4
+        e = 0
+        while e < 9 and board[(heads[i, 0] + DR[h] * (e + 1)) % n, (heads[i, 1] + DC[h] * (e + 1)) % n] == 0:
+            e += 1
+        sides[k] = 0 if e <= 1 else 1 if e == 2 else 2 if e <= 4 else 3 if e <= 8 else 4
+    run, side1, side2, prun = hist[i, 0], hist[i, 1], hist[i, 2], hist[i, 3]
+    rb = 0 if run == 0 else 1 if run == 1 else 2 if run == 2 else 3 if run <= 4 else 4 if run <= 8 else 5 if run <= 16 else 6
+    before = 0 if side2 == 0 else 1 if side2 == side1 else 2
+    gap = 0
+    if prun >= 0:
+        g = run - prun
+        gap = 1 if g <= -3 else 2 if g == -2 else 3 if g == -1 else 4 if g == 0 else 5 if g == 1 else 6
+    mirrored = side1 == 2
+    left, right = (mask >> 1) & 1, (mask >> 2) & 1
+    key = (mask & 1) | (right << 1) | (left << 2) if mirrored else mask
+    o1, o2 = (2, 1) if mirrored else (1, 2)
+    turned = 1 if side1 != 0 else 0
+    sl, sr = (sides[1], sides[0]) if mirrored else (sides[0], sides[1])
+    p0 = ladder[key, w, sl, sr, rb, turned, before, gap, 0]
+    p1 = ladder[key, w, sl, sr, rb, turned, before, gap, 1]
+    p2 = ladder[key, w, sl, sr, rb, turned, before, gap, 2]
+    if shift is not None:
+        p0 *= shift[i, 0]
+        p1 *= shift[i, 1]
+        p2 *= shift[i, 2]
+    total = 0.0
+    if mask & 1:
+        total += p0
+    if (mask >> o1) & 1:
+        total += p1
+    if (mask >> o2) & 1:
+        total += p2
+    x = u * total
+    last = 0
+    if mask & 1:
+        last = 0
+        x -= p0
+        if x < 0:
+            return 0
+    if (mask >> o1) & 1:
+        last = o1
+        x -= p1
+        if x < 0:
+            return o1
+    if (mask >> o2) & 1:
+        last = o2
+        x -= p2
+        if x < 0:
+            return o2
+    return last
+
+
+@njit
+def nb_opponent_moves_net(board, heads, heading, alive, me, rng, moves, weights, crop, radius, chosen, straight=None, prev=None,
+                          ladder=None, hist=None, shift=None):
     n = board.shape[0]
     free = np.empty(3, np.int64)
     for i in range(alive.shape[0]):
@@ -111,6 +197,8 @@ def nb_opponent_moves_net(board, heads, heading, alive, me, rng, moves, weights,
                 if x < 0:
                     moves[i] = free[j]
                     break
+        elif ladder is not None and k > 1:
+            moves[i] = nb_ladder_move(board, heads, heading, i, hist, ladder, u, shift)
         elif straight is not None and k > 1 and free[0] == 0:
             row = prev[i] + (2 * i if straight.shape[0] > 2 else 0)
             p = straight[row, k - 2, nb_wall_bucket(board, heads[i, 0], heads[i, 1], heading[i])]
@@ -120,6 +208,72 @@ def nb_opponent_moves_net(board, heads, heading, alive, me, rng, moves, weights,
                 moves[i] = free[1 + int((u - p) / (1.0 - p) * (k - 1))]
         else:
             moves[i] = free[int(u * k)]
+
+
+@njit
+def nb_torus_distance(n, r0, c0, r1, c1):
+    dr, dc = abs(r0 - r1), abs(c0 - c1)
+    return min(dr, n - dr) + min(dc, n - dc)
+
+
+@njit
+def nb_hostile_moves(board, heads, heading, alive, me, rng, moves, hostile, p):
+    """standard.hostile_moves."""
+    n = board.shape[0]
+    for i in range(alive.shape[0]):
+        if i == me or not alive[i] or not hostile[i]:
+            continue
+        if nb_uniform(rng) >= p:
+            continue
+        best, best_d = -1, 0
+        for m in range(3):
+            h = (heading[i] + TURN[m]) % 4
+            r, c = (heads[i, 0] + DR[h]) % n, (heads[i, 1] + DC[h]) % n
+            if board[r, c] == 0:
+                d = nb_torus_distance(n, r, c, heads[me, 0], heads[me, 1])
+                if best < 0 or d < best_d:
+                    best, best_d = m, d
+        if best >= 0:
+            moves[i] = best
+
+
+@njit
+def nb_rollout_move(board, heads, heading, me, u):
+    """standard.rollout_move."""
+    n = board.shape[0]
+    safe = np.empty(3, np.int64)
+    free = np.empty(3, np.int64)
+    ks, kf = 0, 0
+    for m in range(3):
+        h = (heading[me] + TURN[m]) % 4
+        r, c = (heads[me, 0] + DR[h]) % n, (heads[me, 1] + DC[h]) % n
+        if board[r, c]:
+            continue
+        free[kf] = m
+        kf += 1
+        for d in range(4):
+            if board[(r + DR[d]) % n, (c + DC[d]) % n] == 0:
+                safe[ks] = m
+                ks += 1
+                break
+    if ks > 0:
+        return safe[int(u * ks)]
+    if kf > 0:
+        return free[int(u * kf)]
+    return 0
+
+
+@njit
+def nb_simulated_opponents(b, hd, hg, al, me, rng, moves, weights, crop, radius, chosen, straight, pv, ladder, hs, shift,
+                           hostile, hostile_p, modelled):
+    """standard.simulated_opponents."""
+    if modelled:
+        nb_opponent_moves_net(b, hd, hg, al, me, rng, moves, weights, crop, radius, chosen, straight, pv, ladder, hs,
+                              shift)
+    else:
+        nb_opponent_moves(b, hd, hg, al, me, rng, moves)
+    if hostile_p > 0:
+        nb_hostile_moves(b, hd, hg, al, me, rng, moves, hostile, hostile_p)
 
 
 @njit
@@ -228,20 +382,141 @@ def nb_leaf_value(board, heads, alive, start_alive, me, n0):
 
 
 @njit
+def nb_front_territory(board, heads, alive):
+    """front_territory in one breadth-first fill, as nb_territory computes territory, with walls marked in the map and
+    owned and even counted during the fill (a tie at the same distance uncounts them).
+
+    Each cell's distance and owner are packed in one int32 (-2 a wall, -1 not reached, else distance * 256 + owner +
+    2, owner -2 a tie), so looking at a neighbour is one read. With the front marked during the fill (below) it takes
+    ~1.9x nb_territory on 12-15-rider 128x128 positions, from ~2.35x with the int32 fill and a pass over the reached
+    cells (experiments/2026-11-17-kept-space); equal to front_territory on 935 positions (tests/test_mcts_kept_space.py).
+
+    The front is marked during the fill too, without a pass over the reached cells: every edge between two reached
+    cells is looked at when its first end is taken off the queue, and an owner is final by then (a cell can only
+    become a tie while the level above it is taken). So a cell is marked when it meets a free cell of another owner
+    there, and when a cell becomes a tie, each owned cell next to it (heads too) is marked. A free cell is one at a
+    distance >= 1; a head (distance 0) is trail. A cell is counted in its owner's front the first time it is marked,
+    and uncounted if it becomes a tie afterwards."""
+    n = board.shape[0]
+    R = alive.shape[0]
+    st = np.empty((n, n), np.int32)
+    mark = np.zeros((n, n), np.bool_)               # in its owner's front
+    for r in range(n):
+        for c in range(n):
+            st[r, c] = -2 if board[r, c] else -1
+    qr = np.empty(n * n + R, np.int16)
+    qc = np.empty(n * n + R, np.int16)
+    owned = np.zeros(R, np.int64)
+    even = np.zeros(R, np.int64)
+    front = np.zeros(R, np.int64)
+    tail = 0
+    for i in range(R):
+        if alive[i]:
+            r, c = heads[i, 0], heads[i, 1]
+            if st[r, c] < 0:
+                st[r, c] = i + 2                    # distance 0, owner i
+            else:                                   # two heads on one cell
+                st[r, c] = 0
+            qr[tail] = r
+            qc[tail] = c
+            tail += 1
+    head = 0
+    while head < tail:
+        r, c = np.int64(qr[head]), np.int64(qc[head])
+        head += 1
+        cell = st[r, c]
+        here = cell >> 8
+        d = here + 1
+        code = cell & 255
+        o = code - 2
+        new = (d << 8) | code
+        for k in range(4):
+            nr, nc = _neighbour(r, c, k, n)
+            x = st[nr, nc]
+            if x == -1:
+                st[nr, nc] = new
+                if o >= 0:
+                    owned[o] += 1
+                    if ((nr + nc) & 1) == 0:
+                        even[o] += 1
+                qr[tail] = nr
+                qc[tail] = nc
+                tail += 1
+            elif x >= 0 and (x & 255) != code:      # reached by another owner (most edges: the same, skipped)
+                w = (x & 255) - 2
+                xd = x >> 8
+                if xd == d:                         # a tie: (nr, nc) belongs to nobody now
+                    if w >= 0:
+                        owned[w] -= 1
+                        if ((nr + nc) & 1) == 0:
+                            even[w] -= 1
+                        if mark[nr, nc]:
+                            front[w] -= 1
+                    st[nr, nc] = d << 8
+                    for j in range(4):
+                        zr, zc = _neighbour(nr, nc, j, n)
+                        z = st[zr, zc]
+                        if z >= 0 and (z & 255) >= 2 and not mark[zr, zc]:
+                            mark[zr, zc] = True
+                            front[(z & 255) - 2] += 1
+                else:
+                    if o >= 0 and xd >= 1 and not mark[r, c]:
+                        mark[r, c] = True
+                        front[o] += 1
+                    if w >= 0 and here >= 1 and not mark[nr, nc]:
+                        mark[nr, nc] = True
+                        front[w] += 1
+    return owned, front, even
+
+
+@njit
+def nb_life(owned, front, even):
+    if front == 0:
+        return float(min(owned, 2 * min(even, owned - even) + 1))
+    return LIFE_OWNED * owned + LIFE_BASE
+
+
+@njit
+def nb_life_value(board, heads, alive, start_alive, me, n0):
+    owned, front, even = nb_front_territory(board, heads, alive)
+    mine = nb_life(owned[me], front[me], even[me])
+    better, others, total = 0.0, 0, 0.0
+    for i in range(alive.shape[0]):
+        if i == me or not alive[i]:
+            continue
+        theirs = nb_life(owned[i], front[i], even[i])
+        others += 1
+        total += theirs
+        if theirs > mine:
+            better += 1.0
+        elif theirs == mine:
+            better += 0.5
+    rank_value = (n0 - 1 - better) / (n0 - 1)
+    mean = total / others
+    share = 0.5 if mine + mean == 0 else mine / (mine + mean)
+    return RANK_WEIGHT * rank_value + (1 - RANK_WEIGHT) * share
+
+
+@njit
 def _no_weights():
     one, two = np.zeros(1, np.float32), np.zeros((1, 1), np.float32)
     return two, one, two, one, two, one, two, one
 
 
 @njit
-def nb_search(tree, board, heads, heading, alive, me, iterations):
-    nb_search_net(tree, board, heads, heading, alive, me, iterations, _no_weights(), 0, 0.0)
+def nb_search(tree, board, heads, heading, alive, me, iterations, leaf=LEAF_TERRITORY, hostile_k=0, hostile_p=0.0,
+              rollout=0):
+    nb_search_net(tree, board, heads, heading, alive, me, iterations, _no_weights(), 0, 0.0, 0, None, None, None, None,
+                  None, None, leaf, hostile_k, hostile_p, rollout)
 
 
 @njit
 def nb_search_net(tree, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0, value_net=None,
-                  straight=None, prev=None):
-    """value_net (agents.mcts.value.load_value): leaves scored by the learned value instead of nb_leaf_value."""
+                  straight=None, prev=None, ladder=None, hist=None, shift=None, leaf=LEAF_TERRITORY, hostile_k=0,
+                  hostile_p=0.0, rollout=0):
+    """value_net (agents.mcts.value.load_value): leaves scored by the learned value instead of nb_leaf_value.
+    Without one, leaf picks it as in standard.search_net: nb_leaf_value (LEAF_TERRITORY) or nb_life_value (LEAF_LIFE).
+    hostile_k, hostile_p and rollout as in standard.search_net."""
     child, visits, value, meta, rng, prior = tree
     capacity = child.shape[0]
     R = alive.shape[0]
@@ -260,6 +535,17 @@ def nb_search_net(tree, board, heads, heading, alive, me, iterations, weights, c
     if prev is not None:
         root_prev[:] = prev
     pv = root_prev.copy()
+    root_hist = np.zeros((R, 4), np.int32)
+    root_hist[:, 3] = -1
+    if hist is not None:
+        root_hist[:] = hist
+    hs = root_hist.copy()
+    hostile = np.zeros(R, np.bool_)
+    hp = 0.0
+    if hostile_k > 0 and hostile_p > 0:
+        hostile = nb_nearest_reachable(board, heads, alive, me, hostile_k)
+        hp = hostile_p
+    modelled = opponents != 0 or straight is not None or ladder is not None
     for _ in range(iterations):
         b[:] = board
         hd[:] = heads
@@ -267,6 +553,7 @@ def nb_search_net(tree, board, heads, heading, alive, me, iterations, weights, c
         al[:] = alive
         death[:] = -1
         pv[:] = root_prev
+        hs[:] = root_hist
         turn, node, length = 0, 0, 1
         path[0] = 0
         v = 0.0
@@ -278,17 +565,16 @@ def nb_search_net(tree, board, heads, heading, alive, me, iterations, weights, c
                 a = nb_select_puct(child, visits, value, prior, node, puct)
             else:
                 a = nb_select(child, visits, value, node)
-            if opponents != 0 or straight is not None:
-                nb_opponent_moves_net(b, hd, hg, al, me, rng, moves, weights, crop, radius, chosen, straight, pv)
-            else:
-                nb_opponent_moves(b, hd, hg, al, me, rng, moves)
+            nb_simulated_opponents(b, hd, hg, al, me, rng, moves, weights, crop, radius, chosen, straight, pv, ladder, hs,
+                                   shift, hostile, hp, modelled)
             moves[me] = a
             turn = nb_step(b, hd, hg, al, death, turn, moves)
             for i in range(R):
                 pv[i] = 0 if moves[i] == 0 else 1
+                nb_history_step(hs, i, moves[i])
             nxt = child[node, a]
-            leaf = nxt < 0
-            if leaf and meta[NODES] < capacity:
+            leaf_node = nxt < 0
+            if leaf_node and meta[NODES] < capacity:
                 nxt = meta[NODES]
                 meta[NODES] += 1
                 child[node, a] = nxt
@@ -302,11 +588,31 @@ def nb_search_net(tree, board, heads, heading, alive, me, iterations, weights, c
             if int(al.sum()) == 1:
                 v = 1.0
                 break
-            if leaf:
-                if value_net is None:
-                    v = nb_leaf_value(b, hd, al, alive, me, n0)
-                else:
-                    v = learned_value(b, hd, al, me, n0, value_net)
+            if leaf_node:
+                ended = False
+                for _ in range(rollout):
+                    nb_simulated_opponents(b, hd, hg, al, me, rng, moves, weights, crop, radius, chosen, straight, pv,
+                                           ladder, hs, shift, hostile, hp, modelled)
+                    moves[me] = nb_rollout_move(b, hd, hg, me, nb_uniform(rng))
+                    turn = nb_step(b, hd, hg, al, death, turn, moves)
+                    for i in range(R):
+                        pv[i] = 0 if moves[i] == 0 else 1
+                        nb_history_step(hs, i, moves[i])
+                    if not al[me]:
+                        v = nb_death_value(al, death, alive, me, turn, n0)
+                        ended = True
+                        break
+                    if int(al.sum()) == 1:
+                        v = 1.0
+                        ended = True
+                        break
+                if not ended:
+                    if value_net is not None:
+                        v = learned_value(b, hd, al, me, n0, value_net)
+                    elif leaf == LEAF_LIFE:
+                        v = nb_life_value(b, hd, al, alive, me, n0)
+                    else:
+                        v = nb_leaf_value(b, hd, al, alive, me, n0)
                 break
         for k in range(length):
             visits[path[k]] += 1
@@ -401,17 +707,21 @@ def clear_forest(forest, seed):
 
 
 @njit
-def nb_forest_search(forest, board, heads, heading, alive, me, iterations):
-    nb_forest_search_net(forest, board, heads, heading, alive, me, iterations, _no_weights(), 0, 0.0)
+def nb_forest_search(forest, board, heads, heading, alive, me, iterations, leaf=LEAF_TERRITORY, hostile_k=0,
+                     hostile_p=0.0, rollout=0):
+    nb_forest_search_net(forest, board, heads, heading, alive, me, iterations, _no_weights(), 0, 0.0, 0, None, None,
+                         None, None, None, None, leaf, hostile_k, hostile_p, rollout)
 
 
 @njit(parallel=True)
 def nb_forest_search_net(forest, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0,
-                         value_net=None, straight=None, prev=None):
+                         value_net=None, straight=None, prev=None, ladder=None, hist=None, shift=None, leaf=LEAF_TERRITORY,
+                         hostile_k=0, hostile_p=0.0, rollout=0):
     child, visits, value, meta, rng, prior = forest
     for p in prange(child.shape[0]):
         nb_search_net((child[p], visits[p], value[p], meta[p], rng[p], prior[p]), board, heads, heading, alive,
-                      me, iterations, weights, crop, puct, opponents, value_net, straight, prev)
+                      me, iterations, weights, crop, puct, opponents, value_net, straight, prev, ladder, hist, shift,
+                      leaf, hostile_k, hostile_p, rollout)
 
 
 @njit

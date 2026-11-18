@@ -1,0 +1,2402 @@
+{
+"9910000": [
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 370,
+"survived": 1540,
+"slowest_ms": 0.7,
+"moves": 370,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 948,
+"survived": 949,
+"slowest_ms": 5.2,
+"moves": 948,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 614,
+"survived": 3000,
+"slowest_ms": 383.4,
+"moves": 614,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 948,
+"survived": 1819,
+"slowest_ms": 324.3,
+"moves": 948,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 415,
+"survived": 3000,
+"slowest_ms": 266.6,
+"moves": 415,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 476,
+"survived": 2233,
+"slowest_ms": 260.9,
+"moves": 476,
+"incidents": 0
+}
+],
+"9910001": [
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 585,
+"survived": 854,
+"slowest_ms": 2.5,
+"moves": 585,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 372,
+"survived": 2436,
+"slowest_ms": 458.8,
+"moves": 372,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 1056,
+"survived": 1551,
+"slowest_ms": 250.2,
+"moves": 1056,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 1056,
+"survived": 1651,
+"slowest_ms": 368.1,
+"moves": 1056,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 769,
+"survived": 2436,
+"slowest_ms": 342.6,
+"moves": 769,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 769,
+"survived": 1030,
+"slowest_ms": 3.1,
+"moves": 769,
+"incidents": 0
+}
+],
+"9910002": [
+{
+"seat": "agents.mcts.play:play",
+"sealed": 1079,
+"survived": 3000,
+"slowest_ms": 293.1,
+"moves": 1079,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 1079,
+"survived": 2678,
+"slowest_ms": 263.4,
+"moves": 1079,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 544,
+"survived": 2188,
+"slowest_ms": 276.0,
+"moves": 544,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 424,
+"survived": 3000,
+"slowest_ms": 258.7,
+"moves": 424,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 583,
+"survived": 826,
+"slowest_ms": 1.1,
+"moves": 583,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 301,
+"survived": 677,
+"slowest_ms": 0.5,
+"moves": 301,
+"incidents": 0
+}
+],
+"9910003": [
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 493,
+"survived": 1891,
+"slowest_ms": 277.0,
+"moves": 493,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 795,
+"survived": 2987,
+"slowest_ms": 275.3,
+"moves": 795,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 493,
+"survived": 1859,
+"slowest_ms": 275.6,
+"moves": 493,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 795,
+"survived": 870,
+"slowest_ms": 1.0,
+"moves": 795,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 176,
+"survived": 264,
+"slowest_ms": 0.4,
+"moves": 176,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 787,
+"survived": 2987,
+"slowest_ms": 271.5,
+"moves": 787,
+"incidents": 0
+}
+],
+"9910004": [
+{
+"seat": "agents.mcts.play:play",
+"sealed": 637,
+"survived": 648,
+"slowest_ms": 359.8,
+"moves": 637,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 559,
+"survived": 3000,
+"slowest_ms": 322.4,
+"moves": 559,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 450,
+"survived": 610,
+"slowest_ms": 0.9,
+"moves": 450,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 462,
+"survived": 481,
+"slowest_ms": 0.6,
+"moves": 462,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 850,
+"survived": 3000,
+"slowest_ms": 295.1,
+"moves": 850,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 850,
+"survived": 1949,
+"slowest_ms": 266.3,
+"moves": 850,
+"incidents": 0
+}
+],
+"9910005": [
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 401,
+"survived": 1812,
+"slowest_ms": 251.1,
+"moves": 401,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 454,
+"survived": 959,
+"slowest_ms": 0.6,
+"moves": 454,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 899,
+"survived": 906,
+"slowest_ms": 0.7,
+"moves": 899,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 863,
+"survived": 1763,
+"slowest_ms": 279.2,
+"moves": 863,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 454,
+"survived": 1278,
+"slowest_ms": 281.4,
+"moves": 454,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 899,
+"survived": 1812,
+"slowest_ms": 332.3,
+"moves": 899,
+"incidents": 0
+}
+],
+"9910006": [
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 618,
+"survived": 619,
+"slowest_ms": 8.1,
+"moves": 618,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 618,
+"survived": 619,
+"slowest_ms": 0.5,
+"moves": 618,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 288,
+"survived": 2716,
+"slowest_ms": 249.7,
+"moves": 288,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 396,
+"survived": 3000,
+"slowest_ms": 273.2,
+"moves": 396,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 389,
+"survived": 3000,
+"slowest_ms": 278.3,
+"moves": 389,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 390,
+"survived": 2802,
+"slowest_ms": 303.7,
+"moves": 390,
+"incidents": 0
+}
+],
+"9910007": [
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 243,
+"survived": 642,
+"slowest_ms": 0.5,
+"moves": 243,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 1734,
+"survived": 1813,
+"slowest_ms": 272.5,
+"moves": 1734,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 689,
+"survived": 1913,
+"slowest_ms": 254.8,
+"moves": 689,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 1734,
+"survived": 1913,
+"slowest_ms": 259.1,
+"moves": 1734,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 689,
+"survived": 1856,
+"slowest_ms": 249.4,
+"moves": 689,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 363,
+"survived": 607,
+"slowest_ms": 1.1,
+"moves": 363,
+"incidents": 0
+}
+],
+"9910008": [
+{
+"seat": "agents.mcts.play:play",
+"sealed": 448,
+"survived": 1681,
+"slowest_ms": 256.3,
+"moves": 448,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 214,
+"survived": 1278,
+"slowest_ms": 273.8,
+"moves": 214,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 937,
+"survived": 1308,
+"slowest_ms": 261.6,
+"moves": 937,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 1038,
+"survived": 1557,
+"slowest_ms": 274.5,
+"moves": 1038,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 454,
+"survived": 1681,
+"slowest_ms": 0.5,
+"moves": 454,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 1038,
+"survived": 1064,
+"slowest_ms": 0.7,
+"moves": 1038,
+"incidents": 0
+}
+],
+"9910009": [
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 563,
+"survived": 2588,
+"slowest_ms": 249.9,
+"moves": 563,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 1190,
+"survived": 1210,
+"slowest_ms": 281.0,
+"moves": 1190,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 657,
+"survived": 1199,
+"slowest_ms": 253.2,
+"moves": 657,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 475,
+"survived": 477,
+"slowest_ms": 6.2,
+"moves": 475,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 184,
+"survived": 271,
+"slowest_ms": 2.9,
+"moves": 184,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 1190,
+"survived": 2588,
+"slowest_ms": 284.6,
+"moves": 1190,
+"incidents": 0
+}
+],
+"9910010": [
+{
+"seat": "agents.mcts.play:play",
+"sealed": 985,
+"survived": 1500,
+"slowest_ms": 254.2,
+"moves": 985,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 1075,
+"survived": 2540,
+"slowest_ms": 258.7,
+"moves": 1075,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 756,
+"survived": 792,
+"slowest_ms": 1.2,
+"moves": 756,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 191,
+"survived": 237,
+"slowest_ms": 0.4,
+"moves": 191,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 1124,
+"survived": 1845,
+"slowest_ms": 264.7,
+"moves": 1124,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 1124,
+"survived": 2540,
+"slowest_ms": 275.2,
+"moves": 1124,
+"incidents": 0
+}
+],
+"9910011": [
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 476,
+"survived": 1439,
+"slowest_ms": 249.1,
+"moves": 476,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 756,
+"survived": 871,
+"slowest_ms": 3.3,
+"moves": 756,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 332,
+"survived": 1254,
+"slowest_ms": 1.6,
+"moves": 332,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 512,
+"survived": 2700,
+"slowest_ms": 268.2,
+"moves": 512,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 1191,
+"survived": 1990,
+"slowest_ms": 274.9,
+"moves": 1191,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 1191,
+"survived": 2700,
+"slowest_ms": 263.8,
+"moves": 1191,
+"incidents": 0
+}
+],
+"9910012": [
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 359,
+"survived": 433,
+"slowest_ms": 3.6,
+"moves": 359,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 280,
+"survived": 3000,
+"slowest_ms": 0.6,
+"moves": 280,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 1013,
+"survived": 3000,
+"slowest_ms": 275.6,
+"moves": 1013,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 329,
+"survived": 3000,
+"slowest_ms": 252.8,
+"moves": 329,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 1013,
+"survived": 2406,
+"slowest_ms": 273.0,
+"moves": 1013,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 673,
+"survived": 711,
+"slowest_ms": 249.2,
+"moves": 673,
+"incidents": 0
+}
+],
+"9910013": [
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 402,
+"survived": 679,
+"slowest_ms": 0.6,
+"moves": 402,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 2202,
+"survived": 2442,
+"slowest_ms": 302.3,
+"moves": 2202,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 469,
+"survived": 2009,
+"slowest_ms": 254.0,
+"moves": 469,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 617,
+"survived": 2018,
+"slowest_ms": 258.3,
+"moves": 617,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 2202,
+"survived": 2442,
+"slowest_ms": 284.9,
+"moves": 2202,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 617,
+"survived": 620,
+"slowest_ms": 0.5,
+"moves": 617,
+"incidents": 0
+}
+],
+"9910014": [
+{
+"seat": "agents.mcts.play:play",
+"sealed": 1503,
+"survived": 2870,
+"slowest_ms": 379.8,
+"moves": 1503,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 495,
+"survived": 2870,
+"slowest_ms": 256.5,
+"moves": 495,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 307,
+"survived": 1067,
+"slowest_ms": 251.8,
+"moves": 307,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 1503,
+"survived": 2116,
+"slowest_ms": 282.8,
+"moves": 1503,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 410,
+"survived": 1859,
+"slowest_ms": 1.2,
+"moves": 410,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 343,
+"survived": 713,
+"slowest_ms": 6.5,
+"moves": 343,
+"incidents": 0
+}
+],
+"9910015": [
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 390,
+"survived": 1640,
+"slowest_ms": 253.4,
+"moves": 390,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 666,
+"survived": 1002,
+"slowest_ms": 272.5,
+"moves": 666,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 785,
+"survived": 1640,
+"slowest_ms": 270.8,
+"moves": 785,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 379,
+"survived": 381,
+"slowest_ms": 0.5,
+"moves": 379,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 666,
+"survived": 668,
+"slowest_ms": 0.7,
+"moves": 666,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 785,
+"survived": 1240,
+"slowest_ms": 280.9,
+"moves": 785,
+"incidents": 0
+}
+],
+"9910016": [
+{
+"seat": "agents.mcts.play:play",
+"sealed": 513,
+"survived": 1797,
+"slowest_ms": 254.5,
+"moves": 513,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 485,
+"survived": 2237,
+"slowest_ms": 321.0,
+"moves": 485,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 935,
+"survived": 1895,
+"slowest_ms": 3.1,
+"moves": 935,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 551,
+"survived": 558,
+"slowest_ms": 11.7,
+"moves": 551,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 551,
+"survived": 2775,
+"slowest_ms": 267.3,
+"moves": 551,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 935,
+"survived": 2775,
+"slowest_ms": 255.1,
+"moves": 935,
+"incidents": 0
+}
+],
+"9910017": [
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 1257,
+"survived": 1524,
+"slowest_ms": 252.1,
+"moves": 1257,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 281,
+"survived": 1142,
+"slowest_ms": 1.5,
+"moves": 281,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 960,
+"survived": 984,
+"slowest_ms": 0.9,
+"moves": 960,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 878,
+"survived": 2533,
+"slowest_ms": 252.4,
+"moves": 878,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 878,
+"survived": 2533,
+"slowest_ms": 250.4,
+"moves": 878,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 1257,
+"survived": 2023,
+"slowest_ms": 327.9,
+"moves": 1257,
+"incidents": 0
+}
+],
+"9910018": [
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 701,
+"survived": 2266,
+"slowest_ms": 14.4,
+"moves": 701,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 442,
+"survived": 545,
+"slowest_ms": 0.9,
+"moves": 442,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 612,
+"survived": 2991,
+"slowest_ms": 269.5,
+"moves": 612,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 442,
+"survived": 2146,
+"slowest_ms": 249.4,
+"moves": 442,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 701,
+"survived": 1959,
+"slowest_ms": 272.0,
+"moves": 701,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 612,
+"survived": 2991,
+"slowest_ms": 249.6,
+"moves": 612,
+"incidents": 0
+}
+],
+"9910019": [
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 251,
+"survived": 425,
+"slowest_ms": 2.0,
+"moves": 251,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 552,
+"survived": 1385,
+"slowest_ms": 253.7,
+"moves": 552,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 281,
+"survived": 3000,
+"slowest_ms": 253.1,
+"moves": 281,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 552,
+"survived": 599,
+"slowest_ms": 250.2,
+"moves": 552,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 479,
+"survived": 3000,
+"slowest_ms": 251.4,
+"moves": 479,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 412,
+"survived": 1059,
+"slowest_ms": 0.9,
+"moves": 412,
+"incidents": 0
+}
+],
+"9910020": [
+{
+"seat": "agents.mcts.play:play",
+"sealed": 775,
+"survived": 2241,
+"slowest_ms": 252.6,
+"moves": 775,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 554,
+"survived": 2386,
+"slowest_ms": 248.6,
+"moves": 554,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 775,
+"survived": 2386,
+"slowest_ms": 251.0,
+"moves": 775,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": null,
+"survived": 1057,
+"slowest_ms": 250.7,
+"moves": 1057,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 264,
+"survived": 764,
+"slowest_ms": 1.1,
+"moves": 264,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": null,
+"survived": 1057,
+"slowest_ms": 0.9,
+"moves": 1057,
+"incidents": 0
+}
+],
+"9910021": [
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 528,
+"survived": 2789,
+"slowest_ms": 251.4,
+"moves": 528,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 528,
+"survived": 3000,
+"slowest_ms": 250.3,
+"moves": 528,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 231,
+"survived": 597,
+"slowest_ms": 248.7,
+"moves": 231,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 677,
+"survived": 798,
+"slowest_ms": 1.0,
+"moves": 677,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 448,
+"survived": 2180,
+"slowest_ms": 0.8,
+"moves": 448,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 677,
+"survived": 3000,
+"slowest_ms": 275.9,
+"moves": 677,
+"incidents": 0
+}
+],
+"9910022": [
+{
+"seat": "agents.mcts.play:play",
+"sealed": 517,
+"survived": 1973,
+"slowest_ms": 250.7,
+"moves": 517,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 736,
+"survived": 1728,
+"slowest_ms": 249.8,
+"moves": 736,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 551,
+"survived": 581,
+"slowest_ms": 3.0,
+"moves": 551,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 495,
+"survived": 496,
+"slowest_ms": 1.7,
+"moves": 495,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 517,
+"survived": 732,
+"slowest_ms": 262.1,
+"moves": 517,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 736,
+"survived": 1973,
+"slowest_ms": 252.0,
+"moves": 736,
+"incidents": 0
+}
+],
+"9910023": [
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 1207,
+"survived": 2658,
+"slowest_ms": 268.6,
+"moves": 1207,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 427,
+"survived": 428,
+"slowest_ms": 2.2,
+"moves": 427,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 662,
+"survived": 663,
+"slowest_ms": 3.3,
+"moves": 662,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 1207,
+"survived": 2658,
+"slowest_ms": 254.7,
+"moves": 1207,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 1107,
+"survived": 2649,
+"slowest_ms": 253.0,
+"moves": 1107,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 1107,
+"survived": 1348,
+"slowest_ms": 268.8,
+"moves": 1107,
+"incidents": 0
+}
+],
+"9910024": [
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 634,
+"survived": 1870,
+"slowest_ms": 1.6,
+"moves": 634,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 634,
+"survived": 1453,
+"slowest_ms": 1.7,
+"moves": 634,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 339,
+"survived": 1870,
+"slowest_ms": 250.0,
+"moves": 339,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 329,
+"survived": 1461,
+"slowest_ms": 252.0,
+"moves": 329,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 464,
+"survived": 1549,
+"slowest_ms": 255.0,
+"moves": 464,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 380,
+"survived": 1663,
+"slowest_ms": 251.7,
+"moves": 380,
+"incidents": 0
+}
+],
+"9910025": [
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 705,
+"survived": 726,
+"slowest_ms": 3.2,
+"moves": 705,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 705,
+"survived": 1485,
+"slowest_ms": 253.1,
+"moves": 705,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 221,
+"survived": 1805,
+"slowest_ms": 250.2,
+"moves": 221,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 853,
+"survived": 1086,
+"slowest_ms": 254.6,
+"moves": 853,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 529,
+"survived": 1805,
+"slowest_ms": 249.0,
+"moves": 529,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 853,
+"survived": 863,
+"slowest_ms": 5.7,
+"moves": 853,
+"incidents": 0
+}
+],
+"9910026": [
+{
+"seat": "agents.mcts.play:play",
+"sealed": 480,
+"survived": 3000,
+"slowest_ms": 251.9,
+"moves": 480,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 799,
+"survived": 1000,
+"slowest_ms": 252.7,
+"moves": 799,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 799,
+"survived": 1321,
+"slowest_ms": 254.7,
+"moves": 799,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 352,
+"survived": 3000,
+"slowest_ms": 249.7,
+"moves": 352,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 560,
+"survived": 678,
+"slowest_ms": 1.5,
+"moves": 560,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 516,
+"survived": 526,
+"slowest_ms": 0.6,
+"moves": 516,
+"incidents": 0
+}
+],
+"9910027": [
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 584,
+"survived": 1474,
+"slowest_ms": 249.7,
+"moves": 584,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 449,
+"survived": 3000,
+"slowest_ms": 249.4,
+"moves": 449,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 332,
+"survived": 3000,
+"slowest_ms": 252.2,
+"moves": 332,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 424,
+"survived": 564,
+"slowest_ms": 3.9,
+"moves": 424,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 982,
+"survived": 983,
+"slowest_ms": 0.9,
+"moves": 982,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 982,
+"survived": 1020,
+"slowest_ms": 251.5,
+"moves": 982,
+"incidents": 0
+}
+],
+"9910028": [
+{
+"seat": "agents.mcts.play:play",
+"sealed": 600,
+"survived": 3000,
+"slowest_ms": 253.4,
+"moves": 600,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 848,
+"survived": 876,
+"slowest_ms": 249.1,
+"moves": 848,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 400,
+"survived": 569,
+"slowest_ms": 1.4,
+"moves": 400,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 848,
+"survived": 849,
+"slowest_ms": 1.5,
+"moves": 848,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 395,
+"survived": 3000,
+"slowest_ms": 254.1,
+"moves": 395,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 383,
+"survived": 2676,
+"slowest_ms": 249.7,
+"moves": 383,
+"incidents": 0
+}
+],
+"9910029": [
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 634,
+"survived": 2640,
+"slowest_ms": 253.3,
+"moves": 634,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 739,
+"survived": 1226,
+"slowest_ms": 4.9,
+"moves": 739,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 185,
+"survived": 186,
+"slowest_ms": 5.1,
+"moves": 185,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 470,
+"survived": 2640,
+"slowest_ms": 252.2,
+"moves": 470,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 317,
+"survived": 1790,
+"slowest_ms": 250.0,
+"moves": 317,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 739,
+"survived": 1554,
+"slowest_ms": 253.6,
+"moves": 739,
+"incidents": 0
+}
+],
+"9910030": [
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 944,
+"survived": 945,
+"slowest_ms": 1.8,
+"moves": 944,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 380,
+"survived": 389,
+"slowest_ms": 1.9,
+"moves": 380,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 944,
+"survived": 1691,
+"slowest_ms": 255.2,
+"moves": 944,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 380,
+"survived": 1924,
+"slowest_ms": 249.5,
+"moves": 380,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 451,
+"survived": 1127,
+"slowest_ms": 250.0,
+"moves": 451,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 273,
+"survived": 1924,
+"slowest_ms": 253.2,
+"moves": 273,
+"incidents": 0
+}
+],
+"9910031": [
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 929,
+"survived": 1310,
+"slowest_ms": 0.6,
+"moves": 929,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 991,
+"survived": 1347,
+"slowest_ms": 249.8,
+"moves": 991,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 589,
+"survived": 2340,
+"slowest_ms": 251.1,
+"moves": 589,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 816,
+"survived": 2340,
+"slowest_ms": 263.8,
+"moves": 816,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 929,
+"survived": 1858,
+"slowest_ms": 252.1,
+"moves": 929,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 991,
+"survived": 994,
+"slowest_ms": 1.9,
+"moves": 991,
+"incidents": 0
+}
+],
+"9910032": [
+{
+"seat": "agents.mcts.play:play",
+"sealed": 279,
+"survived": 2290,
+"slowest_ms": 249.2,
+"moves": 279,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 499,
+"survived": 1574,
+"slowest_ms": 269.5,
+"moves": 499,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 838,
+"survived": 3000,
+"slowest_ms": 256.6,
+"moves": 838,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 838,
+"survived": 3000,
+"slowest_ms": 261.2,
+"moves": 838,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 572,
+"survived": 603,
+"slowest_ms": 1.1,
+"moves": 572,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 489,
+"survived": 499,
+"slowest_ms": 5.4,
+"moves": 489,
+"incidents": 0
+}
+],
+"9910033": [
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 298,
+"survived": 2685,
+"slowest_ms": 248.5,
+"moves": 298,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 684,
+"survived": 2991,
+"slowest_ms": 278.7,
+"moves": 684,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 520,
+"survived": 2991,
+"slowest_ms": 253.5,
+"moves": 520,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 473,
+"survived": 514,
+"slowest_ms": 2.2,
+"moves": 473,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 684,
+"survived": 795,
+"slowest_ms": 1.0,
+"moves": 684,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 473,
+"survived": 784,
+"slowest_ms": 251.8,
+"moves": 473,
+"incidents": 0
+}
+],
+"9910034": [
+{
+"seat": "agents.mcts.play:play",
+"sealed": 481,
+"survived": 1668,
+"slowest_ms": 256.7,
+"moves": 481,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 1168,
+"survived": 1838,
+"slowest_ms": 256.3,
+"moves": 1168,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 518,
+"survived": 630,
+"slowest_ms": 10.3,
+"moves": 518,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 776,
+"survived": 1117,
+"slowest_ms": 1.1,
+"moves": 776,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 589,
+"survived": 1838,
+"slowest_ms": 256.7,
+"moves": 589,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 1168,
+"survived": 1765,
+"slowest_ms": 262.2,
+"moves": 1168,
+"incidents": 0
+}
+],
+"9910035": [
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 628,
+"survived": 1978,
+"slowest_ms": 256.6,
+"moves": 628,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 980,
+"survived": 1043,
+"slowest_ms": 0.6,
+"moves": 980,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 170,
+"survived": 189,
+"slowest_ms": 1.2,
+"moves": 170,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 599,
+"survived": 3000,
+"slowest_ms": 253.9,
+"moves": 599,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 353,
+"survived": 3000,
+"slowest_ms": 248.3,
+"moves": 353,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 980,
+"survived": 3000,
+"slowest_ms": 257.6,
+"moves": 980,
+"incidents": 0
+}
+],
+"9910036": [
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 679,
+"survived": 688,
+"slowest_ms": 2.8,
+"moves": 679,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 760,
+"survived": 1480,
+"slowest_ms": 1.6,
+"moves": 760,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 679,
+"survived": 1537,
+"slowest_ms": 249.7,
+"moves": 679,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 450,
+"survived": 1739,
+"slowest_ms": 249.9,
+"moves": 450,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 760,
+"survived": 1116,
+"slowest_ms": 251.0,
+"moves": 760,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 357,
+"survived": 1739,
+"slowest_ms": 252.3,
+"moves": 357,
+"incidents": 0
+}
+],
+"9910037": [
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 887,
+"survived": 947,
+"slowest_ms": 3.2,
+"moves": 887,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 393,
+"survived": 2382,
+"slowest_ms": 256.0,
+"moves": 393,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 561,
+"survived": 2460,
+"slowest_ms": 251.1,
+"moves": 561,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 887,
+"survived": 899,
+"slowest_ms": 252.3,
+"moves": 887,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 423,
+"survived": 2460,
+"slowest_ms": 253.6,
+"moves": 423,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 561,
+"survived": 562,
+"slowest_ms": 1.3,
+"moves": 561,
+"incidents": 0
+}
+],
+"9910038": [
+{
+"seat": "agents.mcts.play:play",
+"sealed": 1104,
+"survived": 2498,
+"slowest_ms": 254.6,
+"moves": 1104,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 297,
+"survived": 1846,
+"slowest_ms": 248.2,
+"moves": 297,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 1104,
+"survived": 1325,
+"slowest_ms": 251.5,
+"moves": 1104,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 736,
+"survived": 2498,
+"slowest_ms": 251.8,
+"moves": 736,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 189,
+"survived": 1843,
+"slowest_ms": 1.2,
+"moves": 189,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 190,
+"survived": 191,
+"slowest_ms": 0.6,
+"moves": 190,
+"incidents": 0
+}
+],
+"9910039": [
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 1276,
+"survived": 1790,
+"slowest_ms": 315.3,
+"moves": 1276,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 1276,
+"survived": 2512,
+"slowest_ms": 259.3,
+"moves": 1276,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 1044,
+"survived": 1766,
+"slowest_ms": 257.2,
+"moves": 1044,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 331,
+"survived": 332,
+"slowest_ms": 1.1,
+"moves": 331,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 380,
+"survived": 382,
+"slowest_ms": 0.7,
+"moves": 380,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 380,
+"survived": 2512,
+"slowest_ms": 255.1,
+"moves": 380,
+"incidents": 0
+}
+],
+"9910040": [
+{
+"seat": "agents.mcts.play:play",
+"sealed": 639,
+"survived": 2514,
+"slowest_ms": 256.2,
+"moves": 639,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 732,
+"survived": 860,
+"slowest_ms": 252.6,
+"moves": 732,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 732,
+"survived": 1308,
+"slowest_ms": 2.9,
+"moves": 732,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 688,
+"survived": 689,
+"slowest_ms": 0.9,
+"moves": 688,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 688,
+"survived": 2514,
+"slowest_ms": 251.8,
+"moves": 688,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 460,
+"survived": 2184,
+"slowest_ms": 253.2,
+"moves": 460,
+"incidents": 0
+}
+],
+"9910041": [
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 435,
+"survived": 1688,
+"slowest_ms": 251.4,
+"moves": 435,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 1498,
+"survived": 1521,
+"slowest_ms": 1.6,
+"moves": 1498,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 270,
+"survived": 571,
+"slowest_ms": 0.7,
+"moves": 270,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 832,
+"survived": 1617,
+"slowest_ms": 257.6,
+"moves": 832,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 976,
+"survived": 1281,
+"slowest_ms": 265.5,
+"moves": 976,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 1498,
+"survived": 1688,
+"slowest_ms": 256.8,
+"moves": 1498,
+"incidents": 0
+}
+],
+"9910042": [
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 661,
+"survived": 984,
+"slowest_ms": 4.4,
+"moves": 661,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 400,
+"survived": 401,
+"slowest_ms": 1.6,
+"moves": 400,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 832,
+"survived": 1525,
+"slowest_ms": 331.6,
+"moves": 832,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 400,
+"survived": 834,
+"slowest_ms": 248.7,
+"moves": 400,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 832,
+"survived": 1525,
+"slowest_ms": 259.2,
+"moves": 832,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 481,
+"survived": 1204,
+"slowest_ms": 257.6,
+"moves": 481,
+"incidents": 0
+}
+],
+"9910043": [
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 673,
+"survived": 933,
+"slowest_ms": 1.6,
+"moves": 673,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 1250,
+"survived": 2131,
+"slowest_ms": 295.3,
+"moves": 1250,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 654,
+"survived": 1422,
+"slowest_ms": 256.7,
+"moves": 654,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 481,
+"survived": 1381,
+"slowest_ms": 251.1,
+"moves": 481,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 286,
+"survived": 2131,
+"slowest_ms": 248.4,
+"moves": 286,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 1250,
+"survived": 1277,
+"slowest_ms": 3.6,
+"moves": 1250,
+"incidents": 0
+}
+],
+"9910044": [
+{
+"seat": "agents.mcts.play:play",
+"sealed": 647,
+"survived": 1297,
+"slowest_ms": 259.3,
+"moves": 647,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 647,
+"survived": 2382,
+"slowest_ms": 257.2,
+"moves": 647,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 345,
+"survived": 2382,
+"slowest_ms": 252.9,
+"moves": 345,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 647,
+"survived": 1671,
+"slowest_ms": 303.4,
+"moves": 647,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 647,
+"survived": 754,
+"slowest_ms": 0.8,
+"moves": 647,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 542,
+"survived": 602,
+"slowest_ms": 1.9,
+"moves": 542,
+"incidents": 0
+}
+],
+"9910045": [
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 664,
+"survived": 2125,
+"slowest_ms": 252.0,
+"moves": 664,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 1586,
+"survived": 2332,
+"slowest_ms": 341.9,
+"moves": 1586,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 664,
+"survived": 2532,
+"slowest_ms": 264.0,
+"moves": 664,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 418,
+"survived": 1057,
+"slowest_ms": 4.8,
+"moves": 418,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 532,
+"survived": 537,
+"slowest_ms": 1.0,
+"moves": 532,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 1586,
+"survived": 2532,
+"slowest_ms": 260.1,
+"moves": 1586,
+"incidents": 0
+}
+],
+"9910046": [
+{
+"seat": "agents.mcts.play:play",
+"sealed": 946,
+"survived": 2058,
+"slowest_ms": 368.1,
+"moves": 946,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 818,
+"survived": 1757,
+"slowest_ms": 394.7,
+"moves": 818,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 413,
+"survived": 1046,
+"slowest_ms": 2.7,
+"moves": 413,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 946,
+"survived": 1729,
+"slowest_ms": 2.7,
+"moves": 946,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 952,
+"survived": 2044,
+"slowest_ms": 325.8,
+"moves": 952,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 952,
+"survived": 2058,
+"slowest_ms": 273.6,
+"moves": 952,
+"incidents": 0
+}
+],
+"9910047": [
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 1082,
+"survived": 1186,
+"slowest_ms": 294.6,
+"moves": 1082,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 504,
+"survived": 532,
+"slowest_ms": 2.3,
+"moves": 504,
+"incidents": 0
+},
+{
+"seat": "agents.greedy_space.play:play",
+"sealed": 1082,
+"survived": 1083,
+"slowest_ms": 14.7,
+"moves": 1082,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 1079,
+"survived": 1952,
+"slowest_ms": 369.9,
+"moves": 1079,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play_b",
+"sealed": 503,
+"survived": 2050,
+"slowest_ms": 257.1,
+"moves": 503,
+"incidents": 0
+},
+{
+"seat": "agents.mcts.play:play",
+"sealed": 544,
+"survived": 2050,
+"slowest_ms": 327.0,
+"moves": 544,
+"incidents": 0
+}
+]
+}

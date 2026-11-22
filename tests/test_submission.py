@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
-SUBMITTED = "agents.mcts.play"          # the internal competition's winner (experiments/ranking)
+SUBMITTED = "agents.mcts.sharp"         # the internal competition's winner (experiments/2026-11-20-root-prior)
 
 
 def test_the_root_play_is_the_submitted_agent():
@@ -27,6 +27,28 @@ def test_the_root_play_answers_the_exact_call_in_time():
     move = play.play(board, tuple(position), [tuple(o) for o in opponents])
     assert move in ("forward", "left", "right") and time.perf_counter() - start < 1.0
     assert (board == before).all()                     # the caller's board is left as it was
+
+
+def test_the_root_play_searches_one_shared_tree_from_the_sharpened_root_prior():
+    """The submitted seat: every core works on one tree (play.shared_on's search), and a game's first root holds
+    the net's and the foveated MLP's priors blended at the opening strength (sharp.K_OPEN)."""
+    import play
+    from agents.mcts import fovea_root, sharp
+    from agents.mcts import play as P
+    from agents.mcts.optimized import nb_net_input, nb_net_policy
+    from tron.encoding import from_protocol
+    from tron.engine import TronGame
+    game = TronGame(n_riders=16, size=128, seed=5)
+    obs = game.observation(0)
+    play.play(*obs)
+    tree = P._forest["trees"]
+    assert tree[0].shape[:2] == (1, P.threads() * P.CAPACITY)
+    b, heads, heading, alive = from_protocol(*obs)
+    w, crop = P.net("MCTS_NET")[:2]
+    p_net = nb_net_policy(w, nb_net_input(b, heads, heading, alive, 0, crop))
+    x = fovea_root.inputs(b, heads, heading, alive, 0, nb_net_input(b, heads, heading, alive, 0, fovea_root.CROP))
+    want = fovea_root.blend(p_net, fovea_root.policy(sharp.weights(), x), sharp.K_OPEN)
+    assert np.allclose(tree[5][0, 0], want, atol=1e-6)
 
 
 def test_packages_txt_names_nix_python_packages_and_numba():

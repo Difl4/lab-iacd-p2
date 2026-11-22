@@ -83,6 +83,16 @@ def import_training(rows, source, folders, size, note, counts):
             counts[source] += 1
 
 
+def seat_name(entry):
+    """A lineup entry's name: the function for the MCTS, module:function for an experiment's seats (one module,
+    several functions, one of them often play like main's), the agent's folder otherwise."""
+    if entry.startswith("agents.mcts."):
+        return entry.split(":")[1]
+    if entry.startswith("experiments."):
+        return entry.split(".", 2)[2]
+    return entry.split(".")[1]
+
+
 def import_paired(rows, source, files, names, note, counts):
     for f in files:
         opener = gzip.open if f.endswith(".gz") else open
@@ -91,7 +101,7 @@ def import_paired(rows, source, files, names, note, counts):
         if "moves" not in g:
             counts["no moves"] += 1
             continue
-        lineup = [e.split(":")[1] if e.startswith("agents.mcts.") else e.split(".")[1] for e in g["lineup"]]
+        lineup = [seat_name(e) for e in g["lineup"]]
         for seed, lines, res in zip(g["seeds"], g["moves"], g["results"]):
             moves = np.array([[{"F": 0, "L": 1, "R": 2}.get(c, 0) for c in line] for line in lines], np.int8)
             starts = archive.starts_from_seed(seed, len(g["lineup"]), g["size"])

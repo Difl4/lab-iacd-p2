@@ -60,8 +60,10 @@ both twins pick the same move:
 - Shared code goes into `tron/` through a merge request, not into an agent folder.
 
 **The submission.** Root `play.py` is a one-line import of the agent that won the internal competition, currently
-`agents.mcts.play` (MCTS + the `net1` policy net). `tests/test_submission.py` checks that, the exact call and timing,
-and `packages.txt`. The `README.md` file list still says `greedy_space`, which is out of date.
+`agents.mcts.sharp` (since 22 Nov): `agents.mcts.play` with `net1` on one tree shared by all cores, its root priors
+blended with the foveated MLP's (`agents/mcts/fovea_root.py`) and sharpened in the opening
+(`experiments/2026-11-20-root-prior`). `tests/test_submission.py` (`SUBMITTED`) checks that, the exact call and timing,
+and `packages.txt`.
 
 **MCTS (`agents/mcts/`).** Open-loop tree over our own moves only; simulated opponents move by a net, a table of
 the other teams' habits, or a safe random move; leaves are scored by territory (or `MCTS_LEAF=life`); 8 trees, one

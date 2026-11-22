@@ -167,8 +167,9 @@ dentro de `play()`. O `tests/test_agent_contract.py` encontra cada pasta sozinho
 jogadas legais num 128×128, o tempo (< 0,9 s) e que os dois gémeos escolhem a mesma jogada.
 
 Qualquer agente com `optimized.py` pode ser adversário no treino: `VecTron(..., opponents="agents.<nome>")`.
-O `play.py` da raiz é uma linha que importa o agente vencedor da competição interna: o MCTS com a
-rede `net1` (`agents.mcts.play`; ranking em `experiments/ranking/ranking.ipynb`). O
+O `play.py` da raiz é uma linha que importa o agente vencedor da competição interna: desde 22 nov.,
+`agents.mcts.sharp`: o MCTS com a `net1` numa só árvore partilhada pelos núcleos, com as probabilidades da raiz
+misturadas com as da MLP foveada e mais afiadas na abertura (`experiments/2026-11-20-root-prior`). O
 `tests/test_submission.py` confirma que é esse o agente na raiz, que responde à chamada exata a tempo e que o
 `packages.txt` está bem formado.
 
@@ -194,7 +195,7 @@ rede `net1` (`agents.mcts.play`; ranking em `experiments/ranking/ranking.ipynb`)
 - `tron/engine.py` — modelo do jogo (regras, sem dependências gráficas).
 - `tron/gui.py` — janela pygame para humanos e/ou bots.
 - `tests/test_engine.py` — testes de cada regra.
-- `play.py` — o ponto de entrada do torneio: importa o agente escolhido de `agents/` (por agora, `greedy_space`).
+- `play.py` — o ponto de entrada do torneio: importa o agente escolhido de `agents/` (`agents.mcts.sharp`; ver "Agentes: uma pasta por agente").
 - `agents/` — um agente por pasta; ver "Agentes: uma pasta por agente".
 - `tron/standard/`, `tron/optimized/`, `tron/env.py`, `tron/evaluate.py` — ver "Ambiente de simulação partilhado".
 - `tests/test_twins.py`, `tests/test_vectron.py`, `tests/test_evaluate_play.py`, `tests/test_agent_contract.py` — as duas versões contra o motor, o ambiente, a avaliação, o protocolo, e o contrato de cada agente.

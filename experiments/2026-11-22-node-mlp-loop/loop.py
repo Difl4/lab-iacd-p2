@@ -210,7 +210,7 @@ def generation(root, cfg, state):
                  str(fdir), "--target", "value", "--tau", "0.01", "--seed", str(s)],
                 env={"PYTHONPATH": str(REPO), "FOVEA_LAYOUT": "u4", "FOVEA_K": "8", "NUMBA_NUM_THREADS": "1"})
     # 5 export the best seed by half A
-    res = {p: json.load(open(p)) for p in sorted(train.glob("s*.json"))}
+    res = {p: json.load(open(p)) for p in sorted(train.glob("s[0-9]*.json"))}
     best = max(res, key=lambda p: res[p]["best_A"])
     cand = gen / "mlp.npz"
     sys.path[:0] = [str(REPO)]
@@ -218,6 +218,20 @@ def generation(root, cfg, state):
     fovea_root.export(str(best.with_suffix(".pt")), str(cand))
     log(root, "  trained: " + ", ".join(f"{p.stem} A {r['best_A']:.3f} B {r['B']}" for p, r in res.items())
         + f" -> {best.stem}")
+    # 5b the learned leaf's offline gate: one more seed whose value head learns the search's root value, scored
+    # against territory on the base's held-out games (value_gate.py); a PASS is logged for a person to take to games
+    vrun = train / "value_s0.json"
+    if not vrun.exists():
+        run([sys.executable, str(fv / "fovea_train.py"), str(vrun), "--games", str(len(pool)), "--passes",
+             str(cfg["passes"]), "--parts", "coarse", "heads", "--split", str(split), "--fdir", str(fdir), "--target",
+             "value", "--tau", "0.01", "--value-target", "search", "--seed", "0"],
+            env={"PYTHONPATH": str(REPO), "FOVEA_LAYOUT": "u4", "FOVEA_K": "8", "NUMBA_NUM_THREADS": "1"})
+    held = Path(cfg["base_split"], "val.txt").read_text().split()
+    vg = subprocess.run([sys.executable, str(HERE / "value_gate.py"), str(vrun.with_suffix(".pt")), *held],
+                        capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(REPO)})
+    value_report = [x for x in vg.stdout.splitlines() if x.strip()]
+    (gen / "value_gate.txt").write_text(vg.stdout + vg.stderr[-2000:])
+    log(root, "  value gate: " + " | ".join(value_report[-3:]))
     if halted(root):
         return
     # 6 gate
@@ -229,7 +243,8 @@ def generation(root, cfg, state):
     promote = m > 0
     entry = {"generation": g, "teacher": current, "candidate": str(cand), "gate_games": len(files),
              "gained": [m, lo, hi], "promoted": promote, "submission_candidate": promote and lo > 0,
-             "train": {p.stem: {"A": r["best_A"], "B": r["B"]} for p, r in res.items()}}
+             "train": {p.stem: {"A": r["best_A"], "B": r["B"]} for p, r in res.items()},
+             "value_gate": value_report[-3:], "leaf_candidate": any(x.startswith("PASS") for x in value_report)}
     state["generations"].append(entry)
     if promote:
         state["current"] = str(cand)

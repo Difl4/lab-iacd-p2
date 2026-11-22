@@ -88,3 +88,26 @@ def test_a_remote_host_gets_its_own_paths_for_the_files_a_seat_reads(tmp_path):
         "/far/code/agents/mcts/weights/fovea_u4_drift.npz"
     assert loop.remote_path("", root, host) == ""
     assert loop.remote_path(str(root / "x.npz"), root, {"ssh": None, "code": "/far/code"}) == str(root / "x.npz")
+
+
+def test_the_value_heads_search_target_is_the_roots_visit_weighted_value():
+    """fovea_train.search_value (the trainer imports the scoring tools beside it, so the function is read from its
+    source here)."""
+    import ast
+    src = (REPO / "experiments/2026-11-13-foveated-mlp/fovea/fovea_train.py").read_text()
+    fn = next(n for n in ast.parse(src).body if isinstance(n, ast.FunctionDef) and n.name == "search_value")
+    ns = {"np": np}
+    exec(compile(ast.Module([fn], []), "fovea_train.py", "exec"), ns)
+    visits = np.array([[30, 10, 0], [0, 0, 0]])
+    q = np.array([[0.6, 0.2, 0.9], [0.5, 0.5, 0.5]])
+    v = ns["search_value"](visits, q)
+    assert np.isclose(v[0], (30 * 0.6 + 10 * 0.2) / 40) and np.isnan(v[1])
+
+
+def test_the_value_gate_counts_the_move_pairs_a_leaf_orders_as_the_search():
+    import value_gate as G
+    kids = [(0.60, 0.9, 0.1), (0.50, 0.5, 0.3), (0.59, 0.2, 0.2)]   # (search value, learned, territory)
+    # pairs apart by > 0.02: (0.60, 0.50) and (0.50, 0.59); (0.60, 0.59) too close to count
+    assert G.agreement(kids, 1) == 0.5                  # learned: right on the first, wrong on the second
+    assert G.agreement(kids, 2) == 0.0                  # territory: wrong on both
+    assert G.agreement(kids[:1], 1) is None

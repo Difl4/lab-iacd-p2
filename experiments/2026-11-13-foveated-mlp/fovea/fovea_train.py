@@ -52,6 +52,14 @@ def load_games(paths, fdir, keep, dev, labels_dir=None):
     return (XB, XH, XG), np.concatenate(vis), np.concatenate(val).astype(np.float32), np.concatenate(mask)
 
 
+def search_value(visits, q):
+    """The teacher search's value of each position (22 Nov, Tiago: a learned leaf that beats territory): its root
+    moves' values weighted by their visits, which is what the root's mean backed-up value is; the game's outcome
+    when the search left nothing (no visits)."""
+    n = visits.sum(1)
+    return np.where(n > 0, (visits * q).sum(1) / np.maximum(n, 1), np.nan)
+
+
 def batch(X, idx, parts):
     """The net's float inputs for rows idx: window, alive count / 17[, coarse][, heads]."""
     xb, xh, xg = X
@@ -93,6 +101,8 @@ def main():
     ap.add_argument("--passes", type=int, default=30)
     ap.add_argument("--hidden", type=int, nargs="+", default=[256, 128])
     ap.add_argument("--labels-dir", help="relabelled copies of the games (relabel.py): their visits and q are the labels")
+    ap.add_argument("--value-target", choices=("outcome", "search"), default="outcome",
+                    help="the value head's target: the rider's final place (as before) or the search's root value")
     ap.add_argument("--target", choices=("visits", "value", "best"), default="visits", help="best: each move's probability of being the best given its value's uncertainty (sd = --c / sqrt(visits)), by sampling; value: the moves weighted by "
                     "their search value, softmax((q - max q) / tau) over moves with >= 10 visits (Tiago 13 Nov: a move "
                     "is not wrong unless shown worse; equivalent paths stay near equal)")
@@ -146,6 +156,10 @@ def main():
         print(f"best targets: mean top weight {t.max(1)[~single].mean():.3f}", flush=True)
     else:
         t = visits / np.maximum(1, visits.sum(1, keepdims=True))
+    if a.value_target == "search":
+        sv = search_value(visits, qv)
+        value = np.where(np.isnan(sv), value, sv).astype(np.float32)
+        print(f"value head on the search's root value: mean {value.mean():.3f}, sd {value.std():.3f}", flush=True)
     tp = torch.as_tensor(t, device=dev, dtype=torch.float32)
     V, M = torch.as_tensor(value, device=dev), torch.as_tensor(pmask, device=dev)
 
@@ -181,7 +195,8 @@ def main():
     net.load_state_dict({k[2:]: v for k, v in best[1].items() if k.startswith("n.")})
     pol.load_state_dict({k[2:]: v for k, v in best[1].items() if k.startswith("p.")})
     vhead.load_state_dict({k[2:]: v for k, v in best[1].items() if k.startswith("v.")})
-    torch.save({"net": net.state_dict(), "pol": pol.state_dict(), "vh": vhead.state_dict(), "parts": a.parts, "hidden": a.hidden}, a.out[:-5] + ".pt")
+    torch.save({"net": net.state_dict(), "pol": pol.state_dict(), "vh": vhead.state_dict(), "parts": a.parts, "hidden": a.hidden,
+                "value_target": a.value_target}, a.out[:-5] + ".pt")
     rB, hitB, lgB = score("B")
     res = {"parts": a.parts, "games": a.games, "samples": int(len(value)), "best_A": best[0], "B": rB, "history_A": hist,
            "seconds": time.time() - t0}

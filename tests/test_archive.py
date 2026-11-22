@@ -1,5 +1,7 @@
 """The game archive: an id that is the game, one index row per game, copies collapsing onto one row."""
 
+from pathlib import Path
+
 import numpy as np
 import pytest
 
@@ -74,3 +76,15 @@ def test_obstacles_round_trip(scratch):
     starts = archive.starts_from_seed(9, 4, 16)
     gid = archive.add(16, starts, _moves(9, riders=4), source="obstacles", seed=9, obstacles=walls)
     assert np.array_equal(archive.load(gid)["obstacles"], walls)
+
+
+def test_a_paired_seat_is_named_by_its_entry_and_an_experiment_seat_by_its_function():
+    """data/import_games.py: seats of one experiment's module (several functions) keep apart, and apart from main's."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("import_games", Path(__file__).resolve().parents[1] / "data" / "import_games.py")
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    assert m.seat_name("agents.mcts.play:play_b") == "play_b"
+    assert m.seat_name("agents.greedy_space.play:play") == "greedy_space"
+    assert m.seat_name("experiments.2026-11-20-root-prior.agent:play_k05") == "agent:play_k05"
+    assert m.seat_name("experiments.2026-11-20-root-prior.agent:play") == "agent:play"     # not main's "play"

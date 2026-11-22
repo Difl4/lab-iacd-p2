@@ -1,0 +1,33 @@
+{
+ "fill_knots": [
+  0.0,
+  0.1,
+  0.2,
+  0.3,
+  0.4,
+  0.5,
+  0.6,
+  0.7,
+  0.8,
+  1.0
+ ],
+ "log_iters": [
+  9.682214032803696,
+  9.613228655334451,
+  9.67778537786987,
+  9.723468974905025,
+  9.843411674615117,
+  10.03653151973172,
+  10.124159627987714,
+  10.315502772399396,
+  10.427951007423884,
+  10.427951007423884
+ ],
+ "alive_coef": -0.07654510255385322,
+ "sd": 0.094,
+ "scale": 1.0,
+ "source": "budget_desktop.npz",
+ "moves": 600,
+ "no_search_moves": 514,
+ "note": "sd: the desktop position spread (the laptop measurement adds turbo/thermal game-level variation)"
+}

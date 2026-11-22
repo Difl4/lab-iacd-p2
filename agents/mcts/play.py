@@ -48,6 +48,7 @@ the last one (our head where the chosen move put it, the board only grown), the 
 becomes the new root. Anything else (a new game, a module reloaded between moves) starts a fresh tree.
 """
 
+import json
 import os
 import time
 from pathlib import Path
@@ -67,6 +68,8 @@ try:
     from agents.mcts.optimized import nb_life_value as life_value
     from agents.mcts.optimized import nb_policy as policy
     from agents.mcts.optimized import nb_sync_roots as sync_roots
+    from agents.mcts.optimized import merge_scratch, nb_merge_forest as merge_forest
+    from agents.mcts.optimized import nb_shared_search_net as shared_search_net, tree_seed
     from tron.optimized.fill import nb_isolated as isolated
     from agents.mcts.value import learned_value
 except ModuleNotFoundError as e:
@@ -80,6 +83,8 @@ except ModuleNotFoundError as e:
     from agents.mcts.standard import sync_roots
     from tron.standard.fill import isolated
     learned_value = None                          # the learned leaf value is Numba only (MCTS_VALUE)
+    merge_scratch = merge_forest = None           # so is the merge (MCTS_MERGE)
+    shared_search_net = tree_seed = None          # and the shared tree (MCTS_SHARED)
 from agents.mcts.standard import (LADDER_SHAPE, LEAF_LIFE, LEAF_TERRITORY, history_step, ladder_probs, load_net,
                                   new_history, read_ladder, read_table, rider_tables, straight_table, wall_ahead,
                                   wall_bucket)
@@ -168,9 +173,40 @@ def endgame_on():
     return os.environ.get("MCTS_ENDGAME", "1") != "0"
 
 
-def pinned_iterations():
+def pinned_iterations(b=None, heads=None, alive=None):
+    """MCTS_ITERATIONS per tree, or with MCTS_BUDGET_MODEL the model's draw for this position (budget_draw)."""
     value = os.environ.get("MCTS_ITERATIONS")
-    return int(value) if value else 0
+    if value:
+        return int(value)
+    if b is not None and budget_model() is not None:
+        return budget_draw(b, heads, None, alive)
+    return 0
+
+
+_budget_models = {}
+
+
+def budget_model():
+    """MCTS_BUDGET_MODEL: a JSON of the tournament's iterations per tree (experiments/2026-11-20-root-prior/
+    measure_budget.py): log iterations piecewise linear in the filled fraction (fill_knots, log_iters) plus
+    alive_coef x riders alive, a normal spread sd in log space, times scale (the machine's speed)."""
+    path = os.environ.get("MCTS_BUDGET_MODEL")
+    if not path:
+        return None
+    if path not in _budget_models:
+        _budget_models[path] = json.loads(Path(path).read_text())
+    return _budget_models[path]
+
+
+def budget_draw(b, heads, heading, alive):
+    """The pinned budget of this position: the spread's draw is keyed by the board (filled cells and the set of
+    heads), so every seat of a turn gets the same budget and the arms stay paired."""
+    m = budget_model()
+    filled = int(np.count_nonzero(b))
+    mu = float(np.interp(filled / b.size, m["fill_knots"], m["log_iters"])) + m["alive_coef"] * int(alive.sum())
+    key = filled * 1_000_003 + int((heads[:, 0].astype(np.int64) * b.shape[1] + heads[:, 1]).sum())
+    z = np.random.default_rng(key).standard_normal()
+    return max(MIN_ITERATIONS, int(round(m.get("scale", 1.0) * np.exp(mu + m["sd"] * z))))
 
 
 def threads():
@@ -179,18 +215,57 @@ def threads():
     return int(value) if value else (os.process_cpu_count() or 1)
 
 
-def _fresh_forest(seed):
-    trees = threads()
-    forest = _forest["trees"]
-    if forest is None or forest[0].shape[0] != trees:
-        forest = _forest["trees"] = new_forest(trees, CAPACITY, seed)
+def shared_on():
+    """MCTS_SHARED=1: one tree that threads() workers search at once (optimized.nb_shared_search_net; 21 Nov, Tiago:
+    the depth of one tree with every core's iterations) instead of a tree per core; each worker does the iterations a
+    tree would, so the budget per core is unchanged."""
+    return os.environ.get("MCTS_SHARED", "0") == "1"
+
+
+_shared = {"rngs": None}
+
+
+def _fresh_forest(seed, shared=None):
+    """shared: this seat's choice (None: shared_on()). A forest per shape is kept, so seats of both kinds in one
+    process allocate once each; _forest["trees"] is the last one handed out."""
+    shared = shared_on() if shared is None else shared
+    trees, capacity = (1, CAPACITY * threads()) if shared else (threads(), CAPACITY)
+    kept = _forest.setdefault("shapes", {})
+    forest = kept.get((trees, capacity))
+    if forest is None:
+        forest = kept[(trees, capacity)] = new_forest(trees, capacity, seed)
     else:
         clear_forest(forest, seed)
+    _forest["trees"] = forest
+    if shared:
+        workers = threads()
+        _shared["rngs"] = np.array([[tree_seed(seed, w)] for w in range(workers)], np.uint64)
     return forest
 
 
 def sync_on():
     return os.environ.get("MCTS_SYNC", "0") == "1"
+
+
+def merge_parts():
+    """MCTS_MERGE=K (pinned iterations): the search in K parts, the trees merged into one after each
+    (optimized.nb_merge_forest; 21 Nov, Tiago: deeper trees than root parallelism). 0 or 1: off."""
+    value = os.environ.get("MCTS_MERGE")
+    return int(value) if value else 0
+
+
+def merge_scaled():
+    """MCTS_MERGE_SCALED=1: each tree continues from its 1/trees share of the merge (optimized.nb_merge_forest)."""
+    return os.environ.get("MCTS_MERGE_SCALED", "0") == "1"
+
+
+_merge = {}
+
+
+def _merge_scratch():
+    if _merge.get("capacity") != CAPACITY:
+        _merge.update(capacity=CAPACITY, scratch=merge_scratch(CAPACITY))
+    return _merge["scratch"]
 
 
 def reuse_on():
@@ -301,9 +376,11 @@ def _probe(start):
     weekly run: once sealed off, where a move costs about a millisecond and nothing can change our rank, each move
     takes PROBE_STEP_S longer per game this process has already seen (at most PROBE_CAP_S). The staff publish every
     team's mean move time per game: ours on the sealed moves then reads 1 ms in every game if each game is a new
-    process, and about 1, 100, 200, 300 ms over a run's four games if the process lives on. MCTS_PROBE=0: off."""
+    process, and about 1, 100, 200, 300 ms over a run's four games if the process lives on. Answered: 100 ms in
+    game 1 and 300 ms in games 2-4 in every run of 16-21 Nov, so one process plays all four; off unless MCTS_PROBE=1
+    (each sealed-off move cost the staff's run 0.3 s)."""
     wait = min(PROBE_STEP_S * (_games["seen"] - 1), PROBE_CAP_S) - (time.perf_counter() - start)
-    if wait > 0 and os.environ.get("MCTS_PROBE", "1") != "0":
+    if wait > 0 and os.environ.get("MCTS_PROBE", "0") == "1":
         time.sleep(wait)
 
 
@@ -495,7 +572,7 @@ def value_net(net_variable):
 
 
 def _search(tree, b, heads, heading, alive, iterations, with_net, with_value=None, how_straight=None, prev=None,
-            how_history=None, hist=None, shift=None, options=None):
+            how_history=None, hist=None, shift=None, options=None, with_student=None, fovea=None, shared=None):
     """One call of the search with this entry's options. The value, the straight table and the history table are
     passed only when on, the options (knobs) always: Numba compiles a variant per set of arguments given, and
     _warm_up compiles these, so the two leaves share one and a seat on the life leaf compiles nothing in a game."""
@@ -513,6 +590,14 @@ def _search(tree, b, heads, heading, alive, iterations, with_net, with_value=Non
             extra["shift"] = shift
     elif how_straight is not None:
         extra["straight"], extra["prev"] = how_straight, prev
+    if with_student is not None:
+        extra["student"] = with_student                 # agents.mcts.student (experiments/2026-11-17-student)
+    if fovea is not None:
+        extra["fovea"] = fovea                          # the foveated MLP's priors at every node (fovea_root)
+    if (shared_on() if shared is None else shared):
+        shared_search_net(tuple(x[0] for x in tree), _shared["rngs"], b, heads, heading, alive, 0,
+                          iterations, *with_net, **options, **extra)
+        return
     search_net(tree, b, heads, heading, alive, 0, iterations, *with_net, **options, **extra)
 
 
@@ -550,6 +635,18 @@ def warm(with_net):
     return tree, b, heads, heading, alive
 
 
+def warm_shared():
+    """The shared search's variants compiled (plain and with the opponent table, as _search passes them) and its
+    tree allocated, for a seat that searches one tree (MCTS_SHARED, or _play(shared=True))."""
+    tree, b, heads, heading, alive = warm(True)
+    view = tuple(x[0] for x in new_forest(1, 64, 0))
+    rngs = np.ones((2, 1), np.uint64)
+    shared_search_net(view, rngs, b, heads, heading, alive, 0, 4, _no_weights(), 1, 1.0, 1, **KNOBS_OFF)
+    shared_search_net(view, rngs, b, heads, heading, alive, 0, 4, _no_weights(), 1, 1.0, 1,
+                      straight=straight_table(0.5), prev=np.zeros(2, np.int32), **KNOBS_OFF)
+    _fresh_forest(0, True)
+
+
 def _warm_up():
     """Compile (or load the cache) now, at import, never inside play(): everything the agent as configured can
     call during a game. The other search variant and the alone policy (no opponent alive, so the game is over)
@@ -575,12 +672,16 @@ def _warm_up():
     if any(k.startswith("MCTS_VALUE") and v for k, v in os.environ.items()):
         from agents.mcts.value import no_value
         search_net(tree, b, heads, heading, alive, 0, 4, _no_weights(), 1, 1.0, 1, no_value(), **KNOBS_OFF)
+        search_net(tree, b, heads, heading, alive, 0, 4, _no_weights(), 1, 1.0, 1, no_value(),   # with the table
+                   straight_table(0.5), np.zeros(2, np.int32), **KNOBS_OFF)
         learned_value(b, heads, alive, 0, 2, no_value())     # play() times one leaf with it before searching
     best_move(tree)
     reroot(tree, int(best_move(tree)))
     sync_roots(tree)
     clear_forest(tree, 2)
-    _forest["trees"] = new_forest(threads(), CAPACITY, 0)
+    _forest["trees"] = _forest.setdefault("shapes", {})[(threads(), CAPACITY)] = new_forest(threads(), CAPACITY, 0)
+    if shared_on():
+        warm_shared()
     endgame_move(b, heads, heading, alive, 0)
     leaf_value(b, heads, alive, alive, 0, 2)
     life_value(b, heads, alive, alive, 0, 2)                 # play() times one leaf with it on MCTS_LEAF=life
@@ -617,12 +718,24 @@ def play_d(board, position, opponent_heads):
     return _play(board, position, opponent_heads, "MCTS_NET_D")
 
 
-def _play(board, position, opponent_heads, net_variable):
+def _play(board, position, opponent_heads, net_variable, student=None, root_prior=None, node_prior=None, shared=None,
+          weights=None):
+    """student: an object with observe(b, heads, heading) (every call), root(b, heads, heading, alive) (the search's
+    student tuple, or None for the usual leaf) and charge (seconds taken off the budget: its own work outside the
+    search; experiments/2026-11-17-student/agent.py). root_prior: (fovea_root weights (fovea_root.load), strength k):
+    the fresh root's priors become the net's and the foveated MLP's blended, fovea_root.blend (k 0: the net's, 1: the
+    MLP's, > 1: the MLP's sharpened; experiments/2026-11-20-root-prior). node_prior: fovea_root weights whose MLP gives
+    our priors at every node of the search instead of the net (optimized.nb_fovea_prior; the root's included). shared:
+    this seat's tree is one tree for every worker (True) or a forest (False); None follows MCTS_SHARED (shared_on).
+    weights: a net file (load_net) whose weights and crop replace the entry's net's everywhere it is used, its puct,
+    opponent radius and every other setting of the entry kept (a candidate net in one seat)."""
     start = time.perf_counter()
-    deadline = start + budget()
+    deadline = start + budget() - (student.charge if student is not None else 0.0)
     b, heads, heading, alive = from_protocol(board, position, opponent_heads)
     if int(np.count_nonzero(b)) <= len(heads):
         _games["seen"] += 1
+    if student is not None:
+        student.observe(b, heads, heading)
     if not opponent_heads:
         _reuse["tree"] = None
         return move_name(int(policy(b, heads, heading, alive, 0, 0.0)))   # alone: the first free move
@@ -633,8 +746,13 @@ def _play(board, position, opponent_heads, net_variable):
         return move_name(end)                                             # sealed off: fill, no search
     tree = _continued_tree(b, heads, heading)
     if tree is None:
-        tree = _fresh_forest(_seed(heads, b))
+        tree = _fresh_forest(_seed(heads, b), shared)
     with_net = net(net_variable)
+    if weights is not None and with_net is not None:
+        if weights not in _nets:
+            crop, w = load_net(weights)
+            _nets[weights] = (w, crop)                   # net()'s order
+        with_net = _nets[weights] + tuple(with_net[2:])
     options = knobs(seat_of(net_variable))
     leaf_kind = options["leaf"]
     with_value = value_net(net_variable)
@@ -649,6 +767,9 @@ def _play(board, position, opponent_heads, net_variable):
                                              carry(net_variable), prev_known(net_variable))
     if with_value is not None and with_net is None:
         raise ValueError(f"{net_variable.replace('MCTS_NET', 'MCTS_VALUE')} needs a net in {net_variable}")
+    with_student = student.root(b, heads, heading, alive) if student is not None else None
+    if with_student is not None and with_net is None:
+        raise ValueError(f"the student needs a net in {net_variable}")
     cut = root_cut(net_variable)
     if cut is not None and with_net is not None and tree[3][0, 0] == 1:   # a fresh root: preset its priors
         from agents.mcts.optimized import nb_net_input, nb_net_policy
@@ -656,20 +777,42 @@ def _play(board, position, opponent_heads, net_variable):
         weights, crop = with_net[0], with_net[1]
         p = nb_net_policy(weights, nb_net_input(b, heads, heading, alive, 0, crop))
         tree[5][:, 0, :] = root_cut_priors(b, heads, heading, alive, 0, p, CUT_RATIO, cut)
-    pinned = pinned_iterations()
+    if root_prior is not None and with_net is not None and tree[3][0, 0] == 1:   # a fresh root: the MLP's priors
+        from agents.mcts import fovea_root
+        from agents.mcts.optimized import nb_net_input
+        from agents.mcts.optimized import nb_net_policy
+        prior_weights, k = root_prior
+        x = fovea_root.inputs(b, heads, heading, alive, 0, nb_net_input(b, heads, heading, alive, 0, fovea_root.CROP))
+        p_net = nb_net_policy(with_net[0], nb_net_input(b, heads, heading, alive, 0, with_net[1]))
+        tree[5][:, 0, :] = fovea_root.blend(p_net, fovea_root.policy(prior_weights, x), k)
+    fovea = None
+    if node_prior is not None and with_net is not None:
+        from agents.mcts import fovea_root
+        fovea = fovea_root.search_args(node_prior, b, heads, heading, alive, 0)
+    pinned = pinned_iterations(b, heads, alive)
     if pinned:
         total = max(pinned, MIN_ITERATIONS)
-        parts = SYNC_CHECKPOINTS if sync_on() else 1
+        merges = merge_parts()
+        parts = merges if merges > 1 else (SYNC_CHECKPOINTS if sync_on() else 1)
+        scratch = _merge_scratch() if merges > 1 else None
+        if scratch is not None:
+            scratch[4][0] = 0                   # no base yet: a fresh move's trees hold nothing shared
         for k in range(parts):                  # a search in parts equals the whole (tested)
             _search(tree, b, heads, heading, alive, total * (k + 1) // parts - total * k // parts, with_net,
-                    with_value, how_straight, prev, how_history, hist, shift, options)
-            if k < parts - 1:
+                    with_value, how_straight, prev, how_history, hist, shift, options, with_student=with_student, fovea=fovea, shared=shared)
+            if scratch is not None:
+                merge_forest(tree, *scratch, merge_scaled())   # the last part too: the move is chosen from the merged tree
+            elif k < parts - 1:
                 sync_roots(tree)
         chosen = int(best_move(tree))
         _remember(tree, b, heads, heading, chosen)
         return move_name(chosen)
     first = time.perf_counter()
-    if with_value is not None:
+    if with_student is not None:
+        from agents.mcts.student import student_value
+        student_value(b, with_student[0], heads, heading, alive, 0, int(alive.sum()), with_student[1],
+                      with_student[2], with_student[3:])
+    elif with_value is not None:
         learned_value(b, heads, alive, 0, int(alive.sum()), with_value)
     else:
         (life_value if leaf_kind == LEAF_LIFE else leaf_value)(b, heads, alive, alive, 0, int(alive.sum()))
@@ -678,7 +821,7 @@ def _play(board, position, opponent_heads, net_variable):
                                                     # first chunks were all deaths once overshot by 650 ms
     first = time.perf_counter()
     _search(tree, b, heads, heading, alive, MIN_ITERATIONS, with_net, with_value, how_straight, prev,
-            how_history, hist, shift, options)
+            how_history, hist, shift, options, with_student=with_student, fovea=fovea, shared=shared)
     done = MIN_ITERATIONS
     now = time.perf_counter()
     latest = (now - first) / MIN_ITERATIONS         # seconds per iteration; timed without the setup,
@@ -688,7 +831,7 @@ def _play(board, position, opponent_heads, net_variable):
         if chunk < 1 or now + 2 * rate * chunk > deadline:
             break
         _search(tree, b, heads, heading, alive, chunk, with_net, with_value, how_straight, prev,
-                how_history, hist, shift, options)
+                how_history, hist, shift, options, with_student=with_student, fovea=fovea, shared=shared)
         if sync_on():
             sync_roots(tree)
         done += chunk

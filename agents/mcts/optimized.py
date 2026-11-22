@@ -5,11 +5,12 @@ import math
 import numpy as np
 
 from tron.encoding import DC, DR, TURN
-from tron.optimized._jit import njit, prange
+from tron.optimized._jit import atomic_add, atomic_cas, njit, prange
 from tron.optimized.features import CHANNELS, _neighbour, nb_rider_window, nb_territory
 from tron.optimized.fill import nb_fill_move, nb_isolated
 from tron.optimized.rules import nb_step
 from agents.mcts.value import learned_value
+from agents.mcts.student import student_value
 
 from agents.mcts.standard import LEAF_LIFE, LEAF_TERRITORY, LIFE_BASE, LIFE_OWNED
 
@@ -348,6 +349,29 @@ def nb_select_puct(child, visits, value, prior, node, puct):
 
 
 @njit
+def nb_select_puct_shared(child, visits, value, prior, node, puct):
+    """nb_select_puct in a tree that other workers search at the same time (nb_shared_search_net): a worker adds its
+    visit to every node on its way down and the value only on its way back, so a node another worker is inside counts
+    as visited and lost (value 0) until it backs up, and the workers spread out. The parent's count leaves out this
+    worker's own visit, so one worker selects exactly as nb_select_puct; others' in-flight visits lower the fpu."""
+    parent = visits[node] - 1
+    fpu = value[node] / parent if parent > 0 else 0.5
+    root_n = math.sqrt(max(1, parent))
+    best, best_score = 0, -math.inf
+    for a in range(3):
+        c = child[node, a]
+        if c < 0:
+            q, n = fpu, 0
+        else:
+            n = visits[c]
+            q = value[c] / n if n > 0 else fpu
+        score = q + puct * np.float64(prior[node, a]) * root_n / (1 + n)
+        if score > best_score:
+            best, best_score = a, score
+    return best
+
+
+@njit
 def nb_death_value(alive, death, start_alive, me, turn, n0):
     better, tied = 0, 0
     for i in range(alive.shape[0]):
@@ -510,22 +534,43 @@ def nb_search(tree, board, heads, heading, alive, me, iterations, leaf=LEAF_TERR
                   None, None, leaf, hostile_k, hostile_p, rollout)
 
 
+@njit(inline="always")
+def _record_heads(hd, al, n, filled, n_filled):
+    """After a step, the cells the living riders entered (each fills its new head cell); n_filled past the buffer
+    when it is full (the leaf then scans the board instead)."""
+    for i in range(al.shape[0]):
+        if al[i]:
+            if n_filled < filled.shape[0]:
+                filled[n_filled] = hd[i, 0] * n + hd[i, 1]
+            n_filled += 1
+    return n_filled
+
+
 @njit
 def nb_search_net(tree, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0, value_net=None,
                   straight=None, prev=None, ladder=None, hist=None, shift=None, leaf=LEAF_TERRITORY, hostile_k=0,
-                  hostile_p=0.0, rollout=0):
+                  hostile_p=0.0, rollout=0, student=None, fovea=None, shared=False):
     """value_net (agents.mcts.value.load_value): leaves scored by the learned value instead of nb_leaf_value.
+    shared: this call is one worker of nb_shared_search_net on a tree other workers search at the same time: visits
+    added on the way down, values on the way back (the in-flight visits are the virtual loss), selection by
+    nb_select_puct_shared, new nodes by an atomic count and a compare-and-swap on the child, every update atomic; the
+    iterations counted once at the end. Off (every other caller), the code compiles as before.
+    fovea (agents.mcts.fovea_root.search_args): our priors at every node from the foveated MLP (nb_fovea_prior)
+    instead of the net (experiments/2026-11-20-root-prior).
     Without one, leaf picks it as in standard.search_net: nb_leaf_value (LEAF_TERRITORY) or nb_life_value (LEAF_LIFE).
-    hostile_k, hostile_p and rollout as in standard.search_net."""
+    hostile_k, hostile_p and rollout as in standard.search_net. student (root board, frame place, first-layer base,
+    then the weights' arrays, one flat tuple: a parallel search takes no nested tuple; agents.mcts.student): leaves
+    scored by the student instead of any of these."""
     child, visits, value, meta, rng, prior = tree
     capacity = child.shape[0]
+    flat = child.reshape(capacity * 3)                  # the child slots, for the compare-and-swap
     R = alive.shape[0]
     n0 = int(alive.sum())
     b, hd, hg = board.copy(), heads.copy(), heading.copy()
     al = alive.copy()
     death = np.full(R, -1, np.int32)
     moves = np.zeros(R, np.int32)
-    path = np.zeros(capacity + 1, np.int64)
+    path = np.zeros(min(capacity + 1, board.size + 1), np.int64)   # each node one more move of ours: one cell
     chosen = np.zeros(R, np.bool_)
     radius = opponents
     if opponents < 0:
@@ -546,6 +591,7 @@ def nb_search_net(tree, board, heads, heading, alive, me, iterations, weights, c
         hostile = nb_nearest_reachable(board, heads, alive, me, hostile_k)
         hp = hostile_p
     modelled = opponents != 0 or straight is not None or ladder is not None
+    filled = np.zeros(4096, np.int32)               # the cells filled below the root this iteration (the student's)
     for _ in range(iterations):
         b[:] = board
         hd[:] = heads
@@ -554,34 +600,55 @@ def nb_search_net(tree, board, heads, heading, alive, me, iterations, weights, c
         death[:] = -1
         pv[:] = root_prev
         hs[:] = root_hist
+        n_filled = 0
         turn, node, length = 0, 0, 1
         path[0] = 0
+        if shared:
+            atomic_add(visits, 0, 1)
         v = 0.0
         while True:
             if puct > 0:
-                if prior[node, 0] < 0:
-                    p = nb_net_policy(weights, nb_net_input(b, hd, hg, al, me, crop))
+                if prior[node, 0] < 0 or prior[node, 1] < 0 or prior[node, 2] < 0:   # unset, or another worker
+                                                                                     # is still writing the row
+                    if fovea is None:
+                        p = nb_net_policy(weights, nb_net_input(b, hd, hg, al, me, crop))
+                    else:
+                        p = nb_fovea_prior(fovea, b, hd, hg, al, me)
                     prior[node] = p
-                a = nb_select_puct(child, visits, value, prior, node, puct)
+                if shared:
+                    a = nb_select_puct_shared(child, visits, value, prior, node, puct)
+                else:
+                    a = nb_select_puct(child, visits, value, prior, node, puct)
             else:
                 a = nb_select(child, visits, value, node)
             nb_simulated_opponents(b, hd, hg, al, me, rng, moves, weights, crop, radius, chosen, straight, pv, ladder, hs,
                                    shift, hostile, hp, modelled)
             moves[me] = a
             turn = nb_step(b, hd, hg, al, death, turn, moves)
+            if student is not None:
+                n_filled = _record_heads(hd, al, b.shape[0], filled, n_filled)
             for i in range(R):
                 pv[i] = 0 if moves[i] == 0 else 1
                 nb_history_step(hs, i, moves[i])
             nxt = child[node, a]
             leaf_node = nxt < 0
-            if leaf_node and meta[NODES] < capacity:
-                nxt = meta[NODES]
-                meta[NODES] += 1
-                child[node, a] = nxt
+            if not shared:
+                if leaf_node and meta[NODES] < capacity:
+                    nxt = meta[NODES]
+                    meta[NODES] += 1
+                    child[node, a] = nxt
+            elif leaf_node:
+                slot = atomic_add(meta, NODES, 1)
+                if slot < capacity:
+                    held = atomic_cas(flat, node * 3 + a, -1, slot)
+                    nxt = slot if held == -1 else held          # another worker expanded it first: its node (the
+                                                                # slot taken stays empty)
             if nxt >= 0:
                 node = nxt
                 path[length] = node
                 length += 1
+                if shared:
+                    atomic_add(visits, node, 1)
             if not al[me]:
                 v = nb_death_value(al, death, alive, me, turn, n0)
                 break
@@ -595,6 +662,8 @@ def nb_search_net(tree, board, heads, heading, alive, me, iterations, weights, c
                                            ladder, hs, shift, hostile, hp, modelled)
                     moves[me] = nb_rollout_move(b, hd, hg, me, nb_uniform(rng))
                     turn = nb_step(b, hd, hg, al, death, turn, moves)
+                    if student is not None:
+                        n_filled = _record_heads(hd, al, b.shape[0], filled, n_filled)
                     for i in range(R):
                         pv[i] = 0 if moves[i] == 0 else 1
                         nb_history_step(hs, i, moves[i])
@@ -607,17 +676,29 @@ def nb_search_net(tree, board, heads, heading, alive, me, iterations, weights, c
                         ended = True
                         break
                 if not ended:
-                    if value_net is not None:
+                    if student is not None:
+                        if n_filled < filled.shape[0]:
+                            v = student_value(b, student[0], hd, hg, al, me, n0, student[1], student[2], student[3:],
+                                              filled, n_filled)
+                        else:                                   # more cells than recorded: the full scan
+                            v = student_value(b, student[0], hd, hg, al, me, n0, student[1], student[2], student[3:])
+                    elif value_net is not None:
                         v = learned_value(b, hd, al, me, n0, value_net)
                     elif leaf == LEAF_LIFE:
                         v = nb_life_value(b, hd, al, alive, me, n0)
                     else:
                         v = nb_leaf_value(b, hd, al, alive, me, n0)
                 break
-        for k in range(length):
-            visits[path[k]] += 1
-            value[path[k]] += v
-        meta[ITERATIONS] += 1
+        if shared:
+            for k in range(length):
+                atomic_add(value, path[k], v)
+        else:
+            for k in range(length):
+                visits[path[k]] += 1
+                value[path[k]] += v
+            meta[ITERATIONS] += 1
+    if shared:
+        atomic_add(meta, ITERATIONS, iterations)
 
 
 @njit
@@ -713,15 +794,31 @@ def nb_forest_search(forest, board, heads, heading, alive, me, iterations, leaf=
                          None, None, None, None, leaf, hostile_k, hostile_p, rollout)
 
 
-@njit(parallel=True)
+@njit(parallel=True, nogil=True)        # nogil: a Python thread (the student's context) runs during the search
 def nb_forest_search_net(forest, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0,
                          value_net=None, straight=None, prev=None, ladder=None, hist=None, shift=None, leaf=LEAF_TERRITORY,
-                         hostile_k=0, hostile_p=0.0, rollout=0):
+                         hostile_k=0, hostile_p=0.0, rollout=0, student=None, fovea=None):
     child, visits, value, meta, rng, prior = forest
     for p in prange(child.shape[0]):
         nb_search_net((child[p], visits[p], value[p], meta[p], rng[p], prior[p]), board, heads, heading, alive,
                       me, iterations, weights, crop, puct, opponents, value_net, straight, prev, ladder, hist, shift,
-                      leaf, hostile_k, hostile_p, rollout)
+                      leaf, hostile_k, hostile_p, rollout, student, fovea)
+
+
+@njit(parallel=True, nogil=True)
+def nb_shared_search_net(tree, rngs, board, heads, heading, alive, me, iterations, weights, crop, puct,
+                         opponents=0, value_net=None, straight=None, prev=None, ladder=None, hist=None, shift=None,
+                         leaf=LEAF_TERRITORY, hostile_k=0, hostile_p=0.0, rollout=0, student=None, fovea=None):
+    """One tree searched by rngs.shape[0] workers at once (21 Nov, Tiago: the depth of one tree with every core's
+    iterations), each doing `iterations` (as each tree of nb_forest_search_net) with its own random stream. A node
+    count past the capacity (slots claimed after it filled) is set back to it."""
+    child, visits, value, meta, _, prior = tree
+    for w in prange(rngs.shape[0]):
+        nb_search_net((child, visits, value, meta, rngs[w], prior), board, heads, heading, alive, me, iterations,
+                      weights, crop, puct, opponents, value_net, straight, prev, ladder, hist, shift, leaf, hostile_k,
+                      hostile_p, rollout, student, fovea, True)
+    if meta[NODES] > child.shape[0]:
+        meta[NODES] = child.shape[0]
 
 
 @njit
@@ -855,3 +952,177 @@ def _affine(x, w, b):
             for j in range(m):
                 out[j] += xk * w[k, j]
     return out
+
+
+FOVEA_WINDOW = 3 * 15 * 15 + 1       # the 15x15 window (nb_net_input's channels) and the alive count
+FOVEA_HEADS = 8
+
+
+@njit
+def nb_fovea_prior(fovea, board, heads, heading, alive, me):
+    """The foveated MLP's move probabilities at a node (agents.mcts.fovea_root's net): the window and the 8 nearest
+    heads from the node, the exterior (4x4-block fullness beyond radius 7) counted on the node's board in the ROOT's
+    frame (the net was trained with that offset). fovea = fovea_root.search_args(): the weights, each board cell's
+    exterior block in the root's frame (-1: none), 1 / cells per block, the root's rounded exterior, and the first
+    layer's sums at the root (bias + exterior); a node adds only the blocks that changed."""
+    w0, b0, w1, b1, wp, bp, cellband, inv_count, coarse_root, h_root = fovea
+    n = board.shape[0]
+    nc = coarse_root.shape[0]
+    h = h_root.copy()
+    x = nb_net_input(board, heads, heading, alive, me, 15)
+    for k in range(FOVEA_WINDOW):
+        xk = x[k]
+        if xk != 0.0:
+            for j in range(h.shape[0]):
+                h[j] += xk * w0[k, j]
+    cnt = np.zeros(nc, np.float32)
+    flat = board.ravel()
+    for cell in range(n * n):
+        if flat[cell] != 0:
+            c = cellband[cell]
+            if c >= 0:
+                cnt[c] += 1
+    for c in range(nc):
+        d = np.float32(np.rint(cnt[c] * inv_count[c] * np.float32(255))) / np.float32(255) - coarse_root[c]
+        if d != 0.0:
+            row = FOVEA_WINDOW + c
+            for j in range(h.shape[0]):
+                h[j] += d * w0[row, j]
+    r0, c0, h0 = heads[me, 0], heads[me, 1], heading[me]
+    right = (h0 + 1) % 4
+    R = alive.shape[0]
+    dist = np.full(R, 1 << 30, np.int64)
+    fo = np.zeros(R, np.int64)
+    so = np.zeros(R, np.int64)
+    for j in range(R):
+        if alive[j] and j != me:
+            dr = (heads[j, 0] - r0 + n // 2) % n - n // 2
+            dc = (heads[j, 1] - c0 + n // 2) % n - n // 2
+            fo[j] = dr * DR[h0] + dc * DC[h0]
+            so[j] = dr * DR[right] + dc * DC[right]
+            dist[j] = abs(fo[j]) + abs(so[j])
+    order = np.argsort(dist, kind="mergesort")
+    base = FOVEA_WINDOW + nc
+    for slot in range(min(FOVEA_HEADS, R)):
+        j = order[slot]
+        if dist[j] >= 1 << 30:
+            break
+        row = base + 8 * slot
+        rel = (heading[j] - h0) % 4
+        for j2 in range(h.shape[0]):
+            h[j2] += (np.float32(fo[j] / 64) * w0[row, j2] + np.float32(so[j] / 64) * w0[row + 1, j2]
+                      + np.float32(dist[j] / 128) * w0[row + 2, j2] + w0[row + 3, j2] + w0[row + 4 + rel, j2])
+    for j in range(h.shape[0]):
+        if h[j] < 0:
+            h[j] = 0
+    h2 = np.maximum(_affine(h, w1, b1), np.float32(0))
+    logits = _affine(h2, wp, bp)
+    p = np.exp(logits - logits.max())
+    p /= p.sum()
+    return p
+
+
+def merge_scratch(capacity):
+    """The arrays nb_merge_forest works in: the last merged tree (the base each tree's gain is measured from; its node
+    count base_n[0], 0 = none yet, as at a fresh move) and the merge being built."""
+    return (np.full((capacity, 3), -1, np.int32), np.zeros(capacity, np.int64), np.zeros(capacity, np.float64),
+            np.full((capacity, 3), -1, np.float32), np.zeros(1, np.int64),
+            np.full((capacity, 3), -1, np.int32), np.zeros(capacity, np.int64), np.zeros(capacity, np.float64),
+            np.full((capacity, 3), -1, np.float32))
+
+
+@njit
+def nb_merge_forest(forest, base_child, base_visits, base_value, base_prior, base_n, out_child, out_visits, out_value,
+                    out_prior, scaled=False):
+    """The forest's trees merged into one that every tree continues from (play.py, MCTS_MERGE): nodes matched by our
+    moves from the root (the trees are open-loop over our moves), breadth first; a node's visits and value are the
+    base's plus every tree's gain since the base (a tree holds the base as it was copied to it), its priors those of
+    the tree that visited it most. Nodes past the capacity are dropped (their parent keeps their visits). scaled: each
+    tree gets a 1/trees share of the merged node (its mean kept, at least one visit), so it explores as a tree of its
+    own size over the shared statistics (21 Nov: with the whole merge every tree piles onto the same leader); the base
+    keeps the whole. Returns the merged node count."""
+    child, visits, value, meta, _, prior = forest
+    trees, capacity = child.shape[0], child.shape[1]
+    bound = 0
+    for t in range(trees):
+        bound += meta[t, NODES]
+    bound = min(bound, capacity)
+    qidx = np.full((bound, trees), -1, np.int64)
+    qb = np.full(bound, -1, np.int64)
+    for t in range(trees):
+        qidx[0, t] = 0
+    qb[0] = 0 if base_n[0] > 0 else -1
+    n, head = 1, 0
+    while head < n:
+        o = head
+        head += 1
+        bi = qb[o]
+        bv = base_visits[bi] if bi >= 0 else 0
+        bw = base_value[bi] if bi >= 0 else 0.0
+        v, w = bv, bw
+        if bi >= 0 and scaled:                          # what the base gave each tree: its share
+            bv_t = max(1, bv // trees) if bv > 0 else 0
+            bw = bw * bv_t / bv if bv > 0 else 0.0
+            bv = bv_t
+        best_t, best_n = -1, -1
+        for t in range(trees):
+            i = qidx[o, t]
+            if i < 0:
+                continue
+            v += visits[t, i] - bv if bi >= 0 else visits[t, i]
+            w += value[t, i] - bw if bi >= 0 else value[t, i]
+            if prior[t, i, 0] >= 0 and visits[t, i] > best_n:
+                best_t, best_n = t, visits[t, i]
+        out_visits[o] = v
+        out_value[o] = w
+        for a in range(3):
+            if best_t >= 0:
+                out_prior[o, a] = prior[best_t, qidx[o, best_t], a]
+            elif bi >= 0:
+                out_prior[o, a] = base_prior[bi, a]
+            else:
+                out_prior[o, a] = -1.0
+        for a in range(3):
+            out_child[o, a] = -1
+            present = False
+            for t in range(trees):
+                i = qidx[o, t]
+                if i >= 0 and child[t, i, a] >= 0:
+                    present = True
+                    break
+            if not present or n >= bound:
+                continue
+            for t in range(trees):
+                i = qidx[o, t]
+                qidx[n, t] = child[t, i, a] if i >= 0 else -1
+            qb[n] = base_child[bi, a] if bi >= 0 else -1
+            out_child[o, a] = n
+            n += 1
+    for t in range(trees):
+        old = meta[t, NODES]
+        for k in range(n):
+            for a in range(3):
+                child[t, k, a] = out_child[k, a]
+                prior[t, k, a] = out_prior[k, a]
+            if scaled and out_visits[k] > 0:
+                share = max(1, out_visits[k] // trees)
+                visits[t, k] = share
+                value[t, k] = out_value[k] * share / out_visits[k]
+            else:
+                visits[t, k] = out_visits[k]
+                value[t, k] = out_value[k]
+        for k in range(n, old):
+            for a in range(3):
+                child[t, k, a] = -1
+                prior[t, k, a] = -1.0
+            visits[t, k] = 0
+            value[t, k] = 0.0
+        meta[t, NODES] = n
+    for k in range(n):
+        for a in range(3):
+            base_child[k, a] = out_child[k, a]
+            base_prior[k, a] = out_prior[k, a]
+        base_visits[k] = out_visits[k]
+        base_value[k] = out_value[k]
+    base_n[0] = n
+    return n

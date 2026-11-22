@@ -707,10 +707,11 @@ def test_the_previous_move_can_be_forgotten_and_the_submitted_agent_counts(monke
     assert P.count() is None                                             # no table: nothing to move
 
 
-def test_sealed_off_in_a_later_game_of_the_same_process_each_move_takes_a_step_longer(monkeypatch):
+def test_with_the_probe_on_a_sealed_off_move_in_a_later_game_takes_a_step_longer_and_by_default_none(monkeypatch):
+    """The probe answered (one process plays a run's four games, 16-21 Nov) and is off unless MCTS_PROBE=1."""
     from agents.mcts import play as P
     monkeypatch.setenv("MCTS_ITERATIONS", "20")
-    monkeypatch.delenv("MCTS_PROBE", raising=False)
+    monkeypatch.setenv("MCTS_PROBE", "1")
     slept = []
     monkeypatch.setattr(P.time, "sleep", slept.append)
     sealed = np.ones((128, 128), np.uint8)
@@ -726,7 +727,11 @@ def test_sealed_off_in_a_later_game_of_the_same_process_each_move_takes_a_step_l
         waits = slept[before:]
         want = min(0.1 * (game - 1), 0.3)
         assert (waits == []) if game == 1 else (len(waits) == 1 and want - 0.05 < waits[0] <= want)
-    monkeypatch.setenv("MCTS_PROBE", "0")
-    before = len(slept)
-    P.play(sealed, (45, 45, "north"), [(95, 95, "south")])
-    assert len(slept) == before
+    for off in ("0", None):
+        if off is None:
+            monkeypatch.delenv("MCTS_PROBE")
+        else:
+            monkeypatch.setenv("MCTS_PROBE", off)
+        before = len(slept)
+        P.play(sealed, (45, 45, "north"), [(95, 95, "south")])
+        assert len(slept) == before

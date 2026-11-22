@@ -14,7 +14,9 @@ from pathlib import Path
 
 import numba
 from numba import njit as _njit
-from numba import prange
+from numba import prange, types
+from numba.core import cgutils
+from numba.extending import intrinsic
 
 
 def _root():
@@ -65,4 +67,34 @@ def njit(*args, **kwargs):
     return _njit(*args, **kwargs)
 
 
-__all__ = ["njit", "prange", "cache_dir", "cache_folder"]
+def _element(context, builder, aryty, ary, index):
+    return cgutils.get_item_pointer(context, builder, aryty, context.make_array(aryty)(context, builder, ary), [index])
+
+
+# Atomics for compiled code that several workers of a parallel loop share (agents/mcts shared tree, 21 Nov): LLVM's
+# own instructions, which Numba does not name; sequentially consistent. 1-D arrays, an integer index.
+@intrinsic
+def atomic_add(typingctx, arr, index, value):
+    """arr[index] += value, atomically (integer or float array); the value before."""
+    def codegen(context, builder, sig, args):
+        aryty = sig.args[0]
+        ptr = _element(context, builder, aryty, args[0], args[1])
+        v = context.cast(builder, args[2], sig.args[2], aryty.dtype)
+        op = "fadd" if isinstance(aryty.dtype, types.Float) else "add"
+        return builder.atomic_rmw(op, ptr, v, "seq_cst")
+    return arr.dtype(arr, index, value), codegen
+
+
+@intrinsic
+def atomic_cas(typingctx, arr, index, expected, new):
+    """arr[index] = new if it holds expected, atomically (integer array); the value before (expected: swapped)."""
+    def codegen(context, builder, sig, args):
+        aryty = sig.args[0]
+        ptr = _element(context, builder, aryty, args[0], args[1])
+        e = context.cast(builder, args[2], sig.args[2], aryty.dtype)
+        n = context.cast(builder, args[3], sig.args[3], aryty.dtype)
+        return builder.extract_value(builder.cmpxchg(ptr, e, n, "seq_cst", "seq_cst"), 0)
+    return arr.dtype(arr, index, expected, new), codegen
+
+
+__all__ = ["njit", "prange", "cache_dir", "cache_folder", "atomic_add", "atomic_cas"]

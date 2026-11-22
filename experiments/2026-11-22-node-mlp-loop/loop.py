@@ -43,6 +43,7 @@ DEFAULTS = {
     "base_split": str(Path.home() / "lab-iacd-data/varied/split_loop340"),
     "base_feat": str(Path.home() / "lab-iacd-data/fovea/data_u4_drift_k8s"), "base_games": 340,
     "fovea_dir": str(Path.home() / "lab-iacd-data/fovea"),
+    "base_children": str(Path.home() / "lab-iacd-data/nodeloop/value_check"), "base_children_games": 150,
     "hosts": [{"name": "laptop", "ssh": None, "code": str(REPO), "python": sys.executable, "data": None, "par": 4,
                "cpus": "0,2,4,6"}],
 }
@@ -220,14 +221,34 @@ def generation(root, cfg, state):
         + f" -> {best.stem}")
     # 5b the learned leaf's offline gate: one more seed whose value head learns the search's root value, scored
     # against territory on the base's held-out games (value_gate.py); a PASS is logged for a person to take to games
+    # with the position after each explored move as extra rows (children.py): the base games' are built once
+    # (base_children, its shards and features folders), this generation's here
     vrun = train / "value_s0.json"
     if not vrun.exists():
-        run([sys.executable, str(fv / "fovea_train.py"), str(vrun), "--games", str(len(pool)), "--passes",
-             str(cfg["passes"]), "--parts", "coarse", "heads", "--split", str(split), "--fdir", str(fdir), "--target",
-             "value", "--tau", "0.01", "--value-target", "search", "--seed", "0"],
+        run([sys.executable, str(HERE / "children.py"), str(gen / "child_shards"), str(gen / "child_feat"),
+             *map(str, shard_files), "--workers", str(cfg["hosts"][0]["par"])],
+            env={"PYTHONPATH": str(REPO), "FOVEA_LAYOUT": "u4", "NUMBA_NUM_THREADS": "1"})
+        vsplit = gen / "split_value"
+        vsplit.mkdir(exist_ok=True)
+        kids = []
+        for k in range(1, g + 1):
+            kids += sorted((root / f"gen_{k:03d}" / "child_shards").glob("child_*.npz"))
+        base = Path(cfg["base_children"])
+        kids += sorted((base / "child_shards").glob("child_*.npz"))[:cfg["base_children_games"]]   # the 6 GB GPU
+        for p in [*(base / "child_feat").glob("child_*.npz")] + [
+                f for k in range(1, g + 1) for f in (root / f"gen_{k:03d}" / "child_feat").glob("child_*.npz")]:
+            (fdir / p.name).unlink(missing_ok=True)
+            (fdir / p.name).symlink_to(p)
+        kids = [str(p) for p in kids if not p.name.endswith(".tmp.npz")]
+        (vsplit / "pool.txt").write_text("\n".join(pool + kids) + "\n")
+        (vsplit / "val.txt").write_text((split / "val.txt").read_text())
+        run([sys.executable, str(fv / "fovea_train.py"), str(vrun), "--games", str(len(pool) + len(kids)),
+             "--passes", str(cfg["passes"]), "--parts", "coarse", "heads", "--split", str(vsplit), "--fdir",
+             str(fdir), "--target", "value", "--tau", "0.01", "--value-target", "search", "--seed", "0"],
             env={"PYTHONPATH": str(REPO), "FOVEA_LAYOUT": "u4", "FOVEA_K": "8", "NUMBA_NUM_THREADS": "1"})
     held = Path(cfg["base_split"], "val.txt").read_text().split()
-    vg = subprocess.run([sys.executable, str(HERE / "value_gate.py"), str(vrun.with_suffix(".pt")), *held],
+    vg = subprocess.run([sys.executable, str(HERE / "value_gate.py"), str(vrun.with_suffix(".pt")), *held,
+                         "--positions", "200000", "--gap", "0.08", "--min-visits", "50"],
                         capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(REPO)})
     value_report = [x for x in vg.stdout.splitlines() if x.strip()]
     (gen / "value_gate.txt").write_text(vg.stdout + vg.stderr[-2000:])

@@ -9,9 +9,16 @@ search uses), two ways:
           (the other riders' moves as in the game), scored by each; the share of move pairs whose search values
           differ by more than GAP that each orders as the search does. Paired by position, bootstrap 95% interval.
 
-PASS (the learned leaf goes on to games): ahead of territory on both, with the move-ordering interval above 0.
+Only full searches (kind 2, >= 800 iterations): the base games also hold the weak riders' 25-400, whose values are
+little more than territory. With all of the held-out games' positions, GAP 0.08 and MIN_VISITS 50 (the loop's
+settings) leave ~3,300 positions with pairs clear of the search's own noise (~0.06 sd at 50-500 visits); at 0.02
+most pairs are noise and both leaves sit near a coin flip.
 
-    python value_gate.py MODEL.pt SHARD... [--positions 600]
+PASS (the learned leaf goes on to games): ahead of territory on both, with the move-ordering interval above 0.
+First readings (22 Nov, 340 base games, 20 held out, full searches): root correlation learned 0.63 vs territory
+0.92; move ordering -0.054 [-0.077, -0.030], and with children.py's rows -0.012 [-0.036, +0.012]. Not passed.
+
+    python value_gate.py MODEL.pt SHARD... [--positions 200000 --gap 0.08 --min-visits 50]
 """
 import argparse
 import ast
@@ -76,8 +83,9 @@ def positions(shard, value, budget):
     if "obstacles" in d.files:
         board |= d["obstacles"].astype(board.dtype)
     want = {}
-    for k, (t, i) in enumerate(zip(d["turn"], d["rider"])):
-        if (d["visits"][k] >= MIN_VISITS).sum() >= 2:
+    full = (d["kind"] == 2) & (d["iterations"] >= 800)       # full searches only (the base games also hold the
+    for k, (t, i) in enumerate(zip(d["turn"], d["rider"])):   # weak riders' 25-400: their values are territory's)
+        if full[k] and (d["visits"][k] >= MIN_VISITS).sum() >= 2:
             want.setdefault(int(t), []).append(k)
     out, t = [], 0
     while t < len(moves) and alive.sum() >= 2 and len(out) < budget:
@@ -114,7 +122,11 @@ def main():
     ap.add_argument("model")
     ap.add_argument("shards", nargs="+")
     ap.add_argument("--positions", type=int, default=600)
+    ap.add_argument("--gap", type=float, default=0.02, help="move pairs whose search values differ by more than this")
+    ap.add_argument("--min-visits", type=int, default=30, help="moves the search explored at least this much")
     a = ap.parse_args()
+    global GAP, MIN_VISITS
+    GAP, MIN_VISITS = a.gap, a.min_visits
     value = Value(a.model)
     per = max(1, a.positions // len(a.shards))
     rows = [r for s in a.shards for r in positions(s, value, per)]

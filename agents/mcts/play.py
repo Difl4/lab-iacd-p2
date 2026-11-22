@@ -376,9 +376,11 @@ def _probe(start):
     weekly run: once sealed off, where a move costs about a millisecond and nothing can change our rank, each move
     takes PROBE_STEP_S longer per game this process has already seen (at most PROBE_CAP_S). The staff publish every
     team's mean move time per game: ours on the sealed moves then reads 1 ms in every game if each game is a new
-    process, and about 1, 100, 200, 300 ms over a run's four games if the process lives on. MCTS_PROBE=0: off."""
+    process, and about 1, 100, 200, 300 ms over a run's four games if the process lives on. Answered: 100 ms in
+    game 1 and 300 ms in games 2-4 in every run of 16-21 Nov, so one process plays all four; off unless MCTS_PROBE=1
+    (each sealed-off move cost the staff's run 0.3 s)."""
     wait = min(PROBE_STEP_S * (_games["seen"] - 1), PROBE_CAP_S) - (time.perf_counter() - start)
-    if wait > 0 and os.environ.get("MCTS_PROBE", "1") != "0":
+    if wait > 0 and os.environ.get("MCTS_PROBE", "0") == "1":
         time.sleep(wait)
 
 

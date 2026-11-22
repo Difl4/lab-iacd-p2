@@ -92,12 +92,12 @@ simulado; quem o escolhe:
 - **Contagem levada entre partidas** (`MCTS_CARRY=w`, **desligada**): se o mesmo processo jogar várias partidas,
   cada adversário de uma partida nova começa com `w` decisões às taxas vistas nas anteriores. Só serve se o torneio
   mantiver o processo entre partidas; numa primeira partida não muda nada.
-- **Sonda** (`MCTS_PROBE`, ligada; `MCTS_PROBE=0` desliga): não sabemos se o torneio mantém o processo entre as
-  partidas de uma execução, e é disso que depende levar a contagem. Por isso, depois de isolados (onde uma jogada
-  custa ~1 ms e já nada muda o nosso lugar), cada jogada demora mais 0,1 s por partida que o processo já jogou (no
-  máximo 0,3 s). A equipa docente publica o tempo médio por jogada de cada equipa em cada partida: se cada partida for
-  um processo novo, lê-se ~1 ms nessas jogadas em todas as partidas; se o processo continuar, uma escada de 0, 100,
-  200, 300 ms ao longo das quatro partidas. É para retirar depois de uma execução semanal.
+- **Sonda** (`MCTS_PROBE=1` liga; desligada por omissão desde 22 nov.): não sabíamos se o torneio mantém o processo
+  entre as partidas de uma execução, e é disso que depende levar a contagem. Ligada, depois de isolados (onde uma
+  jogada custa ~1 ms e já nada muda o nosso lugar), cada jogada demora mais 0,1 s por partida que o processo já jogou
+  (no máximo 0,3 s); a equipa docente publica o tempo de cada jogada. Resposta, em todas as execuções de 16 a 21 nov.:
+  ~100 ms na primeira partida e 300 ms nas outras três, ou seja, um só processo joga as quatro. Desligada porque
+  atrasava a execução de todos (0,3 s por jogada isolada, ~20 min numa noite) e levar a contagem não ganhou partidas.
 
 Em partidas emparelhadas a 800 iterações (só variantes nossas e `greedy_space`), mover todos os adversários por uma
 tabela (a das nossas partidas de treino) ficou +1,13 [+0,61; +1,64] lugares à frente da rede a ≤ 7 células

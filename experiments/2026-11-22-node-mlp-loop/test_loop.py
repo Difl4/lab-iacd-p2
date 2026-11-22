@@ -1,0 +1,79 @@
+"""The loop's pieces: the teacher searches as the loop's seat does, a label shard is what fovea.py reads, the gate
+counts places gained per game."""
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import numpy as np
+
+HERE = Path(__file__).resolve().parent
+REPO = HERE.parents[1]
+sys.path[:0] = [str(HERE), str(REPO)]
+
+
+def _game(seed=7, turns=40, riders=6):
+    from agents.greedy_space.play import play as greedy
+    from tron.engine import TronGame
+    game = TronGame(n_riders=riders, size=128, seed=seed)
+    rows = []
+    for _ in range(turns):
+        moves = {r.index: greedy(*game.observation(r.index)) for r in game.alive}
+        rows.append("".join({"forward": "F", "left": "L", "right": "R"}[moves[i]] if i in moves else "-"
+                            for i in range(riders)))
+        game.step(moves)
+    return {"seeds": [seed], "moves": [rows]}
+
+
+def test_the_teacher_starts_from_the_sharp_blend_and_puts_the_mlp_below_the_root():
+    import label as L
+    from agents.mcts import fovea_root, sharp
+    from agents.mcts.optimized import nb_net_input, nb_net_policy, nb_search_net, new_tree
+    from agents.mcts.standard import load_net, read_table
+    from tron.encoding import from_game
+    from tron.engine import TronGame
+    board, heads, heading, alive, _ = from_game(TronGame(n_riders=8, size=128, seed=3))
+    net, table, mlp = load_net(str(L.NET)), read_table(str(L.TABLE)), fovea_root.load(str(sharp.WEIGHTS))
+    prev = np.zeros(8, np.int32)
+    tree = new_tree(20000, 5)
+    L.teacher(tree, board, heads, heading, alive, 2, 0, prev, 300, net, table, mlp)
+    crop, w = net
+    x = fovea_root.inputs(board, heads, heading, alive, 2, nb_net_input(board, heads, heading, alive, 2, fovea_root.CROP))
+    want = fovea_root.blend(nb_net_policy(w, nb_net_input(board, heads, heading, alive, 2, crop)),
+                            fovea_root.policy(mlp, x), sharp.K_OPEN)
+    assert np.allclose(tree[5][0], want, atol=1e-6) and tree[1][0] == 300
+    plain = new_tree(20000, 5)
+    plain[5][0] = want
+    nb_search_net(plain, board, heads, heading, alive, 2, 300, w, crop, 1.0, 0, None, table, prev)
+    used = (tree[5][1:50, 0] >= 0) & (plain[5][1:50, 0] >= 0)
+    assert used.any() and not np.allclose(tree[5][1:50][used], plain[5][1:50][used])   # net1 below: other priors
+
+
+def test_a_label_shard_is_what_fovea_reads(tmp_path):
+    import label as L
+    from agents.mcts import sharp
+    g = tmp_path / "g" / "games"
+    g.mkdir(parents=True)
+    (g / "seed_7.json").write_text(json.dumps(_game()))
+    out = tmp_path / "shards"
+    jobs = L.games_of(g / "seed_7.json")
+    os.makedirs(out)
+    n = L.one(*jobs[0], str(out), 4, 40, str(sharp.WEIGHTS))
+    shard = np.load(next(out.glob("*.npz")))
+    assert n == 4 and shard["visits"].shape == (4, 3) and (shard["visits"].sum(1) <= 40).all()
+    assert shard["window"].shape == (4, 3, 31, 31) and "start_heads" in shard.files
+    feat = tmp_path / "feat"
+    env = {**os.environ, "PYTHONPATH": str(REPO), "FOVEA_LAYOUT": "u4", "FOVEA_DRIFT": "10", "WORKERS": "1"}
+    fovea = REPO / "experiments" / "2026-11-13-foveated-mlp" / "fovea" / "fovea.py"
+    subprocess.run([sys.executable, str(fovea), str(feat), *map(str, out.glob("*.npz"))], check=True, env=env)
+    f = np.load(next(feat.glob("*.npz")))
+    assert f["coarse"].shape == (4, 1015) and f["heads"].shape == (4, 64)
+
+
+def test_the_gate_counts_the_currents_place_minus_the_candidates(tmp_path):
+    import loop
+    lineup = ["experiments.2026-11-22-node-mlp-loop.agent:play", "experiments.2026-11-22-node-mlp-loop.agent:play_b"] * 2
+    p = tmp_path / "seed_1.json"
+    p.write_text(json.dumps({"lineup": lineup, "results": [[{"rank": 1}, {"rank": 3}, {"rank": 2}, {"rank": 4}]]}))
+    assert loop.gained([p]) == [2.0]                     # current 3.5, candidate 1.5

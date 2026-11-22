@@ -1,5 +1,5 @@
 """The shared tree against the forest on move quality (21 Nov, Tiago: run it): reference set v2 (each move's value from
-two 51,200-iteration searches; ~/lab-iacd-data/score_v2.py), the current best's search (main's settings + the sharp
+two 51,200-iteration searches; ../2026-11-13-foveated-mlp/score_v2.py), the current best's search (main's settings + the sharp
 opening's root prior, k_at(turn, 1.5, 0.5)) at the tournament budget per tree (MCTS_BUDGET_MODEL, budget_draw) as
 FOREST (TREES trees, root visits summed: play's) and SHARED (one tree, TREES workers of that budget each:
 optimized.nb_shared_search_net), the same seeds for both (paired). Pass (z = 2) and regret as tune_k.py.

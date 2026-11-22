@@ -97,3 +97,12 @@ Sementes: execução 1 9600000+, execução 2 9800000+, execução 3 9700000+, e
 "Mais procura" = `--caps 0.4 800 6400 6400 --caps-trees 4`; as variantes com `--size 64|96`,
 `--obstacles built:almost` e `--obstacles trails --obstacle-games PASTA`.
 - `python report.py` regenera o relatório.
+
+## Mais árvores ou uma mais funda? (revisto a 21 Nov, `depth_vs_parallel.py`)
+
+`choose_split.py` comparou cada divisão (árvores × iterações) com a maioria das suas próprias corridas, o que favorece
+muitas árvores rasas (concordam entre si). Contra uma referência forte (uma árvore de 50 000 iterações guiada pela rede,
+nas 265 posições em que as suas duas corridas concordam; `results/depth_vs_parallel.txt`) a ordem inverte-se: com as
+mesmas iterações, uma árvore escolhe melhor que muitas (1×1600 .939, 2×800 .905, 4×400 .890, 8×200 .858;
+1×1600 − 8×200 = +0,081 [+0,050; +0,114]); 8×1600 fica igual a 1×1600 (−0,003). Daí a árvore partilhada pelos 8
+núcleos (`../2026-11-20-root-prior`).

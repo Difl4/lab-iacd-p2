@@ -296,3 +296,17 @@ reproduzir o defeito do ponto 5.
 
 Em `results/predict_selfplay_open.txt` a secção por equipa acaba num erro (a versão de então pedia a `net1` nessa
 secção mesmo com `--no-net`; já corrigido). As nossas partidas são de uma só "equipa", por isso não se perde nada.
+
+## A tabela precisa de ser refeita? (22 Nov, `table_refit.py`)
+
+A tabela que o agente usa foi ajustada nas partidas do staff de 9 a 12 Nov (16 partidas). Com 44 no arquivo, ajustes
+novos contra ela, nos dias seguintes (decisões das outras equipas antes de isoladas; `results/table_refit.txt`):
+
+| teste | tabela de 9–12 Nov | refeita (até à véspera) | só dias recentes | com a contagem do jogo (20) |
+|---|---|---|---|---|
+| 21 Nov (13 959 decisões) | −0,704 | −0,673 (+0,031) | −0,664 (+0,040) | −0,654 → −0,652 |
+| 20–21 Nov (25 729) | −0,711 | −0,688 (+0,023) | −0,679 (+0,032) | −0,643 → −0,640 |
+
+Sozinha, a tabela refeita prevê claramente melhor, e os dias recentes melhor ainda (as equipas mudam). Mas o agente
+ajusta a tabela a cada adversário durante a partida, e com isso a diferença quase desaparece (+0,002 a +0,003). Não
+foi mudada: o ganho previsto é pequeno e não está testado em partidas.

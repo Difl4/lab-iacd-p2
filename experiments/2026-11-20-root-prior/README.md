@@ -29,7 +29,7 @@ rapidez, e por em posições de referência ser melhor em todas as fases, ainda 
   partilhada, uma rede candidata em vez da net1).
 - `paired_arms.sh`, `paired16.sh`: as partidas emparelhadas (16 lugares, sementes rodadas).
 - `measure_budget.py`, `fit_budget.py`, `budget_*.json`: o orçamento de iterações de 8 núcleos, medido nos dois PCs.
-- `tune_k.py`, `k_labels.py`, `k_fit.py`, `gate.py`: k afinado em posições de referência (procuras de 51 200
+- `tune_k.py`, `k_labels.py`, `k_fit.py`, `gate.py`: k afinado no conjunto de referência (`../2026-11-13-foveated-mlp`: procuras de 51 200
   iterações com a net1; boas para comparar procuras, não para julgar uma rede contra a net1).
 - `measure_merge.py`, `measure_shared.py`, `bench_shared.py`, `tune_shared.py`: juntar árvores, a árvore
   partilhada, a sua rapidez e as suas jogadas.

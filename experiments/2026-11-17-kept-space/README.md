@@ -102,7 +102,53 @@ fechada adormecem o Mac apesar do `caffeinate -i`, e então nenhuma partida cheg
 
 ## Resultados
 
-Por correr.
+**Parada por futilidade às 127 de 200 partidas** (22 nov., sementes 9 600 000–9 600 126, `results/STOP`). A decisão
+de parar foi tomada numa leitura às 100 partidas; as 27 a mais são as que já estavam a meio e as que acabaram entretanto,
+e entram todas abaixo. `python experiments/2026-11-17-kept-space/report.py`:
+
+| variante | lugar médio | contra A | IC 95% |
+|---|---|---|---|
+| B: folha `life` | 7,96 | +0,13 | [−0,70; +0,93] |
+| **A: o agente submetido** | **8,09** | — | |
+| C: o mais próximo hostil (1:0,5) | 8,59 | −0,50 | [−1,33; +0,30] |
+| E: B + C + D + root cut 0,2 | 9,23 | **−1,14** | **[−1,96; −0,30]** |
+| D: rollout de 8 passos | 9,68 | **−1,59** | **[−2,31; −0,89]** |
+
+Nenhuma variante passa a regra. 0 incidentes; a jogada mais lenta, 0,37 s.
+
+O espaço guardado (`stats.py`, medianas por rider; "guardado" = região em que fica isolado / território no turno 200):
+
+| | território no turno 200 | isolado no turno | região | guardado |
+|---|---|---|---|---|
+| A | 762 | 366 | 401 | 0,53 |
+| B `life` | 761 | 336 | 460 | **0,63** |
+| C hostil | 779 | 380 | 364 | 0,53 |
+| D rollout | 670 | 390 | 287 | 0,45 |
+| E tudo | 646 | 373 | 341 | 0,54 |
+
+- **A arena reproduz o problema:** A guarda 0,53 do território do turno 200 (0,56 nas partidas da equipa docente).
+- **O rollout (D) piora, e é o único resultado claro:** regiões mais pequenas (287 contra 401 células) com as mesmas
+  iterações. Hipótese, não medida: a jogada do rollout (`standard.rollout_move`) é fraca, as linhas morrem por acaso e a
+  folha fica pessimista e com mais ruído. O E perde sobretudo por ter o rollout; não diz nada do root cut sozinho.
+- **A folha `life` (B) guarda mais** (0,63 contra 0,53, região +59 células), isola-se 30 turnos mais cedo, e o lugar
+  fica igual: o mesmo padrão de `../2026-11-10-life-leaf`.
+- **O adversário hostil (C) não guarda mais** (0,53): a procura não parece estar a dar o território disputado como
+  seguro por ter adversários demasiado brandos.
+
+**Porque parámos.** Com o ruído destas partidas (erro-padrão da diferença ~0,42 lugares às 127, ~0,33 às 200), passar
+a regra pede uma média final acima de ~+0,65. Para o B, isso obrigava as 73 partidas que faltavam a dar em média
++1,55 ou mais: ~0,5% de probabilidade se o efeito real for o observado (+0,13), ~3% se fosse +0,5. Para o C (−0,50)
+seria ainda menos; D e E já estão claramente abaixo de A. As partidas que faltavam (~2 h 40 de máquina) não podiam mudar
+a decisão. Parar por futilidade não aumenta os falsos positivos da regra: só pode fazer perder uma variante que
+passaria, e aqui essa probabilidade é pequena.
+
+**O A desta arena já não é o agente submetido.** No mesmo dia (22 nov.) o `play.py` da raiz passou a importar o
+`agents.mcts.sharp` (uma só árvore partilhada pelos núcleos e as probabilidades da raiz da MLP foveada,
+`../2026-11-20-root-prior`). A arena compara as variantes com o `agents.mcts.play` de antes; nada aqui diz como se
+comportariam por cima do `sharp`.
+
+**A seguir.** O root cut na raiz nunca jogou sozinho (só no E, ao lado do rollout). No `../2026-11-10-root-veto`
+corrigiu 15–19 de 40 erros confirmados sem falsos alarmes: uma arena A contra `MCTS_ROOT_CUT` sozinho é o próximo teste.
 
 ## Ficheiros
 

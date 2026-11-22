@@ -72,6 +72,26 @@ def data_of(host, root):
     return Path(host.get("data") or root)
 
 
+def remote_path(value, root, host):
+    """A file a seat reads, as that host sees it: under ROOT -> under the host's data folder, under this repository
+    -> under the host's code; anything else (or a local host) unchanged."""
+    if not value or not host.get("ssh"):
+        return value
+    p = Path(value)
+    for base, there in ((Path(root), data_of(host, root)), (REPO, Path(host["code"]))):
+        if p.is_relative_to(base):
+            return str(there / p.relative_to(base))
+    return value
+
+
+def send(value, root, host):
+    """Copy a file under ROOT to the host's data folder (the MLP files the seats read)."""
+    if value and host.get("ssh") and Path(value).is_relative_to(root):
+        there = remote_path(value, root, host)
+        run(["ssh", host["ssh"], f"mkdir -p {shlex.quote(str(Path(there).parent))}"])
+        run(["rsync", "-a", value, f"{host['ssh']}:{there}"])
+
+
 def spread(n, hosts):
     """n games over the hosts in proportion to their parallel games: [(host, first index, count)]."""
     total = sum(h["par"] for h in hosts)
@@ -90,9 +110,12 @@ def games(root, cfg, out_rel, n, first, arms, env, iters):
         if count <= 0:
             continue
         out = data_of(host, root) / out_rel
+        for v in env.values():
+            send(v, root, host)
         vars_ = {"CODE": host["code"], "PY": host["python"], "OUT": str(out), "FIRST": str(first + start),
                  "COUNT": str(count), "PAR": str(host["par"]), "THREADS": "1", "NB_THREADS": "1", "ITERS": str(iters),
-                 "TIMEOUT": "300", "CPUS": host["cpus"], "ARMS": arms, **env}
+                 "TIMEOUT": "300", "CPUS": host["cpus"], "ARMS": arms,
+                 **{k: remote_path(v, root, host) for k, v in env.items()}}
         script = f"{host['code']}/experiments/2026-11-20-root-prior/paired_arms.sh"
         if host.get("ssh"):
             exports = " ".join(f"{k}={shlex.quote(v)}" for k, v in vars_.items())

@@ -77,3 +77,14 @@ def test_the_gate_counts_the_currents_place_minus_the_candidates(tmp_path):
     p = tmp_path / "seed_1.json"
     p.write_text(json.dumps({"lineup": lineup, "results": [[{"rank": 1}, {"rank": 3}, {"rank": 2}, {"rank": 4}]]}))
     assert loop.gained([p]) == [2.0]                     # current 3.5, candidate 1.5
+
+
+def test_a_remote_host_gets_its_own_paths_for_the_files_a_seat_reads(tmp_path):
+    import loop
+    root = tmp_path / "nodeloop"
+    host = {"ssh": "desktop", "code": "/far/code", "data": "/far/data"}
+    assert loop.remote_path(str(root / "gen_002" / "mlp.npz"), root, host) == "/far/data/gen_002/mlp.npz"
+    assert loop.remote_path(str(loop.REPO / "agents/mcts/weights/fovea_u4_drift.npz"), root, host) == \
+        "/far/code/agents/mcts/weights/fovea_u4_drift.npz"
+    assert loop.remote_path("", root, host) == ""
+    assert loop.remote_path(str(root / "x.npz"), root, {"ssh": None, "code": "/far/code"}) == str(root / "x.npz")

@@ -1,6 +1,6 @@
 """Labels for the learned root-prior strength (20-21 Nov, Tiago: a k predicted per move, a continuous number). On
 reference set v2 (600 positions of our games, each move's value from two 51,200-iteration searches;
-~/lab-iacd-data/score_v2.py) main's search with the root priors fovea_root.blend(net1, MLP, k) runs at each k of a
+../2026-11-13-foveated-mlp/score_v2.py) main's search with the root priors fovea_root.blend(net1, MLP, k) runs at each k of a
 grid and each budget (iterations per tree), the same seeds for every k (paired), and the root's visits per move are
 kept; k_fit.py turns them into regret curves over k and fits k(features). The budget is a grid axis because a bigger
 search overrides a prior more easily (Tiago, 20 Nov), so the gate is given the budget as a feature.
@@ -18,7 +18,7 @@ from pathlib import Path
 
 import numpy as np
 
-H = Path(os.path.expanduser("~/lab-iacd-data"))
+H = Path(__file__).resolve().parent.parent / "2026-11-13-foveated-mlp"      # the reference set and its scoring
 sys.path[:0] = [str(H), str(H / "fovea"), str(Path(__file__).resolve().parent)]
 
 import score_v2 as V  # noqa: E402

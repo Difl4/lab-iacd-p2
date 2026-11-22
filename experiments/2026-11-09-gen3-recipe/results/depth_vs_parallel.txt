@@ -1,0 +1,19 @@
+265 of 300 positions with a consistent 50,000-iteration reference
+  1x1600                 agreement 0.939
+  2x800                  agreement 0.905
+  4x400                  agreement 0.890
+  8x200                  agreement 0.858
+  4x800                  agreement 0.905
+  8x400                  agreement 0.886
+  4x1600                 agreement 0.939
+  8x800                  agreement 0.907
+  8x1600                 agreement 0.936
+  1x800 (one tree)       agreement 0.906
+  1x1600 (one tree)      agreement 0.939
+  1x3200 (one tree)      agreement 0.955
+  competition 8x~2900    agreement 0.943
+  1x1600 - 8x200: +0.081 [+0.050, +0.114]
+  1x1600 - 4x400: +0.049 [+0.025, +0.075]
+  1x1600 - 2x800: +0.034 [+0.016, +0.053]
+  8x1600 - 1x1600 (one tree): -0.003 [-0.019, +0.012]
+  1x3200 (one tree) - 8x400: +0.069 [+0.041, +0.099]

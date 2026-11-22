@@ -1,5 +1,5 @@
 """The root prior's strength k tuned offline (20 Nov, Tiago): on reference set v2 (600 positions of our games, each
-move's value from two 51,200-iteration searches; ~/lab-iacd-data/score_v2.py), main's search with the root priors
+move's value from two 51,200-iteration searches; ../2026-11-13-foveated-mlp/score_v2.py), main's search with the root priors
 fovea_root.blend(net1, MLP, k) at a tournament-sized budget (TREES trees x ITERS iterations: 8 cores, 1 s), the same
 seeds for every k (paired); a pick PASSES unless the reference shows it clearly worse (score_v2.judge, z = 2).
 Reported per k: pass rate and regret, all and by phase, with each k's difference to k = 0 (main) over positions.
@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numpy as np
 
-H = Path(os.path.expanduser("~/lab-iacd-data"))
+H = Path(__file__).resolve().parent.parent / "2026-11-13-foveated-mlp"      # the reference set and its scoring
 sys.path[:0] = [str(H), str(H / "fovea")]
 
 import score_v2 as V  # noqa: E402

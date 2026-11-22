@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-H = Path(os.path.expanduser("~/lab-iacd-data"))
+H = Path(__file__).resolve().parent.parent / "2026-11-13-foveated-mlp"      # the reference set and its scoring
 sys.path[:0] = [str(H), str(H / "fovea"), str(Path(__file__).resolve().parent)]
 
 import score_v2 as V  # noqa: E402

@@ -111,3 +111,27 @@ def test_the_value_gate_counts_the_move_pairs_a_leaf_orders_as_the_search():
     assert G.agreement(kids, 1) == 0.5                  # learned: right on the first, wrong on the second
     assert G.agreement(kids, 2) == 0.0                  # territory: wrong on both
     assert G.agreement(kids[:1], 1) is None
+
+
+def test_each_explored_move_gives_the_position_after_it_with_that_moves_value(tmp_path, monkeypatch):
+    import label as L
+    monkeypatch.setenv("FOVEA_LAYOUT", "u4")
+    import children as C
+    from agents.mcts import sharp
+    g = tmp_path / "g" / "games"
+    g.mkdir(parents=True)
+    (g / "seed_7.json").write_text(json.dumps(_game()))
+    shards = tmp_path / "shards"
+    os.makedirs(shards)
+    L.one(*L.games_of(g / "seed_7.json")[0], str(shards), 6, 120, str(sharp.WEIGHTS))
+    src = next(shards.glob("*.npz"))
+    d = np.load(src)
+    monkeypatch.setattr(C, "MIN_VISITS", 10)
+    n = C.one(str(src), str(tmp_path / "cs"), str(tmp_path / "cf"), 100)
+    out = np.load(tmp_path / "cs" / ("child_" + src.name))
+    f = np.load(tmp_path / "cf" / ("child_" + src.name))
+    explored = sorted(float(q) for k in range(len(d["turn"])) if (d["visits"][k] >= 10).sum() >= 2
+                      for q, v in zip(d["q"][k], d["visits"][k]) if v >= 10)
+    assert n > 0 and n <= len(explored) and (out["kind"] == 0).all() and out["visits"].sum() == 0
+    assert all(np.isclose(explored, v, atol=1e-6).any() for v in out["value"])  # each target one explored move's value
+    assert (out["turn"] >= 1).all() and f["coarse"].shape == (n, 1015) and f["heads"].shape == (n, 64)

@@ -1,6 +1,7 @@
 """The submitted agent: the MCTS with net1 (agents.mcts.play) on one tree that every core searches at once
 (play.shared_on), whose fresh roots start from net1's priors blended with the foveated MLP's (agents/mcts/fovea_root.py),
-sharpened in the opening and softened later (experiments/2026-11-20-root-prior).
+sharpened in the opening and softened later, and whose nodes below the root take the MLP's priors
+(experiments/2026-11-20-root-prior).
 """
 import os
 from pathlib import Path
@@ -47,12 +48,13 @@ def k_at(turn, k_open, k_late):
 
 def play(board, position, opponent_heads):
     k = k_at(turn_of(board, opponent_heads), K_OPEN, K_LATE)
-    return P._play(board, position, opponent_heads, "MCTS_NET", root_prior=(weights(), k), shared=True)
+    w = weights()
+    return P._play(board, position, opponent_heads, "MCTS_NET", root_prior=(w, k), node_prior=w, shared=True)
 
 
 def _warm():
-    """The root prior's inputs and the shared search compiled, the weights read and the shared tree allocated at
-    import, never inside play()."""
+    """The root prior's inputs and the shared search (with and without the MLP below the root) compiled, the weights
+    read and the shared tree allocated at import, never inside play()."""
     from agents.mcts.optimized import nb_net_input, nb_net_policy
     b = np.zeros((fovea_root.N, fovea_root.N), np.uint8)
     heads = np.array([[10, 10], [60, 60]], np.int32)
@@ -62,6 +64,13 @@ def _warm():
                                                    nb_net_input(b, heads, heading, alive, 0, fovea_root.CROP)))
     nb_net_policy(P._no_weights(), nb_net_input(b, heads, heading, alive, 0, 1))
     P.warm_shared()
+    args = fovea_root.search_args(weights(), b, heads, heading, alive, 0)   # the MLP below the root, as _search passes it
+    view = tuple(x[0] for x in P.new_forest(1, 64, 0))
+    rngs = np.ones((2, 1), np.uint64)
+    P.shared_search_net(view, rngs, b, heads, heading, alive, 0, 4, P._no_weights(), 1, 1.0, 1, **P.KNOBS_OFF,
+                        fovea=args)
+    P.shared_search_net(view, rngs, b, heads, heading, alive, 0, 4, P._no_weights(), 1, 1.0, 1,
+                        straight=P.straight_table(0.5), prev=np.zeros(2, np.int32), **P.KNOBS_OFF, fovea=args)
 
 
 _warm()

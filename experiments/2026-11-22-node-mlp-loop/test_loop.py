@@ -305,3 +305,25 @@ def test_a_game_given_back_goes_to_the_next_worker_at_once_and_only_its_holder_c
     finally:
         worker.PLAYING.clear()
         server.shutdown()
+
+
+def test_labels_and_children_run_in_worker_processes_under_numbas_openmp_layer(tmp_path):
+    """The desktop's Numba threads with OpenMP, which kills a process forked after it started (23 Nov: generation 2's
+    labels died there); the workers are spawned, not forked."""
+    from agents.mcts import sharp
+    g = tmp_path / "games"
+    g.mkdir()
+    for s in (7, 8):
+        (g / f"seed_{s}.json").write_text(json.dumps(_game(seed=s)))
+    env = {**os.environ, "PYTHONPATH": str(REPO), "NUMBA_THREADING_LAYER": "omp", "NUMBA_NUM_THREADS": "2",
+           "FOVEA_LAYOUT": "u4"}
+    games = [str(g / "seed_7.json"), str(g / "seed_8.json")]
+    done = subprocess.run([sys.executable, str(HERE / "label.py"), str(sharp.WEIGHTS), str(tmp_path / "shards"),
+                           *games, "--per-game", "2", "--iterations", "20", "--workers", "2"],
+                          env=env, capture_output=True, text=True, timeout=900)
+    assert done.returncode == 0, done.stderr[-2000:]
+    shards = sorted((tmp_path / "shards").glob("*.npz"))
+    assert len(shards) >= 2
+    done = subprocess.run([sys.executable, str(HERE / "children.py"), str(tmp_path / "cs"), str(tmp_path / "cf"),
+                           *map(str, shards), "--workers", "2"], env=env, capture_output=True, text=True, timeout=900)
+    assert done.returncode == 0, done.stderr[-2000:]

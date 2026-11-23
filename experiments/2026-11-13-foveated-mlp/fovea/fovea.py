@@ -141,7 +141,9 @@ def one(path, out):
 if __name__ == "__main__":
     out = sys.argv[1]
     os.makedirs(out, exist_ok=True)
+    import multiprocessing
     from concurrent.futures import ProcessPoolExecutor
-    with ProcessPoolExecutor(int(os.environ.get("WORKERS", "2"))) as pool:
+    # spawned, not forked: a process whose Numba threads with OpenMP (the desktop's) dies when it forks
+    with ProcessPoolExecutor(int(os.environ.get("WORKERS", "2")), mp_context=multiprocessing.get_context("spawn")) as pool:
         list(pool.map(one, sys.argv[2:], [out] * len(sys.argv[2:])))
     print(f"{len(sys.argv) - 2} games; {COARSE} coarse + {HEADS} head features a sample", flush=True)

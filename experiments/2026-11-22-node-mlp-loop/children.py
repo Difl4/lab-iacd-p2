@@ -114,8 +114,10 @@ def main():
     if a.workers == 1:
         counts = [_one(j) for j in jobs]
     else:
+        import multiprocessing
         from concurrent.futures import ProcessPoolExecutor
-        with ProcessPoolExecutor(a.workers) as pool:
+        # spawned, not forked: a process whose Numba threads with OpenMP (the desktop's) dies when it forks
+        with ProcessPoolExecutor(a.workers, mp_context=multiprocessing.get_context("spawn")) as pool:
             counts = list(pool.map(_one, jobs, chunksize=1))
     print(f"{len(jobs)} games, {sum(counts)} child rows", flush=True)
 

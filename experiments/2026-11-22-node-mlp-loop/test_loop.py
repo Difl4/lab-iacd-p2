@@ -232,3 +232,57 @@ def test_each_person_has_a_token_that_works_until_revoked_without_a_restart(tmp_
         assert jobs.request(url, "/status", rui)[0] == 200
     finally:
         server.shutdown()
+
+
+def test_the_slots_of_one_worker_fetch_the_same_file_at_once(tmp_path, monkeypatch):
+    import threading
+    import time
+    import jobs
+    import worker
+    mlp = tmp_path / "mlp.npz"
+    mlp.write_bytes(os.urandom(20_000_000))      # ten MLP files (1.9 MB): long enough to write that the slots collide
+    monkeypatch.setattr(worker, "CACHE", tmp_path / "cache")
+    slow = jobs.request
+
+    def request(*args, **kwargs):                # a download that takes a while, as over the network
+        out = slow(*args, **kwargs)
+        time.sleep(0.2)
+        return out
+    monkeypatch.setattr(jobs, "request", request)
+    server, url, secret = _server(tmp_path)
+    try:
+        sha = jobs.sha256(mlp)
+        jobs.enqueue(tmp_path, "g", 1, 1, "m:play", {"LOOP_MLP": str(mlp)}, 10)
+        got, errors = [], []
+
+        def one():
+            try:
+                got.append(worker.fetch(url, secret, sha).read_bytes())
+            except Exception as e:               # noqa: BLE001 -- the test counts every failure of a slot
+                errors.append(e)
+        threads = [threading.Thread(target=one) for _ in range(8)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        assert errors == [] and got == [mlp.read_bytes()] * 8
+    finally:
+        server.shutdown()
+
+
+def test_the_code_a_worker_must_match_is_what_a_game_runs_not_the_loop_around_it(tmp_path):
+    import shutil
+    import jobs
+    for folder in ("tron", "agents"):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / "x.py").write_text("x = 1\n")
+    loopdir = tmp_path / "experiments" / HERE.name
+    loopdir.mkdir(parents=True)
+    for name in ("agent.py", "worker.py", "jobs.py", "loop.py"):
+        (loopdir / name).write_text(f"# {name}\n")
+    before = jobs.code_hash(tmp_path)
+    for name in ("worker.py", "jobs.py", "loop.py"):
+        (loopdir / name).write_text("# fixed\n")
+    assert jobs.code_hash(tmp_path) == before
+    (loopdir / "agent.py").write_text("# another seat\n")
+    assert jobs.code_hash(tmp_path) != before

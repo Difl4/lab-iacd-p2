@@ -42,11 +42,12 @@ def seats(arms, seed):
 
 
 def code_hash(repo=REPO):
-    """What a game depends on: the game, the agents (their weights too) and this loop's seats."""
+    """What a game depends on: the game, the agents (their weights too) and this loop's seats (agent.py); not the
+    loop, the server or the worker, so a fix to them leaves the workers playing."""
     repo = Path(repo)
     files = [p for folder in ("tron", "agents") for p in (repo / folder).rglob("*")
              if p.is_file() and p.suffix in (".py", ".npz", ".json", ".pt") and "__pycache__" not in p.parts]
-    files += [p for p in (repo / "experiments" / HERE.name).glob("*.py")]
+    files.append(repo / "experiments" / HERE.name / "agent.py")
     digest = hashlib.sha256()
     for p in sorted(files, key=lambda p: p.relative_to(repo).as_posix()):
         digest.update(p.relative_to(repo).as_posix().encode())

@@ -25,17 +25,20 @@ sys.path[:0] = [str(HERE)]
 import jobs  # noqa: E402
 
 CACHE = Path.home() / ".cache" / "tron-loop"
+_FETCHING = threading.Lock()     # the slots start together and want the same file: one downloads, the others wait
 
 
 def fetch(server, secret, sha):
     """A seat's file by its sha256, downloaded once and checked."""
     path = CACHE / f"{sha}.npz"
-    if not path.exists():
+    with _FETCHING:
+        if path.exists():
+            return path
         status, body = jobs.request(server, f"/file/{sha}", secret, timeout=300)
         if status != 200:
             raise RuntimeError(f"file {sha}: {status}")
         CACHE.mkdir(parents=True, exist_ok=True)
-        tmp = path.with_suffix(".part")
+        tmp = path.with_suffix(f".{os.getpid()}.part")
         tmp.write_bytes(body)
         if jobs.sha256(tmp) != sha:
             tmp.unlink()

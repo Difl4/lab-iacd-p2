@@ -19,7 +19,8 @@ behind the current one in paired games. One generation per call, each step resum
     python loop.py [--root ~/lab-iacd-data/nodeloop] [--config loop.json]        # the next generation
     python loop.py --status
 
-ROOT/loop.json (written with the defaults on the first call): the settings above and the hosts, each
+ROOT/loop.json (written with the defaults on the first call, read again at every generation): the settings above
+and the hosts, each
 {"name", "ssh" (null: this machine), "code" (this repository there), "python", "data" (ROOT there), "par", "cpus"};
 "queue": true plays the games through jobs.py's server instead (worker.py on any machine), and hosts[0] is then only
 this machine's labelling workers.
@@ -282,6 +283,15 @@ def generation(root, cfg, state):
               + (" (submission candidate: confirm with 8 workers)" if entry["submission_candidate"] else ""))
 
 
+def settings(root):
+    """ROOT/loop.json over the defaults (written on the first call), read at the start of every generation: an edit
+    takes effect at the next one, with no restart."""
+    path = Path(root) / "loop.json"
+    if not path.exists():
+        path.write_text(json.dumps(DEFAULTS, indent=1))
+    return {**DEFAULTS, **json.loads(path.read_text())}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default=str(Path.home() / "lab-iacd-data" / "nodeloop"))
@@ -290,10 +300,8 @@ def main():
     a = ap.parse_args()
     root = Path(a.root)
     root.mkdir(parents=True, exist_ok=True)
-    cfg_path, state_path = root / "loop.json", root / "state.json"
-    if not cfg_path.exists():
-        cfg_path.write_text(json.dumps(DEFAULTS, indent=1))
-    cfg = {**DEFAULTS, **json.loads(cfg_path.read_text())}
+    state_path = root / "state.json"
+    settings(root)
     if not state_path.exists():
         state_path.write_text(json.dumps({"current": str(REPO / "agents/mcts/weights/fovea_u4_drift.npz"),
                                           "generations": []}, indent=1))
@@ -305,7 +313,7 @@ def main():
         if halted(root):
             log(root, "HALT")
             return
-        generation(root, cfg, state)
+        generation(root, settings(root), state)
 
 
 if __name__ == "__main__":

@@ -327,3 +327,11 @@ def test_labels_and_children_run_in_worker_processes_under_numbas_openmp_layer(t
     done = subprocess.run([sys.executable, str(HERE / "children.py"), str(tmp_path / "cs"), str(tmp_path / "cf"),
                            *map(str, shards), "--workers", "2"], env=env, capture_output=True, text=True, timeout=900)
     assert done.returncode == 0, done.stderr[-2000:]
+
+
+def test_an_edit_of_the_settings_takes_effect_at_the_next_generation(tmp_path):
+    import loop
+    assert loop.settings(tmp_path)["selfplay"] == loop.DEFAULTS["selfplay"]
+    cfg = json.loads((tmp_path / "loop.json").read_text())
+    (tmp_path / "loop.json").write_text(json.dumps({**cfg, "selfplay": 120}))
+    assert loop.settings(tmp_path)["selfplay"] == 120

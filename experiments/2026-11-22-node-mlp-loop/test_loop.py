@@ -113,6 +113,21 @@ def test_the_value_gate_counts_the_move_pairs_a_leaf_orders_as_the_search():
     assert G.agreement(kids[:1], 1) is None
 
 
+def test_within_a_stretch_of_a_game_a_leaf_is_judged_without_the_games_phase():
+    import value_gate as G
+    search = np.array([0.2, 0.4, 0.6, 0.3, 0.5, 0.7])
+    groups = [(0, 0)] * 3 + [(0, 1)] * 3
+    phase_off = search + np.array([0.5] * 3 + [-0.5] * 3)          # orders every stretch right, its phases wrong
+    assert G.within(phase_off, search, groups) > 0.999 > np.corrcoef(phase_off, search)[0, 1] + 0.5
+
+
+def test_the_gate_passes_ordering_ahead_with_the_calibration_kept_not_territorys_own_root_value():
+    import value_gate as G
+    assert G.passes(0.83, 0.2)                          # the 23 Nov hybrid: 0.83 against territory's 0.92
+    assert not G.passes(0.48, 0.2)                      # ordering bought with the calibration
+    assert not G.passes(0.95, -0.01)                    # calibrated, ordering not shown ahead
+
+
 def test_each_explored_move_gives_the_position_after_it_with_that_moves_value(tmp_path, monkeypatch):
     import label as L
     monkeypatch.setenv("FOVEA_LAYOUT", "u4")
@@ -135,6 +150,16 @@ def test_each_explored_move_gives_the_position_after_it_with_that_moves_value(tm
     assert n > 0 and n <= len(explored) and (out["kind"] == 0).all() and out["visits"].sum() == 0
     assert all(np.isclose(explored, v, atol=1e-6).any() for v in out["value"])  # each target one explored move's value
     assert (out["turn"] >= 1).all() and f["coarse"].shape == (n, 1015) and f["heads"].shape == (n, 64)
+    # each row's territory is the leaf value_gate.py scores at that child (the gate reads full searches only: the
+    # shard is marked as one, its positions are the same)
+    import value_gate as VG
+    full = tmp_path / "full" / src.name
+    full.parent.mkdir()
+    np.savez(full, **{**{k: d[k] for k in d.files}, "iterations": np.full(len(d["turn"]), 800, np.int32)})
+    monkeypatch.setattr(VG, "MIN_VISITS", 10)
+    gate = {(round(q, 5), round(t, 5)) for r in VG.positions(str(full), lambda *a: 0.0, 10 ** 6) for q, _, t in r[3]}
+    assert gate and all((round(float(v), 5), round(float(t), 5)) in gate
+                        for v, t in zip(out["value"], out["territory"]))
 
 
 def test_a_job_seats_its_game_as_paired_arms_does():
@@ -303,6 +328,31 @@ def test_a_game_given_back_goes_to_the_next_worker_at_once_and_only_its_holder_c
         again = json.loads(jobs.request(url, "/job?worker=v&code=c0de", secret)[1])
         assert again["id"] == job["id"]
     finally:
+        worker.PLAYING.clear()
+        server.shutdown()
+
+
+def test_a_second_stop_signal_during_the_release_does_not_keep_the_game(tmp_path, monkeypatch):
+    import signal
+    import jobs
+    import worker
+    jobs.enqueue(tmp_path, "g", 7, 1, "m:play", {}, 10)
+    server, url, secret = _server(tmp_path)
+    before = signal.getsignal(signal.SIGTERM), signal.getsignal(signal.SIGINT)
+    real = jobs.request
+    def stopped_again(*a, **k):                         # systemd's (or a second Ctrl-C's) signal mid-release
+        os.kill(os.getpid(), signal.SIGTERM)
+        return real(*a, **k)
+    try:
+        job = json.loads(jobs.request(url, "/job?worker=w%2F0&code=c0de", secret)[1])
+        worker.PLAYING["w/0"] = job["id"]
+        signal.signal(signal.SIGTERM, worker._interrupt)
+        monkeypatch.setattr(jobs, "request", stopped_again)
+        worker.give_back(url, secret)
+        monkeypatch.setattr(jobs, "request", real)
+        assert json.loads(jobs.request(url, "/job?worker=v&code=c0de", secret)[1])["id"] == job["id"]
+    finally:
+        signal.signal(signal.SIGTERM, before[0]); signal.signal(signal.SIGINT, before[1])
         worker.PLAYING.clear()
         server.shutdown()
 

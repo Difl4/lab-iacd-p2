@@ -21,6 +21,7 @@ REPO = HERE.parents[1]
 sys.path[:0] = [str(REPO), str(REPO / "experiments" / "2026-11-13-foveated-mlp" / "fovea")]
 import fovea as F  # noqa: E402
 from tron.optimized.batch import CHANNELS, nb_batch_windows  # noqa: E402
+from agents.mcts.optimized import nb_leaf_value  # noqa: E402
 from tron.optimized.rules import nb_step  # noqa: E402
 from varied_shards import start  # noqa: E402
 
@@ -50,7 +51,7 @@ def one(path, out_shards, out_feat, per_game, window=31):
             break
         want.setdefault(int(d["turn"][k]), []).append(k)
         budget -= n
-    s = {k: [] for k in ("window", "value", "turn", "rider", "alive_count", "coarse", "heads")}
+    s = {k: [] for k in ("window", "value", "territory", "turn", "rider", "alive_count", "coarse", "heads")}
     windows = np.zeros((1, riders, CHANNELS, window, window), np.uint8)
     done = np.zeros(1, np.bool_)
     t = 0
@@ -58,6 +59,7 @@ def one(path, out_shards, out_feat, per_game, window=31):
         for k in want.pop(t, []):
             i = int(d["rider"][k])
             frame = (int(heads[i, 0]), int(heads[i, 1]), int(heading[i]))        # the root: one move back
+            n0 = int(alive.sum())
             for a in range(3):
                 if d["visits"][k][a] < MIN_VISITS:
                     continue
@@ -71,6 +73,7 @@ def one(path, out_shards, out_feat, per_game, window=31):
                 c, hd = F.features(b, h, g, al, i, False, frame)[:2]
                 s["window"].append(windows[0, i].copy())
                 s["value"].append(float(d["q"][k][a]))
+                s["territory"].append(float(nb_leaf_value(b, h, al, al, i, n0)))   # the search's leaf there
                 s["turn"].append(t + 1)
                 s["rider"].append(i)
                 s["alive_count"].append(int(al.sum()))
@@ -81,6 +84,7 @@ def one(path, out_shards, out_feat, per_game, window=31):
     if n == 0:
         return 0
     shard = dict(window=np.array(s["window"], np.uint8), value=np.array(s["value"], np.float32),
+                 territory=np.array(s["territory"], np.float32),
                  turn=np.array(s["turn"], np.int32), rider=np.array(s["rider"], np.int32),
                  alive_count=np.array(s["alive_count"], np.int32), visits=np.zeros((n, 3), np.int32),
                  q=np.zeros((n, 3), np.float32), kind=np.zeros(n, np.int8), iterations=np.zeros(n, np.int32),

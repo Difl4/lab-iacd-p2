@@ -14,7 +14,15 @@ little more than territory. With all of the held-out games' positions, GAP 0.08 
 settings) leave ~3,300 positions with pairs clear of the search's own noise (~0.06 sd at 50-500 visits); at 0.02
 most pairs are noise and both leaves sit near a coin flip.
 
-PASS (the learned leaf goes on to games): ahead of territory on both, with the move-ordering interval above 0.
+  within  the root correlation inside stretches of WINDOW turns of one game: positions that can meet in one search
+          (the leaves of one search are a few turns from its root); the game's phase, which never varies inside a
+          search, is taken out.
+
+PASS (the learned leaf goes on to games, which decide; 23 Nov, Tiago): move ordering ahead of territory (interval
+above 0) and a root correlation of at least MIN_ROOT. Not "ahead of territory on both" (22 Nov): the reference is
+the search built on territory, so its root correlation (0.92) is territory agreeing with itself, and a leaf can only
+reach it by being territory (a hybrid starting as territory lost it with every correction, 23 Nov); MIN_ROOT keeps
+the calibration a search needs to compare positions.
 First readings (22 Nov, 340 base games, 20 held out, full searches): root correlation learned 0.63 vs territory
 0.92; move ordering -0.054 [-0.077, -0.030], and with children.py's rows -0.012 [-0.036, +0.012]. Not passed.
 
@@ -39,6 +47,7 @@ from tron.optimized.rules import nb_step  # noqa: E402
 from varied_shards import start  # noqa: E402
 
 MIN_VISITS, GAP = 30, 0.02
+MIN_ROOT, WINDOW = 0.80, 50
 
 
 def _search_value():
@@ -65,11 +74,20 @@ class Value:
         self.net.load_state_dict(d["net"])
         self.vh = torch.nn.Linear(width, 1)
         self.vh.load_state_dict(d["vh"])
+        self.hybrid = d.get("hybrid")          # rank_train.py --hybrid: a territory logit + b + the net's correction
 
     @torch.no_grad()
-    def __call__(self, board, heads, heading, alive, i):
+    def logit(self, x, territory):
+        """The leaf's logit for input rows x and their territory values."""
+        z = self.vh(self.net(torch.as_tensor(x))).squeeze(-1).double()
+        if self.hybrid:
+            p = torch.as_tensor(territory, dtype=torch.float64).clamp(1e-4, 1 - 1e-4)
+            z = z + self.hybrid["a"] * torch.log(p / (1 - p)) + self.hybrid["b"]
+        return z
+
+    def __call__(self, board, heads, heading, alive, i, territory):
         x = fovea_root.inputs(board, heads, heading, alive, i, nb_net_input(board, heads, heading, alive, i, fovea_root.CROP))
-        return float(torch.sigmoid(self.vh(self.net(torch.as_tensor(x[None])))))
+        return float(torch.sigmoid(self.logit(x[None], [territory]))[0])
 
 
 def positions(shard, value, budget):
@@ -102,9 +120,10 @@ def positions(shard, value, budget):
                 nb_step(b, h, g, al, de, t, mv)
                 if not al[i]:
                     continue                                          # dead on the spot: no leaf to score
-                kids.append((float(d["q"][k][a]), value(b, h, g, al, i), float(nb_leaf_value(b, h, al, al, i, n0))))
-            out.append((value(board, heads, heading, alive, i), float(d["territory"][k]),
-                        float(search_value(d["visits"][k][None], d["q"][k][None])[0]), kids))
+                terr = float(nb_leaf_value(b, h, al, al, i, n0))
+                kids.append((float(d["q"][k][a]), value(b, h, g, al, i, terr), terr))
+            out.append((value(board, heads, heading, alive, i, float(d["territory"][k])), float(d["territory"][k]),
+                        float(search_value(d["visits"][k][None], d["q"][k][None])[0]), kids, t))
         t = nb_step(board, heads, heading, alive, death, t, moves[t])
     return out
 
@@ -115,6 +134,21 @@ def agreement(kids, which):
     if not pairs:
         return None
     return float(np.mean([(x[which] - y[which]) * (x[0] - y[0]) > 0 for x, y in pairs]))
+
+
+def within(x, y, groups):
+    """Correlation of x and y after each group's mean is taken out of both."""
+    x, y = np.asarray(x, np.float64), np.asarray(y, np.float64)
+    _, g = np.unique(groups, axis=0, return_inverse=True)
+    g = g.ravel()
+    n = np.bincount(g)
+    xd = x - (np.bincount(g, x) / n)[g]
+    yd = y - (np.bincount(g, y) / n)[g]
+    return float((xd * yd).sum() / np.sqrt((xd * xd).sum() * (yd * yd).sum()))
+
+
+def passes(root_learned, lo):
+    return root_learned >= MIN_ROOT and lo > 0
 
 
 def main():
@@ -129,9 +163,14 @@ def main():
     GAP, MIN_VISITS = a.gap, a.min_visits
     value = Value(a.model)
     per = max(1, a.positions // len(a.shards))
-    rows = [r for s in a.shards for r in positions(s, value, per)]
+    rows, groups = [], []
+    for n, s in enumerate(a.shards):
+        for r in positions(s, value, per):
+            rows.append(r)
+            groups.append((n, r[4] // WINDOW))
     lr, tr, sr = (np.array([r[j] for r in rows]) for j in range(3))
     c_learned, c_terr = np.corrcoef(lr, sr)[0, 1], np.corrcoef(tr, sr)[0, 1]
+    w_learned, w_terr = within(lr, sr, groups), within(tr, sr, groups)
     paired = [(agreement(r[3], 1), agreement(r[3], 2)) for r in rows]
     paired = [p for p in paired if p[0] is not None]
     diff = [x - y for x, y in paired]
@@ -142,14 +181,15 @@ def main():
     b, h, g, al, _ = start(None, int(d["seed"]), d["moves"].shape[1])
     t0 = time.perf_counter()
     for _ in range(200):
-        value(b, h, g, al, 0)
+        value(b, h, g, al, 0, 0.5)
     t_learned = (time.perf_counter() - t0) / 200 * 1e6
     print(f"{len(rows)} positions of {len(a.shards)} games; {len(diff)} with move pairs apart by > {GAP}")
-    print(f"root: correlation with the search's value: learned {c_learned:.3f}, territory {c_terr:.3f}")
+    print(f"root: correlation with the search's value: learned {c_learned:.3f}, territory {c_terr:.3f}; within "
+          f"{WINDOW}-turn stretches of a game: learned {w_learned:.3f}, territory {w_terr:.3f}")
     print(f"moves: pairs ordered as the search: learned {np.mean([x for x, _ in paired]):.3f}, territory "
           f"{np.mean([y for _, y in paired]):.3f}; learned - territory {np.mean(diff):+.3f} [{lo:+.3f}, {hi:+.3f}]")
     print(f"learned value, NumPy+torch per call (not the compiled leaf): {t_learned:.0f} us")
-    ok = c_learned > c_terr and lo > 0
+    ok = passes(c_learned, lo)
     print("PASS: the learned leaf goes on to games" if ok else "NOT PASSED: territory stays the leaf")
     return ok
 

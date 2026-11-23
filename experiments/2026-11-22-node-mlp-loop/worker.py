@@ -85,6 +85,18 @@ def release_all(server, secret):
             pass
 
 
+def _interrupt(*_):
+    raise KeyboardInterrupt
+
+
+def give_back(server, secret):
+    """Stopping: further stop signals (systemd's, a second Ctrl-C) are ignored while the games in progress go back; a
+    second one arriving during the release once aborted it (23 Nov)."""
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
+    release_all(server, secret)
+
+
 def slot(server, secret, name, code, stop, python):
     while not stop.is_set():
         try:
@@ -130,13 +142,13 @@ def main():
                                 daemon=True) for k in range(a.par)]
     for t in threads:
         t.start()
-    signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt))   # a stop from systemd too
+    signal.signal(signal.SIGTERM, _interrupt)                    # a stop from systemd too
     try:
         while any(t.is_alive() for t in threads):
             time.sleep(5)
     except KeyboardInterrupt:
         stop.set()
-        release_all(a.server, a.token)
+        give_back(a.server, a.token)
         print("stopped: the games in progress went back to the queue", flush=True)
 
 

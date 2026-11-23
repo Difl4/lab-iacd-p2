@@ -177,5 +177,20 @@ class AgentTests(unittest.TestCase):
         self.assertLessEqual(game.turn, 2000)
 
 
+class TestMoveLimit(unittest.TestCase):
+    def test_the_move_limit_is_the_staffs_1_5_s(self):
+        """1 s in spec section 4; 1.5 s from the 24 Nov results (staff announcement, 23 Nov 2026)."""
+        from tron.engine import think
+
+        def slow(seconds):
+            def play(board, position, opponent_heads):
+                time.sleep(seconds)
+                return "forward"
+            return play
+        observation = (None, (0, 0), [])
+        self.assertEqual(think(slow(1.2), observation)[0], "forward")    # inside the limit now
+        self.assertIsNone(think(slow(1.6), observation)[0])              # an incident, as before
+
+
 if __name__ == "__main__":
     unittest.main()

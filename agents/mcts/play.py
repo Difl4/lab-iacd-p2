@@ -56,6 +56,7 @@ from pathlib import Path
 import numpy as np
 
 from tron.encoding import DC, DR, TURN, from_protocol, move_name
+from tron.engine import MOVE_LIMIT_S
 
 try:
     from agents.mcts.optimized import clear_forest, new_forest
@@ -99,7 +100,7 @@ FRACTION = 4             # a chunk is sized to take 1/FRACTION of the time left 
 
 SYNC_CHECKPOINTS = 16    # with MCTS_SYNC=1 and pinned iterations: the search in this many parts, synced between
 
-LIMIT_S = 1.0            # the tournament's move limit (spec §4)
+LIMIT_S = MOVE_LIMIT_S   # the tournament's move limit (tron.engine)
 MIN_BUDGET_S = 0.05
 
 _reuse = {"tree": None, "expect": None}   # the last search's forest, and where its move puts our head

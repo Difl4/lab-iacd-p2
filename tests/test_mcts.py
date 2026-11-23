@@ -209,7 +209,7 @@ def test_on_time_the_budget_keeps_the_fixed_reserve(monkeypatch):
     monkeypatch.delenv("MCTS_RESERVE_S", raising=False)
     monkeypatch.setitem(P._late, "worst", 0.0)
     assert P.budget() == pytest.approx(P.LIMIT_S - 0.05)
-    assert P.budget() <= 0.95
+    assert P.budget() <= P.LIMIT_S - 0.05 + 1e-9                 # the same 50 ms under 1.5 s as under 1 s
 
 
 def subtree(tree, node):

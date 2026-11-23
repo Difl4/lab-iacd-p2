@@ -6,7 +6,7 @@ import unittest
 import numpy as np
 
 import play
-from tron.engine import TronGame, play_game
+from tron.engine import MOVE_LIMIT_S, TronGame, play_game
 from tron.evaluate import evaluate, play_one
 
 
@@ -46,7 +46,7 @@ class PlayProtocol(unittest.TestCase):
         for _ in range(3):
             start = time.perf_counter()
             play.play(board.copy(), position, opponents)
-            self.assertLess(time.perf_counter() - start, 1.0)
+            self.assertLess(time.perf_counter() - start, MOVE_LIMIT_S)
 
 
 if __name__ == "__main__":

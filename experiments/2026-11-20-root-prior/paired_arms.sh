@@ -4,13 +4,13 @@
 # THREADS (default 1) trees per seat; CPUS=list pins each game (taskset) to those CPUs: the tournament is 8 cores per
 # player, moves in turn (staff logs), so THREADS=8 PAR=1 CPUS=<8 physical cores> is one game of it.
 # NB_THREADS (default THREADS) numba threads; BUDGET_MODEL (agents.mcts.play.budget_model) pins each move's iterations
-# per tree to the measured tournament budget, so a game may run its 8 trees on one core: TIMEOUT (default 1) then
+# per tree to the measured tournament budget, so a game may run its 8 trees on one core: TIMEOUT (default 1.5, the tournament's) then
 # has to allow it (e.g. THREADS=8 NB_THREADS=1 TIMEOUT=60).
 # NO_START_AFTER=HHMM: from that clock time on no new game starts, for good (OUT/.closed; running ones finish).
 cd "$CODE"
 mkdir -p "$OUT"
 T=${THREADS:-1}
-export MCTS_THREADS=$T NUMBA_NUM_THREADS=${NB_THREADS:-$T} OMP_NUM_THREADS=1 CPUS TIMEOUT=${TIMEOUT:-1} PYTHONPATH="$CODE" OUT PY ARMS NO_START_AFTER MAXT=${MAXT:-2000}
+export MCTS_THREADS=$T NUMBA_NUM_THREADS=${NB_THREADS:-$T} OMP_NUM_THREADS=1 CPUS TIMEOUT=${TIMEOUT:-1.5} PYTHONPATH="$CODE" OUT PY ARMS NO_START_AFTER MAXT=${MAXT:-2000}
 [ -n "$ITERS" ] && export MCTS_ITERATIONS=$ITERS
 [ -n "$BUDGET_MODEL" ] && export MCTS_BUDGET_MODEL=$BUDGET_MODEL
 seq "${FIRST:?}" $((FIRST + ${COUNT:?} - 1)) | xargs -P "${PAR:?}" -I{} bash -c '

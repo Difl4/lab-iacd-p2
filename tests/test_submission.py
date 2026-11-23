@@ -7,6 +7,8 @@ from pathlib import Path
 
 import numpy as np
 
+from tron.engine import MOVE_LIMIT_S
+
 ROOT = Path(__file__).resolve().parents[1]
 SUBMITTED = "agents.mcts.sharp"         # the internal competition's winner (experiments/2026-11-20-root-prior)
 
@@ -26,7 +28,7 @@ def test_the_root_play_answers_the_exact_call_in_time():
     before = board.copy()
     start = time.perf_counter()
     move = play.play(board, tuple(position), [tuple(o) for o in opponents])
-    assert move in ("forward", "left", "right") and time.perf_counter() - start < 1.0
+    assert move in ("forward", "left", "right") and time.perf_counter() - start < MOVE_LIMIT_S
     assert (board == before).all()                     # the caller's board is left as it was
 
 
@@ -88,6 +90,19 @@ def test_the_submission_imports_from_the_shipped_cache_without_compiling(tmp_pat
     assert out.returncode == 0, out.stderr
     assert out.stdout.count("data loaded") >= 10                 # the searches (15 on 22 Nov), really loaded
     assert "data saved" not in out.stdout                         # and none compiled
+
+
+def test_a_submitted_move_uses_the_staffs_1_5_s_and_stays_inside_it(monkeypatch):
+    """The staff raised the move limit from 1 s to 1.5 s (announcement of 23 Nov 2026, from the 24 Nov results): a
+    move searches until just before it, through the exact three-argument entry point."""
+    import play
+    from tron.engine import TronGame, think
+    monkeypatch.delenv("MCTS_ITERATIONS", raising=False)
+    monkeypatch.delenv("MCTS_BUDGET_S", raising=False)
+    game = TronGame(n_riders=16, size=128, seed=31)
+    play.play(*game.observation(0))                               # the first call settles the clock
+    move, elapsed = think(play.play, game.observation(1), timeout=1.5)
+    assert move in ("forward", "left", "right") and 1.3 < elapsed < 1.5
 
 
 def test_packages_txt_names_nix_python_packages_and_numba():

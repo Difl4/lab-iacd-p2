@@ -20,7 +20,9 @@ behind the current one in paired games. One generation per call, each step resum
     python loop.py --status
 
 ROOT/loop.json (written with the defaults on the first call): the settings above and the hosts, each
-{"name", "ssh" (null: this machine), "code" (this repository there), "python", "data" (ROOT there), "par", "cpus"}.
+{"name", "ssh" (null: this machine), "code" (this repository there), "python", "data" (ROOT there), "par", "cpus"};
+"queue": true plays the games through jobs.py's server instead (worker.py on any machine), and hosts[0] is then only
+this machine's labelling workers.
 ROOT/state.json: the current MLP and every generation's result. Stop: touch ROOT/HALT (checked between steps).
 """
 import argparse
@@ -105,7 +107,12 @@ def spread(n, hosts):
 
 
 def games(root, cfg, out_rel, n, first, arms, env, iters):
-    """n paired games (paired_arms.sh) over the hosts, ITERS fixed, one core a game; the .json files collected here."""
+    """n paired games (paired_arms.sh) over the hosts, ITERS fixed, one core a game; the .json files collected here.
+    With "queue" in the config, queued instead for the workers of jobs.py's server (any machine, the next free core)."""
+    if cfg.get("queue"):
+        import jobs
+        jobs.enqueue(root, out_rel, first, n, arms, env, iters)
+        return jobs.wait(root, out_rel, first, n, stop=lambda: halted(root))
     procs = []
     for host, start, count in spread(n, cfg["hosts"]):
         if count <= 0:

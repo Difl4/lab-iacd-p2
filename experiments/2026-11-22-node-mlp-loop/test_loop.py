@@ -135,3 +135,84 @@ def test_each_explored_move_gives_the_position_after_it_with_that_moves_value(tm
     assert n > 0 and n <= len(explored) and (out["kind"] == 0).all() and out["visits"].sum() == 0
     assert all(np.isclose(explored, v, atol=1e-6).any() for v in out["value"])  # each target one explored move's value
     assert (out["turn"] >= 1).all() and f["coarse"].shape == (n, 1015) and f["heads"].shape == (n, 64)
+
+
+def test_a_job_seats_its_game_as_paired_arms_does():
+    import jobs
+    script = (REPO / "experiments/2026-11-20-root-prior/paired_arms.sh").read_text()
+    line = next(x for x in script.splitlines() if "seats=()" in x).strip()
+    for seed in (0, 5, 15, 16, 9915003):
+        bash = f'ARMS="a:x b:y c:z"; s={seed}; {line}; k=$((s % 16)); seats=("${{seats[@]:k}}" "${{seats[@]:0:k}}"); ' \
+               'echo "${seats[@]}"'
+        got = subprocess.run(["bash", "-c", bash], capture_output=True, text=True, check=True).stdout.split()
+        assert jobs.seats(["a:x", "b:y", "c:z"], seed) == got
+
+
+def _server(root, lease=3600):
+    import threading
+    import jobs
+    server = jobs.serve(root, host="127.0.0.1", port=0, code="c0de", lease=lease)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    return server, f"http://127.0.0.1:{server.server_address[1]}", jobs.token(root)
+
+
+def test_the_server_hands_out_each_game_checks_what_comes_back_and_writes_it(tmp_path):
+    import jobs
+    mlp = tmp_path / "mlp.npz"
+    mlp.write_bytes(b"weights")
+    assert jobs.enqueue(tmp_path, "gen_001/gate", 100, 2, "m:play m:play_b", {"LOOP_MLP": str(mlp)}, 4000) == 2
+    server, url, secret = _server(tmp_path)
+    try:
+        assert jobs.request(url, "/job?worker=w&code=c0de", "wrong")[0] == 403
+        assert jobs.request(url, "/job?worker=w&code=other", secret)[0] == 409
+        status, body = jobs.request(url, "/job?worker=w&code=c0de", secret)
+        job = json.loads(body)
+        assert status == 200 and job["seats"] == jobs.seats(["m:play", "m:play_b"], job["seed"])
+        assert jobs.request(url, f"/file/{job['env']['LOOP_MLP']}", secret) == (200, b"weights")
+        other = json.loads(jobs.request(url, "/job?worker=v&code=c0de", secret)[1])
+        assert other["seed"] != job["seed"]                               # a leased game goes to nobody else
+        assert jobs.request(url, "/job?worker=u&code=c0de", secret)[0] == 204
+
+        def send(seats, seeds):
+            game = json.dumps({"lineup": seats, "seeds": seeds, "results": [[{"rank": 1}] * 16]})
+            return jobs.request(url, f"/result?id={job['id']}&worker=w", secret,
+                                json.dumps({"json": game, "txt": "table"}).encode())
+        assert send(job["seats"][::-1], [job["seed"]])[0] == 400
+        assert send(job["seats"], [job["seed"] + 1])[0] == 400
+        assert not (tmp_path / "gen_001/gate" / f"seed_{job['seed']}.json").exists()
+        assert send(job["seats"], [job["seed"]]) == (200, b"kept")
+        assert (tmp_path / "gen_001/gate" / f"seed_{job['seed']}.txt").read_text() == "table"
+        assert json.loads((tmp_path / "gen_001/gate" / f"seed_{job['seed']}.json").read_text())["seeds"] == [job["seed"]]
+        assert send(job["seats"], [job["seed"]]) == (200, b"already played")
+        status = json.loads(jobs.request(url, "/status", secret)[1])
+        assert status["done"] == {"w": 1} and status["waiting"] == 0 and len(status["leased"]) == 1
+    finally:
+        server.shutdown()
+
+
+def test_a_lapsed_lease_gives_the_game_to_the_next_worker(tmp_path):
+    import jobs
+    jobs.enqueue(tmp_path, "g", 7, 1, "m:play", {}, 10)
+    server, url, secret = _server(tmp_path, lease=0)
+    try:
+        first = json.loads(jobs.request(url, "/job?worker=w&code=c0de", secret)[1])
+        again = json.loads(jobs.request(url, "/job?worker=v&code=c0de", secret)[1])
+        assert first["id"] == again["id"]
+    finally:
+        server.shutdown()
+
+
+def test_a_worker_plays_a_queued_game_that_the_loop_then_reads(tmp_path):
+    import jobs
+    import loop
+    import worker
+    jobs.enqueue(tmp_path, "gen_001/games", 3, 1, "agents.greedy_space.play:play", {}, 10)
+    server, url, secret = _server(tmp_path)
+    try:
+        job = {**json.loads(jobs.request(url, "/job?worker=w&code=c0de", secret)[1]), "worker": "w"}
+        assert worker.play(url, secret, job) == (200, "kept")
+        files = jobs.wait(tmp_path, "gen_001/games", 3, 1, poll=0)
+        assert len(files) == 1 and len(loop.gained(files, "play:play", "play:play")) == 1
+        assert json.loads(files[0].read_text())["lineup"] == jobs.seats(["agents.greedy_space.play:play"], 3)
+    finally:
+        server.shutdown()

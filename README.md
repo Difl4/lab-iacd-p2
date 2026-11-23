@@ -169,9 +169,23 @@ jogadas legais num 128×128, o tempo (< 0,9 s) e que os dois gémeos escolhem a 
 Qualquer agente com `optimized.py` pode ser adversário no treino: `VecTron(..., opponents="agents.<nome>")`.
 O `play.py` da raiz é uma linha que importa o agente vencedor da competição interna: desde 22 nov.,
 `agents.mcts.sharp`: o MCTS com a `net1` numa só árvore partilhada pelos núcleos, com as probabilidades da raiz
-misturadas com as da MLP foveada e mais afiadas na abertura (`experiments/2026-11-20-root-prior`). O
+misturadas com as da MLP foveada e mais afiadas na abertura, e desde 23 nov. as da MLP também em todos os nós abaixo
+da raiz (`experiments/2026-11-20-root-prior`). O
 `tests/test_submission.py` confirma que é esse o agente na raiz, que responde à chamada exata a tempo e que o
 `packages.txt` está bem formado.
+
+**Código compilado enviado.** Compilar a procura de raiz custa ~77 s, mais do que os 30 s que o torneio espera
+pelo processo do agente (22 nov.: `worker did not respond within 30.000s`). Por isso o repositório leva o código já
+compilado em `shipped_cache/<hash>-numba<versão>/`, para as versões de Numba que o Nix pode instalar (0.61.0, 0.63.1,
+0.67.0) e a nossa (0.68.1), num conjunto de instruções fixo (x86-64-v3, o do i7-9700) e com os ficheiros nomeados
+pelo seu caminho dentro do repositório (`tron/optimized/_jit.py`). Numa pasta nova o import demora ~0,5 s. O hash
+cobre todo o código em `tron/`, `agents/` e `experiments/`: depois de mudar código, antes do commit,
+
+```bash
+python -m tron.optimized.ship_cache <python com numba 0.61.0> <0.63.1> <0.67.0>
+```
+
+e o `tests/test_submission.py` falha enquanto o código enviado não corresponder ao código.
 
 ## Requisitos (secção 3 do enunciado) e onde estão
 

@@ -4,12 +4,13 @@
 
 From the repository's root, on the loop's branch: the server refuses a checkout whose game or agent code differs from
 the loop's. A job's MLP files are fetched once into ~/.cache/tron-loop. A game uses one core (its iterations are pinned:
-a slower machine takes longer, it does not play worse); --par games at a time. Stopping loses only the games in
-progress, which the server gives to someone else later.
+a slower machine takes longer, it does not play worse); --par games at a time. Stopping (Ctrl-C) gives the games in
+progress back to the server, which hands them to the next worker.
 """
 import argparse
 import json
 import os
+import signal
 import socket
 import subprocess
 import sys
@@ -72,6 +73,18 @@ def play(server, secret, job, python=sys.executable):
     return status, answer.decode()
 
 
+PLAYING = {}                     # slot -> the job it plays, given back to the server when the worker stops
+
+
+def release_all(server, secret):
+    """Give back every game in progress (Ctrl-C or a stop): the others get them now, not in LEASE hours."""
+    for name, job_id_ in list(PLAYING.items()):
+        try:
+            jobs.request(server, f"/release?id={quote(job_id_)}&worker={quote(name)}", secret, b"", 10)
+        except OSError:
+            pass
+
+
 def slot(server, secret, name, code, stop, python):
     while not stop.is_set():
         try:
@@ -90,6 +103,7 @@ def slot(server, secret, name, code, stop, python):
         job = {**json.loads(body), "worker": name}
         started = time.time()
         print(f"{name}: playing {job['id']} ({job['iters']} iterations a move)", flush=True)
+        PLAYING[name] = job["id"]
         try:
             status, answer = play(server, secret, job, python)
             print(f"{name}: {job['id']} done in {(time.time() - started) / 60:.0f} min: {status} {answer}",
@@ -97,6 +111,8 @@ def slot(server, secret, name, code, stop, python):
         except (RuntimeError, OSError) as e:
             print(f"{name}: {e}", flush=True)
             stop.wait(60)
+        finally:
+            PLAYING.pop(name, None)
 
 
 def main():
@@ -114,12 +130,14 @@ def main():
                                 daemon=True) for k in range(a.par)]
     for t in threads:
         t.start()
+    signal.signal(signal.SIGTERM, lambda *_: (_ for _ in ()).throw(KeyboardInterrupt))   # a stop from systemd too
     try:
         while any(t.is_alive() for t in threads):
             time.sleep(5)
     except KeyboardInterrupt:
         stop.set()
-        print("stopped: the games in progress go back to the queue when their lease runs out", flush=True)
+        release_all(a.server, a.token)
+        print("stopped: the games in progress went back to the queue", flush=True)
 
 
 if __name__ == "__main__":

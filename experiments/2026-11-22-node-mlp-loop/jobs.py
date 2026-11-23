@@ -11,6 +11,7 @@ Over HTTP, every request with the header X-Token (the owner's or a person's, ROO
     GET  /job?worker=W&code=H   a job (200), none now (204), or this checkout plays other code (409)
     GET  /file/<sha256>          a file a seat reads (the MLP weights)
     POST /result?id=I&worker=W   {"json": game file, "txt": its table}: checked (seed, seats) and written
+    POST /release?id=I&worker=W  a game W stopped playing goes back to the queue now
     GET  /status                 jobs waiting, leased (by whom, since when), games done by each worker
 
 ROOT/queue/jobs/<id>.json waits until its game exists; ROOT/queue/files.json maps a sha256 to a file; a lease that
@@ -164,6 +165,16 @@ class Queue:
                 return {**job, "lease_s": self.lease}
             return None
 
+    def release(self, job_id_, worker):
+        """A worker gives back a game it stopped playing: the next worker gets it now, not when the lease runs out.
+        Only the worker that holds it can."""
+        with self.lock:
+            held = self.leases.get(job_id_)
+            if held and held[0] == worker:
+                del self.leases[job_id_]
+                return True
+            return False
+
     def file(self, sha):
         files = json.loads((queue_dir(self.root) / "files.json").read_text())
         return Path(files[sha]) if sha in files else None
@@ -251,6 +262,9 @@ def handler(queue, root):
                 return
             url = urlparse(self.path)
             q = {k: v[0] for k, v in parse_qs(url.query).items()}
+            if url.path == "/release":
+                return self._send(200, "released" if queue.release(q.get("id", ""), q.get("worker", "?")) else
+                                  "not yours")
             if url.path != "/result":
                 return self._send(404)
             try:

@@ -286,3 +286,22 @@ def test_the_code_a_worker_must_match_is_what_a_game_runs_not_the_loop_around_it
     assert jobs.code_hash(tmp_path) == before
     (loopdir / "agent.py").write_text("# another seat\n")
     assert jobs.code_hash(tmp_path) != before
+
+
+def test_a_game_given_back_goes_to_the_next_worker_at_once_and_only_its_holder_can_give_it(tmp_path):
+    import jobs
+    import worker
+    jobs.enqueue(tmp_path, "g", 7, 1, "m:play", {}, 10)
+    server, url, secret = _server(tmp_path)
+    try:
+        job = json.loads(jobs.request(url, "/job?worker=w%2F0&code=c0de", secret)[1])
+        assert jobs.request(url, "/job?worker=v&code=c0de", secret)[0] == 204
+        assert jobs.request(url, f"/release?id={job['id']}&worker=v", secret, b"") == (200, b"not yours")
+        assert jobs.request(url, "/job?worker=v&code=c0de", secret)[0] == 204
+        worker.PLAYING["w/0"] = job["id"]
+        worker.release_all(url, secret)
+        again = json.loads(jobs.request(url, "/job?worker=v&code=c0de", secret)[1])
+        assert again["id"] == job["id"]
+    finally:
+        worker.PLAYING.clear()
+        server.shutdown()

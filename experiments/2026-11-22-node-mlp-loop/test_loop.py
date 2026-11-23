@@ -216,3 +216,19 @@ def test_a_worker_plays_a_queued_game_that_the_loop_then_reads(tmp_path):
         assert json.loads(files[0].read_text())["lineup"] == jobs.seats(["agents.greedy_space.play:play"], 3)
     finally:
         server.shutdown()
+
+
+def test_each_person_has_a_token_that_works_until_revoked_without_a_restart(tmp_path):
+    import jobs
+    server, url, owner = _server(tmp_path)
+    try:
+        ana = jobs.give(tmp_path, "ana")
+        rui = jobs.give(tmp_path, "rui")
+        assert len({owner, ana, rui}) == 3 and jobs.give(tmp_path, "ana") == ana
+        for secret in (owner, ana, rui):
+            assert jobs.request(url, "/status", secret)[0] == 200
+        jobs.give(tmp_path, "ana", revoke=True)
+        assert jobs.request(url, "/status", ana)[0] == 403
+        assert jobs.request(url, "/status", rui)[0] == 200
+    finally:
+        server.shutdown()

@@ -202,7 +202,7 @@ e o `tests/test_submission.py` falha enquanto o código enviado não corresponde
 | 9 | Fim com ≤1 vivo ou ao atingir o limite de turnos (2000) | `TronGame.over` |
 | 10 | Classificação por sobrevivência; empates partilham a média das posições | `TronGame.ranking()` |
 | 11 | Protocolo `play(board, position, opponent_heads)`: cópia privada do tabuleiro (0 livre/1 ocupado), `(linha, coluna, direção)` | `TronGame.observation()` |
-| 12 | Timeout de 1 s, exceção ou resposta ilegal ⇒ `forward` e incidente registado | `ask_agent()` |
+| 12 | Timeout (1 s no enunciado; 1,5 s desde os resultados de 24 nov., `MOVE_LIMIT_S`), exceção ou resposta ilegal ⇒ `forward` e incidente registado | `ask_agent()` |
 
 ## Ficheiros
 

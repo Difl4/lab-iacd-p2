@@ -13,7 +13,7 @@ UCB1 para descer; uma folha vale:
 - senão: metade "quantos adversários vivos têm mais território do que nós", metade a nossa parte do
   território face à média deles. Pesos por afinar — é esta função que uma rede de valor substitui.
 
-`play()` procura por blocos até ao fim do orçamento: 1 s menos uma folga de 50 ms (`MCTS_RESERVE_S`) menos o dobro do maior atraso já medido,
+`play()` procura por blocos até ao fim do orçamento: o limite do torneio (`tron.engine.MOVE_LIMIT_S`, 1,5 s desde os resultados de 24 nov.; 1 s antes) menos uma folga de 50 ms (`MCTS_RESERVE_S`) menos o dobro do maior atraso já medido,
 para se adaptar a qualquer CPU (`MCTS_BUDGET_S` fixa o orçamento; `MCTS_ITERATIONS` fixa as iterações). Joga o filho mais visitado.
 Com `MCTS_REUSE=1`, guarda entre jogadas a sub-árvore da jogada feita e continua-a; por omissão está desligado
 (ver abaixo). Vale a pena medir de novo quando os adversários simulados vierem de uma rede em vez do acaso.

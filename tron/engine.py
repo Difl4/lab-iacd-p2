@@ -24,6 +24,7 @@ MOVES = ("forward", "left", "right")
 
 FREE = 0
 OCCUPIED = 1
+MOVE_LIMIT_S = 1.5   # a move's time limit: 1 s in spec section 4, 1.5 s from the 24 Nov results (staff, 23 Nov 2026)
 
 
 def turn(direction, move):
@@ -210,7 +211,7 @@ class TronGame:
         return result
 
 
-def think(play, observation, timeout=1.0):
+def think(play, observation, timeout=MOVE_LIMIT_S):
     """One play(board, position, opponent_heads) call: (move, seconds taken), the move None when the
     tournament would count an incident (a timeout, exception or illegal result). Runs in a worker process too."""
     start = time.perf_counter()
@@ -224,7 +225,7 @@ def think(play, observation, timeout=1.0):
     return move, elapsed
 
 
-def ask_agent(play, game, index, timeout=1.0):
+def ask_agent(play, game, index, timeout=MOVE_LIMIT_S):
     """Call an agent's play(board, position, opponent_heads) for one rider: (move, seconds taken).
 
     Like the tournament engine, a timeout, exception or illegal result counts as
@@ -237,7 +238,7 @@ def ask_agent(play, game, index, timeout=1.0):
     return move, elapsed
 
 
-def play_game(agents, size=128, max_turns=2000, seed=None, timeout=1.0):
+def play_game(agents, size=128, max_turns=2000, seed=None, timeout=MOVE_LIMIT_S):
     """Play a headless game between play() functions; returns the finished game."""
     game = TronGame(n_riders=len(agents), size=size, max_turns=max_turns, seed=seed)
     while not game.over:

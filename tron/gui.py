@@ -11,7 +11,7 @@ rider's space (cells it reaches first). H hides or shows the text over the board
 
 --turn-based plays a turn only once every human has pressed a key, for agents that think slowly (MCTS on
 a full board: one second per rider). The agents think in --workers processes from the moment a turn is
-shown, while the humans do; --timeout is their limit per move (default 1 s, the tournament's).
+shown, while the humans do; --timeout is their limit per move (default the tournament's, engine.MOVE_LIMIT_S).
 
 Humans steer with four keys giving the wanted absolute heading; the game turns
 it into the relative move of the rules. Pressing the reverse of the current
@@ -29,7 +29,7 @@ from multiprocessing import get_context
 import pygame
 
 from tron import record as R
-from tron.engine import ask_agent, relative_move, think
+from tron.engine import MOVE_LIMIT_S, ask_agent, relative_move, think
 
 CONTROLS = [
     ("WASD", {pygame.K_w: "north", pygame.K_d: "east", pygame.K_s: "south", pygame.K_a: "west"}),
@@ -374,7 +374,8 @@ def parse_args(argv=None):
     parser.add_argument("--turn-based", action="store_true",
                         help="each turn waits for every human's key; agents think meanwhile, in parallel")
     parser.add_argument("--workers", type=int, default=None, help="processes for the agents (turn-based; default: the CPUs)")
-    parser.add_argument("--timeout", type=float, default=1.0, help="an agent's limit per move in seconds (default: 1)")
+    parser.add_argument("--timeout", type=float, default=MOVE_LIMIT_S,
+                        help="an agent's limit per move in seconds (default: the tournament's)")
     args = parser.parse_args(argv)
     if args.replay:
         if args.players:

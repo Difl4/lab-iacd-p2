@@ -385,3 +385,28 @@ def test_an_edit_of_the_settings_takes_effect_at_the_next_generation(tmp_path):
     cfg = json.loads((tmp_path / "loop.json").read_text())
     (tmp_path / "loop.json").write_text(json.dumps({**cfg, "selfplay": 120}))
     assert loop.settings(tmp_path)["selfplay"] == 120
+
+
+def test_a_game_that_fails_goes_back_at_once_and_a_slot_failing_again_and_again_stops(tmp_path, monkeypatch):
+    """24 Nov: a teammate's Mac failed every game; the slot kept each failed game for the lease's 8 hours and took the
+    next one, so four slots held 88 games and the others waited."""
+    import threading
+    import jobs
+    import worker
+    jobs.enqueue(tmp_path, "g", 7, 5, "m:play", {}, 10)
+    server, url, secret = _server(tmp_path)
+    def broken(*a, **k):
+        raise RuntimeError("game failed: no such module")
+    monkeypatch.setattr(worker, "play", broken)
+    monkeypatch.setattr(worker, "FAIL_WAIT", 0)
+    stop = threading.Event()
+    try:
+        t = threading.Thread(target=worker.slot, args=(url, secret, "w/0", "c0de", stop, sys.executable), daemon=True)
+        t.start()
+        t.join(timeout=20)
+        assert not t.is_alive()                                     # it gave up on its own
+        taken = {json.loads(jobs.request(url, "/job?worker=v&code=c0de", secret)[1])["id"] for _ in range(5)}
+        assert len(taken) == 5                                      # every game is free for the next worker
+    finally:
+        stop.set()
+        server.shutdown()

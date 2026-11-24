@@ -74,11 +74,16 @@ def play(server, secret, job, python=sys.executable):
 
 
 PLAYING = {}                     # slot -> the job it plays, given back to the server when the worker stops
+FAIL_WAIT = 60                   # seconds a slot waits after a failed game
+MAX_FAILURES = 3                 # games failed in a row before a slot stops: this machine cannot play them (24 Nov)
 
 
-def release_all(server, secret):
-    """Give back every game in progress (Ctrl-C or a stop): the others get them now, not in LEASE hours."""
+def release_all(server, secret, only=None):
+    """Give back every game in progress (Ctrl-C or a stop), or `only` that slot's (its game failed): the others get
+    them now, not in LEASE hours."""
     for name, job_id_ in list(PLAYING.items()):
+        if only is not None and name != only:
+            continue
         try:
             jobs.request(server, f"/release?id={quote(job_id_)}&worker={quote(name)}", secret, b"", 10)
         except OSError:
@@ -98,6 +103,7 @@ def give_back(server, secret):
 
 
 def slot(server, secret, name, code, stop, python):
+    failures = 0
     while not stop.is_set():
         try:
             status, body = jobs.request(server, f"/job?worker={quote(name)}&code={code}", secret)
@@ -120,9 +126,16 @@ def slot(server, secret, name, code, stop, python):
             status, answer = play(server, secret, job, python)
             print(f"{name}: {job['id']} done in {(time.time() - started) / 60:.0f} min: {status} {answer}",
                   flush=True)
+            failures = 0
         except (RuntimeError, OSError) as e:
             print(f"{name}: {e}", flush=True)
-            stop.wait(60)
+            failures += 1
+            release_all(server, secret, only=name)      # the next worker gets it now, not when its lease runs out
+            if failures >= MAX_FAILURES:
+                print(f"{name}: {failures} games failed in a row, this slot stops (they went back to the queue)",
+                      flush=True)
+                return
+            stop.wait(FAIL_WAIT)
         finally:
             PLAYING.pop(name, None)
 

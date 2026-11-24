@@ -22,11 +22,13 @@ try:
 except ImportError:
     HAVE_NUMBA = False
 
-IMPLS = {"standard": {"step": s_rules.step, "ranks": s_rules.ranks, "space": s_feat.space,
+IMPLS = {"standard": {"step": s_rules.step, "step_undoable": s_rules.step_undoable, "undo_step": s_rules.undo_step,
+                      "ranks": s_rules.ranks, "space": s_feat.space,
                       "territory": s_feat.territory, "window": s_feat.window,
                       "next_cells": s_feat.next_cells, "move_features": s_feat.move_features}}
 if HAVE_NUMBA:
-    IMPLS["optimized"] = {"step": o_rules.nb_step, "ranks": o_rules.nb_ranks, "space": o_feat.nb_space,
+    IMPLS["optimized"] = {"step": o_rules.nb_step, "step_undoable": o_rules.nb_step_undoable,
+                          "undo_step": o_rules.nb_undo_step, "ranks": o_rules.nb_ranks, "space": o_feat.nb_space,
                           "territory": o_feat.nb_territory, "window": o_feat.nb_window,
                           "next_cells": o_feat.nb_next_cells, "move_features": o_feat.nb_move_features}
 
@@ -120,6 +122,53 @@ class RulesMatchTheEngine(unittest.TestCase):
                 alive = np.array([False, True, True, False])
                 death = np.array([5, -1, -1, 2], np.int32)
                 np.testing.assert_array_equal(f["ranks"](alive, death), [3, 1.5, 1.5, 4])
+
+
+class StepCanBeUndone(unittest.TestCase):
+    """step_undoable plays like step, and undo_step puts back every array exactly, also several turns deep."""
+
+    def test_undoable_step_plays_like_step_and_undoes_exactly(self):
+        for impl, f in IMPLS.items():
+            for riders, size in ((2, 6), (4, 8), (6, 12)):
+                with self.subTest(impl=impl, riders=riders, size=size):
+                    rng = np.random.default_rng(777)
+                    for seed in range(60):
+                        board, heads, heading, alive, _ = from_game(TronGame(riders, size, seed=seed))
+                        records, before = [], []
+                        while alive.sum() > 1 and len(records) < 40:
+                            moves = rng.integers(0, 3, riders).astype(np.int64)
+                            state = (board.copy(), heads.copy(), heading.copy(), alive.copy())
+                            expected = tuple(a.copy() for a in state)
+                            IMPLS["standard"]["step"](*expected, np.full(riders, -1, np.int32), 0, moves)
+                            undo = np.empty((riders, s_rules.UNDO_COLUMNS), np.int32)
+                            f["step_undoable"](board, heads, heading, alive, moves, undo)
+                            np.testing.assert_array_equal(board, expected[0])
+                            np.testing.assert_array_equal(alive, expected[3])
+                            np.testing.assert_array_equal(heads[alive], expected[1][alive])
+                            np.testing.assert_array_equal(heading[alive], expected[2][alive])
+                            records.append(undo)
+                            before.append(state)
+                        for undo, state in zip(reversed(records), reversed(before)):
+                            f["undo_step"](board, heads, heading, alive, undo)
+                            for mine, theirs in zip((board, heads, heading, alive), state):
+                                np.testing.assert_array_equal(mine, theirs, err_msg=f"seed {seed}")
+
+    def test_two_riders_into_one_free_cell_undo_to_free(self):
+        for impl, f in IMPLS.items():
+            with self.subTest(impl=impl):
+                board = np.zeros((8, 8), np.uint8)
+                heads = np.array([[3, 2], [3, 4]], np.int32)
+                board[3, 2] = board[3, 4] = 1
+                heading = np.array([1, 3], np.int8)          # both enter (3, 3)
+                alive = np.ones(2, np.bool_)
+                undo = np.empty((2, s_rules.UNDO_COLUMNS), np.int32)
+                f["step_undoable"](board, heads, heading, alive, np.zeros(2, np.int64), undo)
+                self.assertFalse(alive.any())
+                self.assertEqual(board[3, 3], 1)
+                f["undo_step"](board, heads, heading, alive, undo)
+                self.assertEqual(board[3, 3], 0)
+                self.assertTrue(alive.all())
+                np.testing.assert_array_equal(heads, [[3, 2], [3, 4]])
 
 
 class FeaturesAgree(unittest.TestCase):

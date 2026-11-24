@@ -33,6 +33,50 @@ def step(board, heads, heading, alive, death, turn, moves):
     return turn
 
 
+#: columns of the record `step_undoable` writes for each rider, which `undo_step` reads back
+UNDO_COLUMNS = 6     # row, column, heading and alive before the turn; the cell this rider's move set (-1, -1 if none)
+
+
+def step_undoable(board, heads, heading, alive, moves, undo):
+    """`step` in place for a search: the same new state (no death or turn), and `undo` (R, UNDO_COLUMNS) int32
+    records what `undo_step` needs to put the state back, so a search can walk its tree on one board instead of
+    copying it at every node.
+
+    A rider's cell is recorded only when its move turned a free cell into a trail: a crash into a trail leaves the
+    board as it was, and of two riders entering the same free cell only the first records it.
+    """
+    n = board.shape[0]
+    for i in range(len(alive)):
+        undo[i, 0], undo[i, 1], undo[i, 2], undo[i, 3] = heads[i, 0], heads[i, 1], heading[i], alive[i]
+        undo[i, 4] = undo[i, 5] = -1
+    movers = [i for i in range(len(alive)) if alive[i]]
+    targets = {}
+    for i in movers:
+        move = moves[i] if 0 <= moves[i] <= 2 else 0
+        h = (heading[i] + TURN[move]) % 4
+        targets[i] = ((heads[i, 0] + DR[h]) % n, (heads[i, 1] + DC[h]) % n, h)
+    claims = {}
+    for r, c, _ in targets.values():
+        claims[(r, c)] = claims.get((r, c), 0) + 1
+    for i, (r, c, h) in targets.items():
+        if board[r, c] == 1 or claims[(r, c)] > 1:
+            alive[i] = False
+        heads[i] = (r, c)
+        heading[i] = h
+    for i, (r, c, _) in targets.items():
+        if board[r, c] == 0:
+            board[r, c] = 1
+            undo[i, 4], undo[i, 5] = r, c
+
+
+def undo_step(board, heads, heading, alive, undo):
+    """Put back the state `step_undoable` changed, from the `undo` record it wrote."""
+    for i in range(len(alive)):
+        if undo[i, 4] >= 0:
+            board[undo[i, 4], undo[i, 5]] = 0
+        heads[i, 0], heads[i, 1], heading[i], alive[i] = undo[i, 0], undo[i, 1], undo[i, 2], undo[i, 3]
+
+
 def over(alive, turn, max_turns):
     return int(alive.sum()) <= 1 or turn >= max_turns
 

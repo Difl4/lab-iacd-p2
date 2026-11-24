@@ -14,7 +14,7 @@ from pathlib import Path
 
 import numba
 from numba import njit as _njit
-from numba import prange, types
+from numba import objmode, prange, types
 from numba.core import cgutils
 from numba.extending import intrinsic
 
@@ -97,4 +97,4 @@ def atomic_cas(typingctx, arr, index, expected, new):
     return arr.dtype(arr, index, expected, new), codegen
 
 
-__all__ = ["njit", "prange", "cache_dir", "cache_folder", "atomic_add", "atomic_cas"]
+__all__ = ["njit", "objmode", "prange", "cache_dir", "cache_folder", "atomic_add", "atomic_cas"]

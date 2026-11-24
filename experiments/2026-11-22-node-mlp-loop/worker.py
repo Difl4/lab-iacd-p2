@@ -91,6 +91,10 @@ def release_all(server, secret, only=None):
 
 
 def _interrupt(*_):
+    """The first stop signal stops the worker; any further one is ignored from here on, so it cannot cut the games'
+    giving back short (24 Nov: systemd's stop arrived twice and the laptop kept 14 games)."""
+    signal.signal(signal.SIGTERM, signal.SIG_IGN)
+    signal.signal(signal.SIGINT, signal.SIG_IGN)
     raise KeyboardInterrupt
 
 
@@ -156,6 +160,7 @@ def main():
     for t in threads:
         t.start()
     signal.signal(signal.SIGTERM, _interrupt)                    # a stop from systemd too
+    signal.signal(signal.SIGINT, _interrupt)                     # Ctrl-C
     try:
         while any(t.is_alive() for t in threads):
             time.sleep(5)

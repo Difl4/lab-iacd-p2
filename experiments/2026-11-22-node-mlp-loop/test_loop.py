@@ -2,6 +2,7 @@
 counts places gained per game."""
 import json
 import os
+import time
 import subprocess
 import sys
 from pathlib import Path
@@ -410,3 +411,24 @@ def test_a_game_that_fails_goes_back_at_once_and_a_slot_failing_again_and_again_
     finally:
         stop.set()
         server.shutdown()
+
+
+def test_once_a_stop_signal_is_taken_further_ones_are_ignored():
+    """24 Nov: systemd's stop reached the worker twice; the second interrupted the first's handling before the games
+    were given back, so the laptop kept 14 of them."""
+    import signal
+    import worker
+    before = signal.getsignal(signal.SIGTERM), signal.getsignal(signal.SIGINT)
+    try:
+        signal.signal(signal.SIGTERM, worker._interrupt)
+        try:
+            os.kill(os.getpid(), signal.SIGTERM)
+            for _ in range(100):
+                time.sleep(0.01)
+        except KeyboardInterrupt:
+            pass
+        os.kill(os.getpid(), signal.SIGTERM)                # a second one: ignored, nothing raised
+        os.kill(os.getpid(), signal.SIGINT)
+        time.sleep(0.05)
+    finally:
+        signal.signal(signal.SIGTERM, before[0]); signal.signal(signal.SIGINT, before[1])

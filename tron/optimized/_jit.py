@@ -39,7 +39,7 @@ _portable_cpu()
 
 import numba  # noqa: E402
 from numba import njit as _njit  # noqa: E402
-from numba import prange, types  # noqa: E402
+from numba import objmode, prange, types  # noqa: E402
 from numba.core import caching, cgutils  # noqa: E402
 from numba.extending import intrinsic  # noqa: E402
 
@@ -207,4 +207,4 @@ def atomic_cas(typingctx, arr, index, expected, new):
     return arr.dtype(arr, index, expected, new), codegen
 
 
-__all__ = ["njit", "prange", "cache_dir", "cache_folder", "cache_name", "atomic_add", "atomic_cas"]
+__all__ = ["njit", "objmode", "prange", "cache_dir", "cache_folder", "cache_name", "atomic_add", "atomic_cas"]

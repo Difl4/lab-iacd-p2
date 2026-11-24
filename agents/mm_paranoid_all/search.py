@@ -16,9 +16,8 @@ import time
 import numpy as np
 
 from agents.mm_paranoid.search import first_safe_move, nearest_opponents
-from tron.standard.rules import step
-
 from tron.optimized.features import nb_territory
+from tron.optimized.rules import nb_step
 
 OPPONENTS = 2      # size of the team searched against: the nearest living opponents
 TIME_LIMIT = 0.75  # seconds per move; the tournament allows 1 s
@@ -30,6 +29,10 @@ deadline = 0.0     # set by policy at the start of every move, checked before ev
 
 class OutOfTime(Exception):
     pass
+
+
+nb_step(np.zeros((2, 2), np.uint8), np.zeros((2, 2), np.int32), np.zeros(2, np.int8), np.ones(2, np.bool_),
+        np.empty(2, np.int32), 0, np.zeros(2, np.int64))          # compile now, not inside play()
 
 
 def policy(board, heads, heading, alive, me, u):
@@ -97,7 +100,7 @@ def min_value(state, depth, my_move, alpha, beta):
 def result(state, moves):
     """The state after we and the team move (on copies, so the parent state stays as it was)."""
     board, heads, heading, alive = (a.copy() for a in state[:4])
-    step(board, heads, heading, alive, np.full(len(alive), -1, dtype=np.int32), 0, moves)
+    nb_step(board, heads, heading, alive, np.empty(len(alive), np.int32), 0, np.asarray(moves, np.int64))
     return board, heads, heading, alive, state[4]
 
 

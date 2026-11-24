@@ -1,0 +1,66 @@
+2616 riders, 327 games
+
+## How each rider ended (share of its riders; mean rank in brackets)
+
+| agent | n | sealed/own | sealed/team | sealed/outsider | sealed/other | head-on/team | head-on/outsider | crash | alive |
+|---|---|---|---|---|---|---|---|---|---|
+| `mm_paranoid_all` | 327 | 68% (4.4) | 22% (3.6) | 10% (3.0) | — | — | — | — | — |
+| `mm_fill` | 200 | 60% (4.5) | 32% (3.6) | 8% (3.2) | — | — | — | — | — |
+| `mm_ordering` | 327 | 67% (4.4) | 21% (3.9) | 12% (3.3) | — | — | — | — | — |
+| `mm_table` | 327 | 60% (4.3) | 28% (3.8) | 11% (3.0) | — | 0% (3.5) | — | — | — |
+| `mm_brs` | 327 | 60% (4.1) | 26% (3.7) | 12% (2.8) | — | 1% (4.2) | — | 1% (6.7) | — |
+| `mm_brs_table` | 327 | 66% (4.4) | 26% (3.7) | 6% (3.6) | — | 2% (5.9) | — | — | — |
+| `mm_maxn` | 200 | 62% (4.2) | 22% (3.9) | 12% (2.8) | — | 4% (7.2) | — | — | — |
+| `mm_offensive` | 200 | 6% (6.6) | 2% (8.0) | 1% (4.5) | — | 4% (7.5) | — | 88% (8.0) | — |
+| `mcts` | 254 | 33% (4.1) | 47% (4.0) | 19% (3.4) | — | 0% (6.5) | — | — | — |
+| `greedy_space` | 127 | 31% (7.5) | 60% (7.2) | 9% (5.8) | — | — | — | — | — |
+
+## Sealing ourselves in (own seals)
+
+| agent | own seals | turn (median) | region (median) | an open move existed | open move's region (median) | rank, open move existed | rank, no open move |
+|---|---|---|---|---|---|---|---|
+| `mm_paranoid_all` | 222 | 339 | 1036 | 94% | 4788 | 4.42 | 4.08 |
+| `mm_fill` | 119 | 330 | 1007 | 96% | 5738 | 4.53 | 4.80 |
+| `mm_ordering` | 219 | 344 | 1077 | 96% | 3863 | 4.38 | 6.25 |
+| `mm_table` | 197 | 357 | 1200 | 94% | 4268 | 4.35 | 3.67 |
+| `mm_brs` | 197 | 344 | 1207 | 92% | 3994 | 4.04 | 4.12 |
+| `mm_brs_table` | 216 | 327 | 1126 | 93% | 4357 | 4.47 | 4.00 |
+| `mm_maxn` | 124 | 339 | 1222 | 90% | 3510 | 4.21 | 3.75 |
+| `mm_offensive` | 11 | 187 | 49 | 64% | 11900 | 6.14 | 7.50 |
+| `mcts` | 85 | 516 | 988 | 94% | 1226 | 4.02 | 5.30 |
+| `greedy_space` | 40 | 344 | 6 | 22% | 382 | 6.78 | 7.68 |
+
+## Sealed riders: region, turn, and the solver's fill
+
+| agent | sealed | turn (median) | region (median) | region < 500 | reached turn 2000 | filled / bound (died) | cells lost to the fill (died, mean) |
+|---|---|---|---|---|---|---|---|
+| `mm_paranoid_all` | 327 | 344 | 1212 | 12% | 28% | 99.7% | 2.3 |
+| `mm_fill` | 200 | 333 | 1230 | 16% | 32% | 99.7% | 2.3 |
+| `mm_ordering` | 327 | 357 | 1156 | 13% | 33% | 99.7% | 2.6 |
+| `mm_table` | 326 | 357 | 1292 | 14% | 33% | 99.7% | 2.8 |
+| `mm_brs` | 321 | 362 | 1300 | 9% | 32% | 99.7% | 2.4 |
+| `mm_brs_table` | 322 | 347 | 1254 | 16% | 31% | 99.6% | 3.5 |
+| `mm_maxn` | 191 | 350 | 1309 | 9% | 29% | 99.7% | 3.1 |
+| `mm_offensive` | 16 | 206 | 220 | 62% | 6% | 99.8% | 0.7 |
+| `mcts` | 253 | 462 | 1176 | 19% | 33% | 99.6% | 3.1 |
+| `greedy_space` | 127 | 366 | 111 | 78% | 1% | 99.7% | 0.8 |
+
+## Rank against the region at the seal (all minimax, sealed riders)
+
+| region | riders | mean rank | own seal |
+|---|---|---|---|
+| 0–250 | 95 | 7.09 | 73% |
+| 250–500 | 174 | 6.50 | 79% |
+| 500–1000 | 481 | 5.63 | 74% |
+| 1000–1500 | 496 | 4.19 | 70% |
+| 1500–2000 | 316 | 2.58 | 62% |
+| 2000–∞ | 468 | 1.84 | 43% |
+
+## Who sealed the minimax riders sealed by someone else
+
+[('mm_paranoid_all', 120), ('mm_ordering', 110), ('mm_table', 100), ('mm_brs_table', 88), ('mm_maxn', 80), ('mm_brs', 78), ('mm_fill', 73), ('mcts', 46), ('greedy_space', 27), ('mm_offensive', 3)]
+
+## Head-on and crash, minimax: free moves at the turn before
+
+head-on 18 Counter({3: 10, 1: 5, 2: 3})
+crash 3 Counter({1: 3})

@@ -19,7 +19,7 @@ from agents.mm_paranoid.search import first_safe_move, nearest_opponents
 from agents.mm_paranoid_all.search import MAX_DEPTH, OPPONENTS, WIN, OutOfTime
 from tron.optimized.features import nb_territory
 from tron.optimized.fill import nb_fill_move, nb_isolated
-from tron.standard.rules import step
+from tron.optimized.rules import nb_step
 
 from . import clock
 from .opponents import TABLE, predicted_move, root_prev
@@ -111,7 +111,7 @@ def result(state, moves):
     """The state after everyone moves (on copies, so the parent state stays as it was)."""
     board, heads, heading, alive, prev, end = state
     board, heads, heading, new_alive = board.copy(), heads.copy(), heading.copy(), alive.copy()
-    step(board, heads, heading, new_alive, np.full(len(alive), -1, np.int32), 0, moves)
+    nb_step(board, heads, heading, new_alive, np.empty(len(alive), np.int32), 0, moves)
     prev = np.where(alive, moves != 0, prev)          # the move each rider just made becomes its previous one
     return board, heads, heading, new_alive, prev, end
 

@@ -9,8 +9,13 @@ The target is the leader, as in the paper's MP-Mix (§3, Algorithm 1): the membe
 at the root. Unlike MP-Mix, we always attack (there are no thresholds, and we never switch to max-n or paranoid). The
 paper found this alone was its worst player in Hearts (§4.1, Experiment 3), which is what we want to test in Tron.
 
-Our own value is not in the choice. Between moves equally bad for the target we take the one best for us: a tie
-rule the paper does not give, so ours.
+Our own death comes first (24 Nov). Without it, 88% of this agent's riders crashed into a trail in the minimax
+tournaments of 17-18 Nov (experiments/2026-11-23-mm-deaths): a line where we die stops early, so the target's value
+there is read at another depth than in the lines where we live, and when everyone dies in one round all values are
+0, below any territory. So our levels rank a move by: alive before dead; between deaths, the later; then the lowest
+value for the target; then the best for us (a tie rule the paper does not give, so ours). The paper has no player
+dying mid-game (Hearts, Risk), so it says nothing on this. And at the root a move into a trail is never played while
+a free cell is next to us.
 
 The rest is agents/mm_maxn's: the opponents' max-n with ties against us, values from territory, the other riders by
 the P(straight) table, no alpha-beta, iterative deepening, the fill once we are sealed off, the adaptive clock.
@@ -19,12 +24,13 @@ the P(straight) table, no alpha-beta, iterative deepening, the fill once we are 
 import numpy as np
 
 from agents.mm_maxn import search as maxn
-from agents.mm_maxn.search import evaluate, round_moves
+from agents.mm_maxn.search import round_moves
 from agents.mm_paranoid.search import first_safe_move, nearest_opponents
 from agents.mm_paranoid_all.search import MAX_DEPTH, OPPONENTS, WIN, OutOfTime
 from agents.mm_table import clock
 from agents.mm_table.opponents import root_prev
 from agents.mm_table.search import result
+from tron.encoding import DC, DR, TURN
 from tron.optimized.features import nb_territory
 from tron.optimized.fill import nb_fill_move, nb_isolated
 
@@ -62,15 +68,41 @@ def leader(state):
 
 
 def better(v, best, target):
-    """Is v a better choice for us than best: lower for the target, or as low and higher for us?"""
-    return best is None or v[target] < best[target] or (v[target] == best[target] and v[0] > best[0])
+    """Is v a better choice for us than best? Alive before dead; between deaths the later; then lower for the target;
+    then higher for us."""
+    return best is None or rank(v, target) > rank(best, target)
+
+
+def rank(v, target):
+    """The order of `better`, as a tuple compared left to right (our value is -WIN - rounds left once dead)."""
+    dead = v[0] <= -WIN
+    return (not dead, v[0] if dead else 0, -v[target], v[0])
+
+
+def evaluate(state, depth):
+    """mm_maxn's values, except that when every searched rider dies in the same round our value is a death too
+    (-WIN - rounds left), not 0. The team's stay 0, as their max-n sees it in mm_maxn."""
+    v = maxn.evaluate(state, depth)
+    if not state[3][0] and v[0] == 0:
+        v[0] = -WIN - depth
+    return v
+
+
+def free_moves(state):
+    """Our moves into a free cell; all three if there is none."""
+    board, heads, heading = state[0], state[1], state[2]
+    n = board.shape[0]
+    free = [m for m in range(3)
+            if board[(heads[0, 0] + DR[(heading[0] + TURN[m]) % 4]) % n,
+                     (heads[0, 1] + DC[(heading[0] + TURN[m]) % 4]) % n] == 0]
+    return free or [0, 1, 2]
 
 
 def search(state, depth, target):
     """(our move, the values it leads to) of a max-n search `depth` rounds deep, our levels attacking `target`."""
     moves = round_moves(state)
     best, value = 0, None
-    for move in range(3):
+    for move in free_moves(state):            # never into a trail while a free cell is next to us
         moves[0] = move
         v = turn(state, depth, moves, 1, target)
         if better(v, value, target):

@@ -42,7 +42,7 @@ def test_the_seat_answers_in_time_from_the_first_call(monkeypatch):
     game = TronGame(17, 128, seed=23)
     start = time.perf_counter()
     move = agent.play(*game.observation(0))
-    assert time.perf_counter() - start < 1.0 and move in ("forward", "left", "right")
+    assert time.perf_counter() - start < P.LIMIT_S and move in ("forward", "left", "right")
 
 
 def test_the_strength_runs_from_the_nets_priors_through_the_mlps_to_sharper():
@@ -93,7 +93,7 @@ def test_the_node_prior_seat_answers_in_time_from_the_first_call(monkeypatch):
     game = TronGame(16, 128, seed=43)
     start = time.perf_counter()
     move = agent.play_node(*game.observation(0))
-    assert time.perf_counter() - start < 1.0 and move in ("forward", "left", "right")
+    assert time.perf_counter() - start < P.LIMIT_S and move in ("forward", "left", "right")
 
 
 def test_the_scheduled_strength_slides_from_the_opening_value_to_the_late_one():

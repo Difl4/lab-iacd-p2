@@ -93,7 +93,7 @@ def test_the_shared_seat_answers_in_time_by_the_clock(monkeypatch):
         game.step({r.index: "forward" for r in game.alive})
         start = time.perf_counter()
         P.play(*game.observation(0))
-        assert time.perf_counter() - start < 1.0
+        assert time.perf_counter() - start < P.LIMIT_S
 
 
 def test_a_seat_can_share_its_tree_while_another_seat_in_the_process_keeps_a_forest(monkeypatch):

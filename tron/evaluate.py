@@ -48,7 +48,7 @@ import numpy as np
 
 from tron import record
 from tron.encoding import from_game, move_name
-from tron.engine import TronGame, ask_agent
+from tron.engine import MOVE_LIMIT_S, TronGame, ask_agent
 from tron.optimized.fill import nb_fill_move, nb_isolated
 
 
@@ -180,7 +180,7 @@ class Report:
         return "\n".join(lines)
 
 
-def evaluate(agents, lineup, games=100, size=128, max_turns=2000, seed=0, timeout=1.0, workers=None,
+def evaluate(agents, lineup, games=100, size=128, max_turns=2000, seed=0, timeout=MOVE_LIMIT_S, workers=None,
              stop_sealed=False):
     """Play `games` seeded games of `lineup` and report per agent (see the module docstring)."""
     missing = set(lineup) - set(agents)
@@ -248,7 +248,7 @@ def main():
     ap.add_argument("--size", type=int, default=128)
     ap.add_argument("--max-turns", type=int, default=2000)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--timeout", type=float, default=1.0)
+    ap.add_argument("--timeout", type=float, default=MOVE_LIMIT_S)
     ap.add_argument("--workers", type=int, default=None)
     ap.add_argument("--stop-sealed", action="store_true",
                     help="leave the fill to the shared solver and stop once all are sealed off (the open game)")

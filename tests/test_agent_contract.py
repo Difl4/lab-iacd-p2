@@ -15,12 +15,12 @@ from pathlib import Path
 import numpy as np
 
 from tron.agent import compiled_policy
-from tron.engine import TronGame
+from tron.engine import MOVE_LIMIT_S, TronGame
 
 AGENTS = Path(__file__).resolve().parents[1] / "agents"
 NAMES = sorted(p.name for p in AGENTS.iterdir() if (p / "play.py").is_file())
 BASELINES = ("safe_random", "greedy_space")
-LIMIT_S = 1.0                      # the tournament's limit (spec §4); the margin is each agent's to keep
+LIMIT_S = MOVE_LIMIT_S             # the tournament's limit (tron.engine); the margin is each agent's to keep
 
 
 def boards(count, seed):

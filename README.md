@@ -167,10 +167,25 @@ dentro de `play()`. O `tests/test_agent_contract.py` encontra cada pasta sozinho
 jogadas legais num 128×128, o tempo (< 0,9 s) e que os dois gémeos escolhem a mesma jogada.
 
 Qualquer agente com `optimized.py` pode ser adversário no treino: `VecTron(..., opponents="agents.<nome>")`.
-O `play.py` da raiz é uma linha que importa o agente vencedor da competição interna: o MCTS com a
-rede `net1` (`agents.mcts.play`; ranking em `experiments/ranking/ranking.ipynb`). O
+O `play.py` da raiz é uma linha que importa o agente vencedor da competição interna: desde 22 nov.,
+`agents.mcts.sharp`: o MCTS com a `net1` numa só árvore partilhada pelos núcleos, com as probabilidades da raiz
+misturadas com as da MLP foveada e mais afiadas na abertura, e desde 23 nov. as da MLP também em todos os nós abaixo
+da raiz (`experiments/2026-11-20-root-prior`). O
 `tests/test_submission.py` confirma que é esse o agente na raiz, que responde à chamada exata a tempo e que o
 `packages.txt` está bem formado.
+
+**Código compilado enviado.** Compilar a procura de raiz custa ~77 s, mais do que os 30 s que o torneio espera
+pelo processo do agente (22 nov.: `worker did not respond within 30.000s`). Por isso o repositório leva o código já
+compilado em `shipped_cache/<hash>-numba<versão>/`, para as versões de Numba que o Nix pode instalar (0.61.0, 0.63.1,
+0.67.0) e a nossa (0.68.1), num conjunto de instruções fixo (x86-64-v3, o do i7-9700) e com os ficheiros nomeados
+pelo seu caminho dentro do repositório (`tron/optimized/_jit.py`). Numa pasta nova o import demora ~0,5 s. O hash
+cobre todo o código em `tron/`, `agents/` e `experiments/`: depois de mudar código, antes do commit,
+
+```bash
+python -m tron.optimized.ship_cache <python com numba 0.61.0> <0.63.1> <0.67.0>
+```
+
+e o `tests/test_submission.py` falha enquanto o código enviado não corresponder ao código.
 
 ## Requisitos (secção 3 do enunciado) e onde estão
 
@@ -187,14 +202,14 @@ rede `net1` (`agents.mcts.play`; ranking em `experiments/ranking/ranking.ipynb`)
 | 9 | Fim com ≤1 vivo ou ao atingir o limite de turnos (2000) | `TronGame.over` |
 | 10 | Classificação por sobrevivência; empates partilham a média das posições | `TronGame.ranking()` |
 | 11 | Protocolo `play(board, position, opponent_heads)`: cópia privada do tabuleiro (0 livre/1 ocupado), `(linha, coluna, direção)` | `TronGame.observation()` |
-| 12 | Timeout de 1 s, exceção ou resposta ilegal ⇒ `forward` e incidente registado | `ask_agent()` |
+| 12 | Timeout (1 s no enunciado; 1,5 s desde os resultados de 24 nov., `MOVE_LIMIT_S`), exceção ou resposta ilegal ⇒ `forward` e incidente registado | `ask_agent()` |
 
 ## Ficheiros
 
 - `tron/engine.py` — modelo do jogo (regras, sem dependências gráficas).
 - `tron/gui.py` — janela pygame para humanos e/ou bots.
 - `tests/test_engine.py` — testes de cada regra.
-- `play.py` — o ponto de entrada do torneio: importa o agente escolhido de `agents/` (por agora, `greedy_space`).
+- `play.py` — o ponto de entrada do torneio: importa o agente escolhido de `agents/` (`agents.mcts.sharp`; ver "Agentes: uma pasta por agente").
 - `agents/` — um agente por pasta; ver "Agentes: uma pasta por agente".
 - `tron/standard/`, `tron/optimized/`, `tron/env.py`, `tron/evaluate.py` — ver "Ambiente de simulação partilhado".
 - `tests/test_twins.py`, `tests/test_vectron.py`, `tests/test_evaluate_play.py`, `tests/test_agent_contract.py` — as duas versões contra o motor, o ambiente, a avaliação, o protocolo, e o contrato de cada agente.

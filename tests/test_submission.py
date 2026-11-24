@@ -1,10 +1,13 @@
 """What the tournament takes (project statement, sections 4 and 5): play.py at the repository root, called with
 play(board, position, opponent_heads), and packages.txt with the extra Nix packages."""
 
+import os
 import time
 from pathlib import Path
 
 import numpy as np
+
+from tron.engine import MOVE_LIMIT_S
 
 ROOT = Path(__file__).resolve().parents[1]
 SUBMITTED = "agents.mcts.sharp"         # the internal competition's winner (experiments/2026-11-20-root-prior)
@@ -25,7 +28,7 @@ def test_the_root_play_answers_the_exact_call_in_time():
     before = board.copy()
     start = time.perf_counter()
     move = play.play(board, tuple(position), [tuple(o) for o in opponents])
-    assert move in ("forward", "left", "right") and time.perf_counter() - start < 1.0
+    assert move in ("forward", "left", "right") and time.perf_counter() - start < MOVE_LIMIT_S
     assert (board == before).all()                     # the caller's board is left as it was
 
 
@@ -49,6 +52,57 @@ def test_the_root_play_searches_one_shared_tree_from_the_sharpened_root_prior():
     x = fovea_root.inputs(b, heads, heading, alive, 0, nb_net_input(b, heads, heading, alive, 0, fovea_root.CROP))
     want = fovea_root.blend(p_net, fovea_root.policy(sharp.weights(), x), sharp.K_OPEN)
     assert np.allclose(tree[5][0, 0], want, atol=1e-6)
+
+
+def test_the_root_play_puts_the_mlp_at_every_node_below_its_root(monkeypatch):
+    """The submitted seat searches as the MLP-at-every-node seat of the 22 Nov match
+    (experiments/2026-11-20-root-prior agent.play_s15_05_node_shared): the same tree from the same position (one
+    worker makes both deterministic)."""
+    import importlib
+    import play
+    from agents.mcts import play as P
+    from tron.engine import TronGame
+    monkeypatch.setenv("MCTS_ITERATIONS", "200")
+    monkeypatch.setenv("MCTS_THREADS", "1")
+    agent = importlib.import_module("experiments.2026-11-20-root-prior.agent")
+    obs = TronGame(n_riders=16, size=128, seed=93).observation(0)
+    agent.play_s15_05_node_shared(*obs)
+    want = [x.copy() for x in P._forest["trees"]]
+    play.play(*obs)
+    got = P._forest["trees"]
+    assert want[3][0, 0] > 1                                   # the search really ran
+    assert all(np.array_equal(a, b) for a, b in zip(want, got))
+
+
+def test_the_submission_imports_from_the_shipped_cache_without_compiling(tmp_path):
+    """A machine that has never compiled our code (the tournament's: an empty .numba_cache) loads play.py's compiled
+    code from shipped_cache/ instead of compiling it, which took 77 s (22 Nov) against the tournament's 30 s for a
+    worker to answer. Fails when a source edit made the shipped cache stale: run python -m tron.optimized.ship_cache."""
+    import subprocess
+    import sys
+    from tron.optimized._jit import cache_name
+    assert (ROOT / "shipped_cache" / cache_name()).is_dir(), "stale: python -m tron.optimized.ship_cache"
+    env = {**os.environ, "TRON_NUMBA_CACHE_ROOT": str(tmp_path), "NUMBA_DEBUG_CACHE": "1"}
+    env.pop("TRON_NUMBA_SHIPPED_ROOT", None)
+    env.pop("TRON_NUMBA_SOURCES", None)
+    out = subprocess.run([sys.executable, "-c", "import play"], cwd=ROOT, env=env, capture_output=True, text=True,
+                         timeout=300)
+    assert out.returncode == 0, out.stderr
+    assert out.stdout.count("data loaded") >= 10                 # the searches (15 on 22 Nov), really loaded
+    assert "data saved" not in out.stdout                         # and none compiled
+
+
+def test_a_submitted_move_uses_the_staffs_1_5_s_and_stays_inside_it(monkeypatch):
+    """The staff raised the move limit from 1 s to 1.5 s (announcement of 23 Nov 2026, from the 24 Nov results): a
+    move searches until just before it, through the exact three-argument entry point."""
+    import play
+    from tron.engine import TronGame, think
+    monkeypatch.delenv("MCTS_ITERATIONS", raising=False)
+    monkeypatch.delenv("MCTS_BUDGET_S", raising=False)
+    game = TronGame(n_riders=16, size=128, seed=31)
+    play.play(*game.observation(0))                               # the first call settles the clock
+    move, elapsed = think(play.play, game.observation(1), timeout=1.5)
+    assert move in ("forward", "left", "right") and 1.3 < elapsed < 1.5
 
 
 def test_packages_txt_names_nix_python_packages_and_numba():

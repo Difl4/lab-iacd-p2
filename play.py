@@ -1,8 +1,8 @@
 """Tournament entry point (spec section 4): play(board, position, opponent_heads) -> move.
 
-The submitted agent is whichever folder under agents/ won the internal competition: the MCTS with the
-net1 policy net on one tree shared by every core, its roots led by the foveated MLP's priors
-(agents/mcts/sharp.py; experiments/2026-11-20-root-prior).
+The tournament runs only submission/: the agent that won the internal competition, copied there with its compiled
+code by `python -m tron.release <module:function>` (submission/RELEASE.json says which agent and commit). Nothing
+merged into tron/, agents/ or experiments/ changes what plays until the next release.
 """
 
-from agents.mcts.sharp import play  # noqa: F401  (the tournament imports play from here)
+from submission.play import play  # noqa: F401  (the tournament imports play from here)

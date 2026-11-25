@@ -167,25 +167,30 @@ dentro de `play()`. O `tests/test_agent_contract.py` encontra cada pasta sozinho
 jogadas legais num 128×128, o tempo (< 0,9 s) e que os dois gémeos escolhem a mesma jogada.
 
 Qualquer agente com `optimized.py` pode ser adversário no treino: `VecTron(..., opponents="agents.<nome>")`.
-O `play.py` da raiz é uma linha que importa o agente vencedor da competição interna: desde 22 nov.,
-`agents.mcts.sharp`: o MCTS com a `net1` numa só árvore partilhada pelos núcleos, com as probabilidades da raiz
-misturadas com as da MLP foveada e mais afiadas na abertura, e desde 23 nov. as da MLP também em todos os nós abaixo
-da raiz (`experiments/2026-11-20-root-prior`). O
-`tests/test_submission.py` confirma que é esse o agente na raiz, que responde à chamada exata a tempo e que o
-`packages.txt` está bem formado.
-
-**Código compilado enviado.** Compilar a procura de raiz custa ~77 s, mais do que os 30 s que o torneio espera
-pelo processo do agente (22 nov.: `worker did not respond within 30.000s`). Por isso o repositório leva o código já
-compilado em `shipped_cache/<hash>-numba<versão>/`, para as versões de Numba que o Nix pode instalar (0.61.0, 0.63.1,
-0.67.0) e a nossa (0.68.1), num conjunto de instruções fixo (x86-64-v3, o do i7-9700) e com os ficheiros nomeados
-pelo seu caminho dentro do repositório (`tron/optimized/_jit.py`). Numa pasta nova o import demora ~0,5 s. O hash
-cobre todo o código em `tron/`, `agents/` e `experiments/`: depois de mudar código, antes do commit,
+**O que o torneio corre: `submission/`.** O `play.py` da raiz importa só `submission/`, uma cópia selada do agente
+vencedor da competição interna, com o código compilado. Desde 22 nov. é `agents.mcts.sharp`: o MCTS com a `net1`
+numa só árvore partilhada pelos núcleos, com as probabilidades da raiz misturadas com as da MLP foveada e mais
+afiadas na abertura, e desde 23 nov. as da MLP também em todos os nós abaixo da raiz
+(`experiments/2026-11-20-root-prior`). Nada que se junte ao `main` em `tron/`, `agents/` ou `experiments/` muda o que
+joga no torneio até à próxima versão:
 
 ```bash
-python -m tron.optimized.ship_cache <python com numba 0.61.0> <0.63.1> <0.67.0>
+python -m tron.release agents.mcts.sharp:play <python com numba 0.61.0> <0.63.1> <0.67.0>
 ```
 
-e o `tests/test_submission.py` falha enquanto o código enviado não corresponder ao código.
+O `tron/release.py` joga o agente (um jogo inteiro e a primeira jogada de um de 16) para saber que módulos e
+ficheiros usa, copia-os para `submission/` com os imports reescritos para `submission.*`, compila o código para cada
+versão de Numba que o Nix pode instalar (0.61.0 em nixos-25.05, 0.63.1 em 25.11 e 26.05, 0.67.0 em unstable) e para a
+nossa (0.68.1), e só termina se a cópia jogar exatamente como o original e se um import numa pasta nova não compilar
+nada. O `submission/RELEASE.json` guarda o agente, o commit e o hash de cada ficheiro. Nunca se edita `submission/` à
+mão.
+
+**Porquê.** Compilar a procura de raiz custa ~77 s, mais do que os 30 s que o torneio espera pelo processo do agente.
+O código compilado é identificado por um hash das fontes; quando ele estava na raiz, o hash cobria `tron/`, `agents/` e
+`experiments/` inteiros, e um merge que não reconstruiu a cache (24 nov.) deixou-nos fora de todos os jogos de 25 nov.
+(`worker did not respond within 30.000s`). Agora o hash cobre só `submission/`. O `tests/test_submission.py` verifica
+que o agente na raiz só carrega código de `submission/`, que `submission/` não foi editado depois da versão, que um
+import numa pasta nova não compila nada, que responde à chamada exata a tempo e que o `packages.txt` está bem formado.
 
 ## Requisitos (secção 3 do enunciado) e onde estão
 

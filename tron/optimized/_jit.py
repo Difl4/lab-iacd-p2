@@ -1,15 +1,15 @@
 """The only place Numba is imported.
 
-Compiled functions are cached on disk in `.numba_cache/<hash>-numba<version>/` at the repository root, where the
-hash covers the content of every source file under tron/, agents/ and experiments/: an edit anywhere
-starts a new cache, so no caller keeps the old compiled body of a function it calls. When that folder
+Compiled functions are cached on disk in `.numba_cache/<hash>-numba<version>/` at the root of this copy of the code
+(the repository, or submission/ for the released agent: tron.release), where the hash covers the content of every
+source file under that root's tron/, agents/ and experiments/: an edit anywhere starts a new cache, so no caller keeps the old compiled body of a function it calls. When that folder
 cannot be written, everything compiles in memory and nothing is written at all. Set
 TRON_NUMBA_CACHE=0 to compile in memory anyway.
 
 The cache is portable: it names files by their path inside the repository, never where the repository
 lives, and on x86-64 it compiles for one fixed instruction set (x86-64-v3) rather than the host's. So a
-cache built here loads on the tournament's machine, and `shipped_cache/<hash>/` (tracked, built by
-`python -m tron.optimized.ship_cache`, one folder per Numba version) seeds `.numba_cache/<hash>/` there: the
+cache built here loads on the tournament's machine, and `shipped_cache/<hash>/` (in submission/, built by
+`python -m tron.release`, one folder per Numba version) seeds `.numba_cache/<hash>/` there: the
 first import loads instead of compiling. A shipped folder that cannot be copied is read in place, and what it lacks
 compiles in memory.
 """
@@ -65,7 +65,7 @@ def _relative(py_file):
     """A source file's directory relative to its folder's parent, or None outside every folder."""
     path = Path(py_file).resolve()
     for folder in _folders():
-        if path.is_relative_to(folder.parent):
+        if path.is_relative_to(folder):
             return path.parent.relative_to(folder.parent).as_posix()
     return None
 
@@ -121,14 +121,15 @@ def cache_dir():
 
 
 class _RepoLocator(caching._SourceFileBackedLocatorMixin, caching._CacheLocator):
-    """Numba's locator for config.CACHE_DIR, with the subfolder named by the file's place in the repository
-    (Numba hashes the absolute path, which another machine does not share) and the file stamped by its content; a
-    folder it cannot write is read."""
+    """Numba's locator for this copy's cache folder (cache_folder(), not Numba's one config.CACHE_DIR: a process that
+    imports both tron and the released submission.tron keeps each copy's code apart), with the subfolder named by the
+    file's place in the repository (Numba hashes the absolute path, which another machine does not share) and the
+    file stamped by its content; a folder it cannot write is read."""
 
     def __init__(self, py_func, py_file):
         self._py_file = py_file
         self._lineno = py_func.__code__.co_firstlineno
-        self._cache_path = os.path.join(numba.config.CACHE_DIR, _relative(py_file).replace("/", "_"))
+        self._cache_path = os.path.join(str(cache_folder()), _relative(py_file).replace("/", "_"))
 
     def get_cache_path(self):
         return self._cache_path
@@ -139,7 +140,7 @@ class _RepoLocator(caching._SourceFileBackedLocatorMixin, caching._CacheLocator)
 
     @classmethod
     def from_function(cls, py_func, py_file):
-        if not numba.config.CACHE_DIR or not os.path.exists(py_file) or _relative(py_file) is None:
+        if cache_folder() is None or not os.path.exists(py_file) or _relative(py_file) is None:
             return None
         self = cls(py_func, py_file)
         try:

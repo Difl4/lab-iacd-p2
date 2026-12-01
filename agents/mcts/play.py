@@ -772,8 +772,9 @@ def _play(board, position, opponent_heads, net_variable, student=None, root_prio
                                              carry(net_variable), prev_known(net_variable))
     if callable(steer) and how_straight is not None:              # maps relative to this search's own table
         steer = steer(how_straight, prev, b, heads, heading)
-    if steer is not None and how_straight is not None:
-        options = dict(options, steer=steer, steer_beta=1.0)
+    if steer is not None and how_straight is not None:          # steer_on: the riders and bands that have a map
+        options = dict(options, steer=steer, steer_beta=1.0,
+                       steer_on=np.ascontiguousarray((steer != 0).reshape(steer.shape[0], steer.shape[1], -1).any(-1)))
     if with_value is not None and with_net is None:
         raise ValueError(f"{net_variable.replace('MCTS_NET', 'MCTS_VALUE')} needs a net in {net_variable}")
     with_student = student.root(b, heads, heading, alive) if student is not None else None

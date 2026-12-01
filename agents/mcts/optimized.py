@@ -172,15 +172,17 @@ STEER_EPS = 1e-4     # a band's probability floor: a cell off the forecast leave
 @njit
 def nb_steer_band(depth):
     """The forecast band of a cell entered `depth` turns below the root (agents.mcts.exploit.BANDS); -1 past it."""
-    return 0 if depth <= 5 else 1 if depth <= 10 else 2 if depth <= 20 else 3 if depth <= 40 else 4 if depth <= 80 else -1
+    return (0 if depth <= 1 else 1 if depth <= 5 else 2 if depth <= 10 else 3 if depth <= 20 else 4 if depth <= 40
+            else 5 if depth <= 80 else -1)
 
 
 @njit
 def nb_opponent_moves_net(board, heads, heading, alive, me, rng, moves, weights, crop, radius, chosen, straight=None, prev=None,
-                          ladder=None, hist=None, shift=None, steer=None, steer_beta=1.0, depth=0):
+                          ladder=None, hist=None, shift=None, steer=None, steer_beta=1.0, depth=0, steer_on=None):
     """steer (R, bands, n, n), forecast maps made at the root (agents.mcts.exploit): an opponent with a choice draws
     its move from the table's odds (or even odds) times (STEER_EPS + its band's value at the cell the move enters) **
-    steer_beta, the band of `depth`, the turn being simulated below the root."""
+    steer_beta, the band of `depth`, the turn being simulated below the root. steer_on (R, bands) bool: the riders and
+    bands with a map; the others draw by the table alone, without reading the maps."""
     n = board.shape[0]
     free = np.empty(3, np.int64)
     band = nb_steer_band(depth) if steer is not None else -1
@@ -214,7 +216,7 @@ def nb_opponent_moves_net(board, heads, heading, alive, me, rng, moves, weights,
                     break
         elif ladder is not None and k > 1:
             moves[i] = nb_ladder_move(board, heads, heading, i, hist, ladder, u, shift)
-        elif steer is not None and band >= 0 and k > 1:
+        elif steer is not None and band >= 0 and k > 1 and (steer_on is None or steer_on[i, band]):
             p = -1.0
             if straight is not None and free[0] == 0:
                 row = prev[i] + (2 * i if straight.shape[0] > 2 else 0)
@@ -299,11 +301,11 @@ def nb_rollout_move(board, heads, heading, me, u):
 
 @njit
 def nb_simulated_opponents(b, hd, hg, al, me, rng, moves, weights, crop, radius, chosen, straight, pv, ladder, hs, shift,
-                           hostile, hostile_p, modelled, steer=None, steer_beta=1.0, depth=0):
+                           hostile, hostile_p, modelled, steer=None, steer_beta=1.0, depth=0, steer_on=None):
     """standard.simulated_opponents; steer, steer_beta, depth: nb_opponent_moves_net's."""
     if modelled:
         nb_opponent_moves_net(b, hd, hg, al, me, rng, moves, weights, crop, radius, chosen, straight, pv, ladder, hs,
-                              shift, steer, steer_beta, depth)
+                              shift, steer, steer_beta, depth, steer_on)
     else:
         nb_opponent_moves(b, hd, hg, al, me, rng, moves)
     if hostile_p > 0:
@@ -582,7 +584,8 @@ def _record_heads(hd, al, n, filled, n_filled):
 @njit
 def nb_search_net(tree, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0, value_net=None,
                   straight=None, prev=None, ladder=None, hist=None, shift=None, leaf=LEAF_TERRITORY, hostile_k=0,
-                  hostile_p=0.0, rollout=0, student=None, fovea=None, shared=False, steer=None, steer_beta=1.0):
+                  hostile_p=0.0, rollout=0, student=None, fovea=None, shared=False, steer=None, steer_beta=1.0,
+                  steer_on=None):
     """value_net (agents.mcts.value.load_value): leaves scored by the learned value instead of nb_leaf_value.
     shared: this call is one worker of nb_shared_search_net on a tree other workers search at the same time: visits
     added on the way down, values on the way back (the in-flight visits are the virtual loss), selection by
@@ -655,7 +658,7 @@ def nb_search_net(tree, board, heads, heading, alive, me, iterations, weights, c
             else:
                 a = nb_select(child, visits, value, node)
             nb_simulated_opponents(b, hd, hg, al, me, rng, moves, weights, crop, radius, chosen, straight, pv, ladder, hs,
-                                   shift, hostile, hp, modelled, steer, steer_beta, turn + 1)
+                                   shift, hostile, hp, modelled, steer, steer_beta, turn + 1, steer_on)
             moves[me] = a
             turn = nb_step(b, hd, hg, al, death, turn, moves)
             if student is not None:
@@ -692,7 +695,7 @@ def nb_search_net(tree, board, heads, heading, alive, me, iterations, weights, c
                 ended = False
                 for _ in range(rollout):
                     nb_simulated_opponents(b, hd, hg, al, me, rng, moves, weights, crop, radius, chosen, straight, pv,
-                                           ladder, hs, shift, hostile, hp, modelled, steer, steer_beta, turn + 1)
+                                           ladder, hs, shift, hostile, hp, modelled, steer, steer_beta, turn + 1, steer_on)
                     moves[me] = nb_rollout_move(b, hd, hg, me, nb_uniform(rng))
                     turn = nb_step(b, hd, hg, al, death, turn, moves)
                     if student is not None:
@@ -830,19 +833,20 @@ def nb_forest_search(forest, board, heads, heading, alive, me, iterations, leaf=
 @njit(parallel=True, nogil=True)        # nogil: a Python thread (the student's context) runs during the search
 def nb_forest_search_net(forest, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0,
                          value_net=None, straight=None, prev=None, ladder=None, hist=None, shift=None, leaf=LEAF_TERRITORY,
-                         hostile_k=0, hostile_p=0.0, rollout=0, student=None, fovea=None, steer=None, steer_beta=1.0):
+                         hostile_k=0, hostile_p=0.0, rollout=0, student=None, fovea=None, steer=None, steer_beta=1.0,
+                         steer_on=None):
     child, visits, value, meta, rng, prior = forest
     for p in prange(child.shape[0]):
         nb_search_net((child[p], visits[p], value[p], meta[p], rng[p], prior[p]), board, heads, heading, alive,
                       me, iterations, weights, crop, puct, opponents, value_net, straight, prev, ladder, hist, shift,
-                      leaf, hostile_k, hostile_p, rollout, student, fovea, False, steer, steer_beta)
+                      leaf, hostile_k, hostile_p, rollout, student, fovea, False, steer, steer_beta, steer_on)
 
 
 @njit(parallel=True, nogil=True)
 def nb_shared_search_net(tree, rngs, board, heads, heading, alive, me, iterations, weights, crop, puct,
                          opponents=0, value_net=None, straight=None, prev=None, ladder=None, hist=None, shift=None,
                          leaf=LEAF_TERRITORY, hostile_k=0, hostile_p=0.0, rollout=0, student=None, fovea=None, steer=None,
-                         steer_beta=1.0):
+                         steer_beta=1.0, steer_on=None):
     """One tree searched by rngs.shape[0] workers at once (21 Nov, Tiago: the depth of one tree with every core's
     iterations), each doing `iterations` (as each tree of nb_forest_search_net) with its own random stream. A node
     count past the capacity (slots claimed after it filled) is set back to it."""
@@ -850,7 +854,7 @@ def nb_shared_search_net(tree, rngs, board, heads, heading, alive, me, iteration
     for w in prange(rngs.shape[0]):
         nb_search_net((child, visits, value, meta, rngs[w], prior), board, heads, heading, alive, me, iterations,
                       weights, crop, puct, opponents, value_net, straight, prev, ladder, hist, shift, leaf, hostile_k,
-                      hostile_p, rollout, student, fovea, True, steer, steer_beta)
+                      hostile_p, rollout, student, fovea, True, steer, steer_beta, steer_on)
     if meta[NODES] > child.shape[0]:
         meta[NODES] = child.shape[0]
 

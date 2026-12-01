@@ -720,7 +720,7 @@ def play_d(board, position, opponent_heads):
 
 
 def _play(board, position, opponent_heads, net_variable, student=None, root_prior=None, node_prior=None, shared=None,
-          weights=None):
+          weights=None, steer=None, started=None):
     """student: an object with observe(b, heads, heading) (every call), root(b, heads, heading, alive) (the search's
     student tuple, or None for the usual leaf) and charge (seconds taken off the budget: its own work outside the
     search; experiments/2026-11-17-student/agent.py). root_prior: (fovea_root weights (fovea_root.load), strength k):
@@ -729,8 +729,12 @@ def _play(board, position, opponent_heads, net_variable, student=None, root_prio
     our priors at every node of the search instead of the net (optimized.nb_fovea_prior; the root's included). shared:
     this seat's tree is one tree for every worker (True) or a forest (False); None follows MCTS_SHARED (shared_on).
     weights: a net file (load_net) whose weights and crop replace the entry's net's everywhere it is used, its puct,
-    opponent radius and every other setting of the entry kept (a candidate net in one seat)."""
-    start = time.perf_counter()
+    opponent radius and every other setting of the entry kept (a candidate net in one seat). steer: forecast maps
+    (agents.mcts.exploit) the simulated opponents lean to (optimized.nb_opponent_moves_net), or a function of (table,
+    prev, b, heads, heading) returning them, called with this search's opponent table; needs the straight table.
+    started: the perf_counter() at which the caller's move began, when it worked before this call (the budget counts
+    from there)."""
+    start = time.perf_counter() if started is None else started
     deadline = start + budget() - (student.charge if student is not None else 0.0)
     b, heads, heading, alive = from_protocol(board, position, opponent_heads)
     if int(np.count_nonzero(b)) <= len(heads):
@@ -766,6 +770,10 @@ def _play(board, position, opponent_heads, net_variable, student=None, root_prio
     elif how_straight is not None:
         how_straight, prev = opponents_model(b, heads, heading, how_straight, count(net_variable), net_variable,
                                              carry(net_variable), prev_known(net_variable))
+    if callable(steer) and how_straight is not None:              # maps relative to this search's own table
+        steer = steer(how_straight, prev, b, heads, heading)
+    if steer is not None and how_straight is not None:
+        options = dict(options, steer=steer, steer_beta=1.0)
     if with_value is not None and with_net is None:
         raise ValueError(f"{net_variable.replace('MCTS_NET', 'MCTS_VALUE')} needs a net in {net_variable}")
     with_student = student.root(b, heads, heading, alive) if student is not None else None

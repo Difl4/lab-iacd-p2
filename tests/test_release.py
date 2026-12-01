@@ -20,3 +20,14 @@ def test_a_file_beside_the_source_folders_is_not_this_copys(monkeypatch, tmp_pat
     monkeypatch.setenv("TRON_NUMBA_SOURCES", str(tmp_path / "tron"))
     assert _jit._relative(tmp_path / "tron" / "f.py") == "tron"
     assert _jit._relative(tmp_path / "submission" / "tron" / "f.py") is None
+
+
+def test_the_trace_ignores_files_opened_by_descriptor(tmp_path):
+    """open(fd) (torch opens descriptors at import) is not a file of the repository: the trace notes paths only."""
+    import os
+    import subprocess
+    import sys
+    head = release._TRACE.split("module, name =")[0]          # the recording, without playing an agent
+    code = head + "fd = os.open(os.devnull, os.O_RDONLY)\nopened(fd).close()\nprint(sorted(read))\n"
+    r = subprocess.run([sys.executable, "-c", code], cwd=tmp_path, capture_output=True, text=True)
+    assert r.returncode == 0 and r.stdout.strip() == "[]", (r.stdout, r.stderr[-500:])

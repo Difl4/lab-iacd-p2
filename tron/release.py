@@ -36,7 +36,9 @@ root = os.getcwd()
 read = set()
 _open, _load = builtins.open, np.load
 def note(f):
-    s = os.path.abspath(str(f))
+    if not isinstance(f, (str, bytes, os.PathLike)):     # a descriptor (torch opens some at import): no file
+        return
+    s = os.path.abspath(os.fsdecode(f))
     if s.startswith(root + os.sep):
         read.add(os.path.relpath(s, root))
 def opened(f, *a, **k):

@@ -281,8 +281,17 @@ def ladder_move(board, heads, heading, i, hist, ladder, u, shift=None):
     return last
 
 
+STEER_EPS = 1e-4     # optimized.STEER_EPS
+
+
+def steer_band(depth):
+    """optimized.nb_steer_band."""
+    return (0 if depth <= 1 else 1 if depth <= 5 else 2 if depth <= 10 else 3 if depth <= 20 else 4 if depth <= 40
+            else 5 if depth <= 80 else -1)
+
+
 def opponent_moves_net(board, heads, heading, alive, me, rng, moves, weights, crop, radius, chosen, straight=None, prev=None,
-                       ladder=None, hist=None, shift=None):
+                       ladder=None, hist=None, shift=None, steer=None, steer_beta=1.0, depth=0, steer_on=None):
     """opponent_moves, except that an opponent that is `chosen`, or whose head is within `radius` cells of
     ours (torus, either axis), samples its move from the net's policy (net_input from its own view) among
     its free moves. The others, given a `straight` table, keep straight on with probability
@@ -291,8 +300,9 @@ def opponent_moves_net(board, heads, heading, alive, me, rng, moves, weights, cr
     two rows per rider (rider i's at 2 i and 2 i + 1) gives each opponent its own (rider_tables); without
     one they pick any free move alike. Given a `ladder` (LADDER_SHAPE) and every rider's `hist`ory, the others draw
     from it instead (ladder_move). One random number per opponent either way, so radius 0, nobody chosen and no
-    table is opponent_moves exactly."""
+    table is opponent_moves exactly. steer: optimized.nb_opponent_moves_net's (forecasts of predictable riders)."""
     n = board.shape[0]
+    band = steer_band(depth) if steer is not None else -1
     for i in range(len(alive)):
         moves[i] = 0
         if i == me or not alive[i]:
@@ -315,6 +325,24 @@ def opponent_moves_net(board, heads, heading, alive, me, rng, moves, weights, cr
                     break
         elif ladder is not None and len(free) > 1:
             moves[i] = ladder_move(board, heads, heading, i, hist, ladder, u, shift)
+        elif steer is not None and band >= 0 and len(free) > 1 and (steer_on is None or steer_on[i, band]):
+            k, p = len(free), -1.0
+            if straight is not None and free[0] == 0:
+                row = prev[i] + (2 * i if len(straight) > 2 else 0)
+                p = straight[row, k - 2, wall_bucket(wall_ahead(board, heads[i, 0], heads[i, 1], heading[i]))]
+            w = []
+            for j, m in enumerate(free):
+                base = 1.0 / k if p < 0 else (p if j == 0 else (1.0 - p) / (k - 1))
+                h = (heading[i] + TURN[m]) % 4
+                q = float(steer[i, band, (heads[i, 0] + DR[h]) % n, (heads[i, 1] + DC[h]) % n])
+                w.append(base * (STEER_EPS + q) ** steer_beta)
+            x = u * sum(w)
+            moves[i] = free[-1]
+            for j, m in enumerate(free):
+                x -= w[j]
+                if x < 0:
+                    moves[i] = m
+                    break
         elif straight is not None and len(free) > 1 and free[0] == 0:
             row = prev[i] + (2 * i if len(straight) > 2 else 0)
             p = straight[row, len(free) - 2, wall_bucket(wall_ahead(board, heads[i, 0], heads[i, 1], heading[i]))]
@@ -370,11 +398,12 @@ def rollout_move(board, heads, heading, me, u):
 
 
 def simulated_opponents(b, hd, hg, al, me, rng, moves, weights, crop, radius, chosen, straight, pv, ladder, hs, shift,
-                        hostile, hostile_p, modelled):
+                        hostile, hostile_p, modelled, steer=None, steer_beta=1.0, depth=0, steer_on=None):
     """Every opponent's move for one simulated step: opponent_moves_net when `modelled` (a net radius, a table),
     else opponent_moves; then the hostile ones (hostile_moves) when hostile_p > 0."""
     if modelled:
-        opponent_moves_net(b, hd, hg, al, me, rng, moves, weights, crop, radius, chosen, straight, pv, ladder, hs, shift)
+        opponent_moves_net(b, hd, hg, al, me, rng, moves, weights, crop, radius, chosen, straight, pv, ladder, hs, shift,
+                           steer, steer_beta, depth, steer_on)
     else:
         opponent_moves(b, hd, hg, al, me, rng, moves)
     if hostile_p > 0:
@@ -549,7 +578,8 @@ def search(tree, board, heads, heading, alive, me, iterations, leaf=LEAF_TERRITO
 
 
 def search_net(tree, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0, straight=None, prev=None,
-               ladder=None, hist=None, shift=None, leaf=LEAF_TERRITORY, hostile_k=0, hostile_p=0.0, rollout=0):
+               ladder=None, hist=None, shift=None, leaf=LEAF_TERRITORY, hostile_k=0, hostile_p=0.0, rollout=0,
+               steer=None, steer_beta=1.0, steer_on=None):
     """search, selecting by PUCT with the net's policy (load_net) as priors when puct > 0. A node's
     prior is the net on the first position the search walks through it in. opponents > 0: opponents
     within that many cells move by the net too (opponent_moves_net); opponents < 0: the -opponents
@@ -605,7 +635,7 @@ def search_net(tree, board, heads, heading, alive, me, iterations, weights, crop
             else:
                 a = select(child, visits, value, node)
             simulated_opponents(b, hd, hg, al, me, rng, moves, weights, crop, radius, chosen, straight, pv, ladder, hs,
-                                shift, hostile, hostile_p, modelled)
+                                shift, hostile, hostile_p, modelled, steer, steer_beta, turn + 1, steer_on)
             moves[me] = a
             turn = step(b, hd, hg, al, death, turn, moves)
             for i in range(R):
@@ -631,7 +661,7 @@ def search_net(tree, board, heads, heading, alive, me, iterations, weights, crop
                 ended = False
                 for _ in range(rollout):
                     simulated_opponents(b, hd, hg, al, me, rng, moves, weights, crop, radius, chosen, straight, pv,
-                                        ladder, hs, shift, hostile, hostile_p, modelled)
+                                        ladder, hs, shift, hostile, hostile_p, modelled, steer, steer_beta, turn + 1, steer_on)
                     moves[me] = rollout_move(b, hd, hg, me, uniform(rng))
                     turn = step(b, hd, hg, al, death, turn, moves)
                     for i in range(R):
@@ -748,10 +778,11 @@ def forest_search(forest, board, heads, heading, alive, me, iterations, leaf=LEA
 
 def forest_search_net(forest, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0,
                       straight=None, prev=None, ladder=None, hist=None, shift=None, leaf=LEAF_TERRITORY, hostile_k=0,
-                      hostile_p=0.0, rollout=0):
+                      hostile_p=0.0, rollout=0, steer=None, steer_beta=1.0, steer_on=None):
     for p in range(forest[0].shape[0]):
         search_net(forest_tree(forest, p), board, heads, heading, alive, me, iterations, weights, crop, puct,
-                   opponents, straight, prev, ladder, hist, shift, leaf, hostile_k, hostile_p, rollout)
+                   opponents, straight, prev, ladder, hist, shift, leaf, hostile_k, hostile_p, rollout, steer, steer_beta,
+                   steer_on)
 
 
 def forest_reroot(forest, move):

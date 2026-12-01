@@ -7,7 +7,8 @@ exactly as in training: Voronoi owners (tron.optimized.features.nb_voronoi_owner
 game began, heads and their free next cells.
 
 The trunk sees the whole board (its receptive field covers the torus), so each rider asked costs one full-board pass:
-about 35 ms on one CPU core, a few ms on a GPU. A GPU is used when torch finds one that agrees with the CPU.
+about 35 ms on one CPU core, a few ms on a GPU. The tournament's GPU is not yet allowed, so the CPU is used unless
+CLONES_DEVICE names another device.
 """
 import os
 from pathlib import Path
@@ -105,18 +106,5 @@ class Bank:
 
 
 def _device():
-    """cuda when torch sees a GPU and a small convolution there agrees with the CPU (1e-4); else cpu. CLONES_DEVICE
-    forces one."""
-    forced = os.environ.get("CLONES_DEVICE")
-    if forced:
-        return forced
-    try:
-        import torch
-        if not torch.cuda.is_available():
-            return "cpu"
-        x = torch.ones((1, 3, 8, 8)); w = torch.ones((2, 3, 3, 3))
-        a = torch.nn.functional.conv2d(x, w).numpy()
-        b = torch.nn.functional.conv2d(x.cuda(), w.cuda()).cpu().numpy()
-        return "cuda" if np.allclose(a, b, atol=1e-4) else "cpu"
-    except Exception:        # any GPU or driver failure: the CPU, which always works
-        return "cpu"
+    """CLONES_DEVICE, else the CPU."""
+    return os.environ.get("CLONES_DEVICE") or "cpu"

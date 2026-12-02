@@ -18,7 +18,7 @@ from tron.engine import MOVE_LIMIT_S
 
 ROOT = Path(__file__).resolve().parents[1]
 SUB = ROOT / "submission"
-SUBMITTED = "submission.agents.mcts.sharp_exploit"   # sharp with the opponents predicted (experiments/2026-12-01-exploit)
+SUBMITTED = "submission.agents.mcts.sharp"   # the internal competition's winner (experiments/2026-11-20-root-prior)
 
 
 def fresh(code, **env):
@@ -34,7 +34,7 @@ def test_the_root_play_is_the_released_agent():
     import play
     assert play.play.__module__ == SUBMITTED
     record = json.loads((SUB / "RELEASE.json").read_text())
-    assert record["entry"] == "agents.mcts.sharp_exploit:play"
+    assert record["entry"] == "agents.mcts.sharp:play"
 
 
 _SEALED = r'''
@@ -44,8 +44,7 @@ root = os.getcwd()
 read = set()
 _open, _load = builtins.open, np.load
 def opened(f, *a, **k):
-    if isinstance(f, (str, bytes, os.PathLike)): read.add(os.path.abspath(os.fsdecode(f)))   # not descriptors (torch)
-    return _open(f, *a, **k)
+    read.add(os.path.abspath(str(f))); return _open(f, *a, **k)
 def loaded(f, *a, **k):
     read.add(os.path.abspath(str(f))); return _load(f, *a, **k)
 builtins.open = io.open = opened

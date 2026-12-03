@@ -1,0 +1,6 @@
+aarv_the_legacy: agreement with the team's real move, test days (n per phase: {'sealed': 400, 'open 0-50': 400, 'open 50-200': 400, 'open 200+': 400})
+  phase             clone net       straight   greedy_space voronoi_greedy   mm_alphabeta        minimax
+  open 0-50             0.860          0.853          0.860          0.797          0.610          0.610
+  open 50-200           0.835          0.818          0.820          0.672          0.550          0.550
+  open 200+             0.850          0.818          0.833          0.620          0.815          0.815
+  sealed                0.910          0.792          0.797          0.890          0.797          0.797

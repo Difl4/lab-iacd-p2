@@ -1,0 +1,19 @@
+30 runs, fractions [0.0, 0.125, 0.25, 0.5, 0.75, 1.0], seeds [0, 1, 2, 3, 4]; held-out 143 positions; deployed MLP 0.280
+
+pass 3:  frac  rows  escape  (sd over seeds)  minus frac 0 [95% over positions]
+  0.000     0  0.322  (0.020, 5 seeds)
+  0.125    72  0.333  (0.015, 5 seeds)  +0.011 [-0.025, +0.047]
+  0.250   144  0.354  (0.015, 5 seeds)  +0.032 [-0.004, +0.069]
+  0.500   287  0.392  (0.020, 5 seeds)  +0.070 [+0.017, +0.123]
+  0.750   430  0.422  (0.015, 5 seeds)  +0.101 [+0.037, +0.164]
+  1.000   574  0.462  (0.025, 5 seeds)  +0.140 [+0.072, +0.208]
+  gain per doubling of training rows: +0.041 [+0.023, +0.061]
+
+mean passes 2-3:  frac  rows  escape  (sd over seeds)  minus frac 0 [95% over positions]
+  0.000     0  0.313  (0.010, 5 seeds)
+  0.125    72  0.337  (0.013, 5 seeds)  +0.024 [-0.008, +0.057]
+  0.250   144  0.348  (0.013, 5 seeds)  +0.036 [-0.001, +0.072]
+  0.500   287  0.390  (0.027, 5 seeds)  +0.078 [+0.026, +0.129]
+  0.750   430  0.429  (0.016, 5 seeds)  +0.116 [+0.054, +0.178]
+  1.000   574  0.467  (0.024, 5 seeds)  +0.155 [+0.087, +0.222]
+  gain per doubling of training rows: +0.043 [+0.023, +0.062]

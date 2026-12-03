@@ -1,0 +1,330 @@
+[
+{
+"seed": 9997000,
+"seat": 5,
+"variant": 1.0,
+"sharp": 8.0,
+"turns": 1170,
+"incidents": 0
+},
+{
+"seed": 9997001,
+"seat": 6,
+"variant": 1.0,
+"sharp": 11.0,
+"turns": 1780,
+"incidents": 0
+},
+{
+"seed": 9997002,
+"seat": 9,
+"variant": 8.0,
+"sharp": 12.0,
+"turns": 1278,
+"incidents": 0
+},
+{
+"seed": 9997003,
+"seat": 11,
+"variant": 7.0,
+"sharp": 2.0,
+"turns": 1665,
+"incidents": 0
+},
+{
+"seed": 9997004,
+"seat": 6,
+"variant": 10.0,
+"sharp": 7.0,
+"turns": 1102,
+"incidents": 0
+},
+{
+"seed": 9997005,
+"seat": 5,
+"variant": 3.0,
+"sharp": 2.0,
+"turns": 1458,
+"incidents": 0
+},
+{
+"seed": 9997006,
+"seat": 13,
+"variant": 4.0,
+"sharp": 4.0,
+"turns": 1243,
+"incidents": 0
+},
+{
+"seed": 9997007,
+"seat": 8,
+"variant": 3.0,
+"sharp": 2.0,
+"turns": 1249,
+"incidents": 0
+},
+{
+"seed": 9997008,
+"seat": 9,
+"variant": 7.0,
+"sharp": 3.0,
+"turns": 1215,
+"incidents": 0
+},
+{
+"seed": 9997009,
+"seat": 9,
+"variant": 7.0,
+"sharp": 2.0,
+"turns": 1918,
+"incidents": 0
+},
+{
+"seed": 9997010,
+"seat": 4,
+"variant": 1.5,
+"sharp": 8.0,
+"turns": 2000,
+"incidents": 0
+},
+{
+"seed": 9997011,
+"seat": 7,
+"variant": 2.0,
+"sharp": 10.0,
+"turns": 1730,
+"incidents": 0
+},
+{
+"seed": 9997012,
+"seat": 13,
+"variant": 11.5,
+"sharp": 8.0,
+"turns": 1465,
+"incidents": 0
+},
+{
+"seed": 9997013,
+"seat": 0,
+"variant": 2.0,
+"sharp": 8.0,
+"turns": 969,
+"incidents": 0
+},
+{
+"seed": 9997015,
+"seat": 13,
+"variant": 12.5,
+"sharp": 8.0,
+"turns": 1114,
+"incidents": 0
+},
+{
+"seed": 9997016,
+"seat": 12,
+"variant": 5.0,
+"sharp": 5.0,
+"turns": 1333,
+"incidents": 0
+},
+{
+"seed": 9997017,
+"seat": 1,
+"variant": 14.5,
+"sharp": 2.0,
+"turns": 1325,
+"incidents": 0
+},
+{
+"seed": 9997018,
+"seat": 10,
+"variant": 8.0,
+"sharp": 7.0,
+"turns": 1320,
+"incidents": 0
+},
+{
+"seed": 9997019,
+"seat": 6,
+"variant": 9.0,
+"sharp": 6.0,
+"turns": 1134,
+"incidents": 0
+},
+{
+"seed": 9997020,
+"seat": 5,
+"variant": 11.0,
+"sharp": 7.0,
+"turns": 1633,
+"incidents": 0
+},
+{
+"seed": 9997021,
+"seat": 11,
+"variant": 4.0,
+"sharp": 10.0,
+"turns": 1327,
+"incidents": 0
+},
+{
+"seed": 9997022,
+"seat": 4,
+"variant": 2.0,
+"sharp": 1.0,
+"turns": 1616,
+"incidents": 0
+},
+{
+"seed": 9997023,
+"seat": 11,
+"variant": 3.0,
+"sharp": 8.0,
+"turns": 1845,
+"incidents": 0
+},
+{
+"seed": 9997024,
+"seat": 13,
+"variant": 8.0,
+"sharp": 2.0,
+"turns": 1406,
+"incidents": 0
+},
+{
+"seed": 9997025,
+"seat": 11,
+"variant": 13.5,
+"sharp": 2.0,
+"turns": 1459,
+"incidents": 0
+},
+{
+"seed": 9997026,
+"seat": 1,
+"variant": 1.0,
+"sharp": 1.0,
+"turns": 1546,
+"incidents": 0
+},
+{
+"seed": 9997027,
+"seat": 13,
+"variant": 7.0,
+"sharp": 3.0,
+"turns": 1450,
+"incidents": 0
+},
+{
+"seed": 9997029,
+"seat": 0,
+"variant": 12.0,
+"sharp": 7.0,
+"turns": 1649,
+"incidents": 0
+},
+{
+"seed": 9999000,
+"seat": 2,
+"variant": 7.0,
+"sharp": 4.0,
+"turns": 1378,
+"incidents": 0
+},
+{
+"seed": 9999001,
+"seat": 14,
+"variant": 5.0,
+"sharp": 3.0,
+"turns": 2000,
+"incidents": 0
+},
+{
+"seed": 9999002,
+"seat": 1,
+"variant": 3.0,
+"sharp": 3.0,
+"turns": 2000,
+"incidents": 0
+},
+{
+"seed": 9999003,
+"seat": 4,
+"variant": 2.0,
+"sharp": 6.0,
+"turns": 1314,
+"incidents": 0
+},
+{
+"seed": 9999004,
+"seat": 4,
+"variant": 11.5,
+"sharp": 15.0,
+"turns": 1467,
+"incidents": 0
+},
+{
+"seed": 9999005,
+"seat": 13,
+"variant": 4.0,
+"sharp": 9.0,
+"turns": 2000,
+"incidents": 0
+},
+{
+"seed": 9999006,
+"seat": 14,
+"variant": 14.0,
+"sharp": 4.0,
+"turns": 1627,
+"incidents": 0
+},
+{
+"seed": 9999007,
+"seat": 4,
+"variant": 7.0,
+"sharp": 12.0,
+"turns": 1904,
+"incidents": 0
+},
+{
+"seed": 9999008,
+"seat": 5,
+"variant": 7.0,
+"sharp": 7.0,
+"turns": 1567,
+"incidents": 0
+},
+{
+"seed": 9999009,
+"seat": 13,
+"variant": 10.0,
+"sharp": 3.0,
+"turns": 1592,
+"incidents": 0
+},
+{
+"seed": 9999010,
+"seat": 9,
+"variant": 7.0,
+"sharp": 8.0,
+"turns": 1364,
+"incidents": 0
+},
+{
+"seed": 9999011,
+"seat": 14,
+"variant": 6.0,
+"sharp": 1.0,
+"turns": 1331,
+"incidents": 0
+},
+{
+"seed": 9999012,
+"seat": 3,
+"variant": 3.0,
+"sharp": 10.0,
+"turns": 1548,
+"incidents": 0
+}
+]

@@ -1,0 +1,146 @@
+[
+{
+"seed": 9997000,
+"seat": 5,
+"variant": 9.0,
+"sharp": 8.0,
+"turns": 1529,
+"incidents": 0
+},
+{
+"seed": 9997001,
+"seat": 6,
+"variant": 9.0,
+"sharp": 11.0,
+"turns": 1445,
+"incidents": 0
+},
+{
+"seed": 9997002,
+"seat": 9,
+"variant": 4.0,
+"sharp": 12.0,
+"turns": 1585,
+"incidents": 0
+},
+{
+"seed": 9997003,
+"seat": 11,
+"variant": 11.0,
+"sharp": 2.0,
+"turns": 1567,
+"incidents": 0
+},
+{
+"seed": 9997004,
+"seat": 6,
+"variant": 3.0,
+"sharp": 7.0,
+"turns": 1487,
+"incidents": 0
+},
+{
+"seed": 9997005,
+"seat": 5,
+"variant": 4.0,
+"sharp": 2.0,
+"turns": 1433,
+"incidents": 0
+},
+{
+"seed": 9997006,
+"seat": 13,
+"variant": 5.0,
+"sharp": 4.0,
+"turns": 1423,
+"incidents": 0
+},
+{
+"seed": 9997007,
+"seat": 8,
+"variant": 5.0,
+"sharp": 2.0,
+"turns": 1817,
+"incidents": 0
+},
+{
+"seed": 9997008,
+"seat": 9,
+"variant": 2.0,
+"sharp": 3.0,
+"turns": 1461,
+"incidents": 0
+},
+{
+"seed": 9997009,
+"seat": 9,
+"variant": 14.5,
+"sharp": 2.0,
+"turns": 2000,
+"incidents": 0
+},
+{
+"seed": 9997010,
+"seat": 4,
+"variant": 5.0,
+"sharp": 8.0,
+"turns": 1265,
+"incidents": 0
+},
+{
+"seed": 9997012,
+"seat": 13,
+"variant": 16.0,
+"sharp": 8.0,
+"turns": 1595,
+"incidents": 0
+},
+{
+"seed": 9997013,
+"seat": 0,
+"variant": 4.0,
+"sharp": 8.0,
+"turns": 1361,
+"incidents": 0
+},
+{
+"seed": 9997016,
+"seat": 12,
+"variant": 2.0,
+"sharp": 5.0,
+"turns": 1590,
+"incidents": 0
+},
+{
+"seed": 9999000,
+"seat": 2,
+"variant": 5.0,
+"sharp": 4.0,
+"turns": 1996,
+"incidents": 0
+},
+{
+"seed": 9999001,
+"seat": 14,
+"variant": 3.0,
+"sharp": 3.0,
+"turns": 1588,
+"incidents": 0
+},
+{
+"seed": 9999002,
+"seat": 1,
+"variant": 1.0,
+"sharp": 3.0,
+"turns": 1135,
+"incidents": 0
+},
+{
+"seed": 9999003,
+"seat": 4,
+"variant": 13.0,
+"sharp": 6.0,
+"turns": 2000,
+"incidents": 0
+}
+]

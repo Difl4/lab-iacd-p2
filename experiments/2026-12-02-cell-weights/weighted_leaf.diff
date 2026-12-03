@@ -1,0 +1,218 @@
+--- a/agents/mcts/optimized.py
++++ b/agents/mcts/optimized.py
+@@ -12,7 +12,7 @@
+ from agents.mcts.value import learned_value
+ from agents.mcts.student import student_value
+ 
+-from agents.mcts.standard import LEAF_LIFE, LEAF_TERRITORY, LIFE_BASE, LIFE_OWNED
++from agents.mcts.standard import LEAF_LIFE, LEAF_TERRITORY, LEAF_WEIGHTED, LIFE_BASE, LIFE_OWNED
+ 
+ CHILD, VISITS, VALUE, META, RNG, PRIOR = range(6)
+ NODES, ITERATIONS = 0, 1
+@@ -583,7 +583,7 @@
+ def nb_search_net(tree, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0, value_net=None,
+                   straight=None, prev=None, ladder=None, hist=None, shift=None, leaf=LEAF_TERRITORY, hostile_k=0,
+                   hostile_p=0.0, rollout=0, student=None, fovea=None, shared=False, steer=None, steer_beta=1.0,
+-                  fpu_shift=0.0, rank_weight=RANK_WEIGHT):
++                  fpu_shift=0.0, rank_weight=RANK_WEIGHT, wtab0=None, wtab1=None, wtab2=None):
+     """value_net (agents.mcts.value.load_value): leaves scored by the learned value instead of nb_leaf_value.
+     shared: this call is one worker of nb_shared_search_net on a tree other workers search at the same time: visits
+     added on the way down, values on the way back (the in-flight visits are the virtual loss), selection by
+@@ -720,6 +720,8 @@
+                         v = learned_value(b, hd, al, me, n0, value_net)
+                     elif leaf == LEAF_LIFE:
+                         v = nb_life_value(b, hd, al, alive, me, n0)
++                    elif leaf == LEAF_WEIGHTED and wtab1 is not None:
++                        v = nb_weighted_value(b, hd, al, alive, me, n0, wtab0, wtab1, wtab2, rank_weight)
+                     else:
+                         v = nb_leaf_value(b, hd, al, alive, me, n0, rank_weight)
+                 break
+@@ -822,6 +824,90 @@
+ 
+ 
+ @njit
++def nb_weighted_counts(board, heads, alive, w0, w1, w2):
++    """Each rider's weighted Voronoi region (LEAF_WEIGHTED, the weights learned by play: experiments/2026-12-02-cell-weights):
++    every free cell some rider reaches, with its nearest rider (distance d1) and nearest other rider (d2) from one fill
++    of two labels per cell (nb_soft_counts' packing). A cell only one rider reaches adds w0[d1] to it; another adds
++    w1[d1, d2 - d1] to its nearest and w2[d1, d2 - d1] to its second (indices past the tables take their last entry).
++    w0 = 1, w1 = 1 and w2 = 0 off the ties (d2 = d1, both 0) count exactly nb_territory's cells. Labels packed one
++    int32 per label (distance << 8 | rider + 1; 0 none, -1 a wall) so a neighbour is one read."""
++    n = board.shape[0]
++    R = alive.shape[0]
++    L1 = np.empty((n, n), np.int32)
++    L2 = np.zeros((n, n), np.int32)
++    for r in range(n):
++        for c in range(n):
++            L1[r, c] = -1 if board[r, c] else 0
++    qr = np.empty(2 * n * n + 2 * R, np.int16)
++    qc = np.empty(2 * n * n + 2 * R, np.int16)
++    ql = np.empty(2 * n * n + 2 * R, np.int32)
++    tail = 0
++    for i in range(R):
++        if alive[i]:
++            r, c = heads[i, 0], heads[i, 1]
++            if L1[r, c] < 0:                          # a head is trail: distance 0, never entered by anyone
++                L1[r, c] = i + 1
++            qr[tail], qc[tail], ql[tail] = r, c, i + 1
++            tail += 1
++    head = 0
++    while head < tail:
++        r, c, lab = np.int64(qr[head]), np.int64(qc[head]), ql[head]
++        head += 1
++        o = lab & 255
++        new = lab + 256
++        for k in range(4):
++            nr, nc = _neighbour(r, c, k, n)
++            x = L1[nr, nc]
++            if x == 0:
++                L1[nr, nc] = new
++            elif x > 255 and (x & 255) != o and L2[nr, nc] == 0:
++                L2[nr, nc] = new
++            else:
++                continue
++            qr[tail], qc[tail], ql[tail] = nr, nc, new
++            tail += 1
++    counts = np.zeros(R, np.float64)
++    T = w1.shape[0]
++    for r in range(n):
++        for c in range(n):
++            x = L1[r, c]
++            if x <= 255:
++                continue
++            a = min(x >> 8, T - 1)
++            y = L2[r, c]
++            if y == 0:
++                counts[(x & 255) - 1] += w0[a]
++                continue
++            m = min((y >> 8) - (x >> 8), T - 1)
++            counts[(x & 255) - 1] += w1[a, m]
++            counts[(y & 255) - 1] += w2[a, m]
++    return counts
++
++
++@njit
++def nb_weighted_value(board, heads, alive, start_alive, me, n0, w0, w1, w2, rank_weight=RANK_WEIGHT):
++    """nb_leaf_value with nb_weighted_counts in place of the territory counts."""
++    counts = nb_weighted_counts(board, heads, alive, w0, w1, w2)
++    mine = counts[me]
++    better, others, total = 0.0, 0, 0.0
++    for i in range(alive.shape[0]):
++        if i == me or not alive[i]:
++            continue
++        others += 1
++        total += counts[i]
++        if counts[i] > mine:
++            better += 1.0
++        elif counts[i] == mine:
++            better += 0.5
++    if others == 0:
++        return 1.0
++    rank_value = (n0 - 1 - better) / (n0 - 1)
++    mean = total / others
++    share = 0.5 if mine + mean == 0 else mine / (mine + mean)
++    return rank_weight * rank_value + (1 - rank_weight) * share
++
++
++@njit
+ def nb_forest_search(forest, board, heads, heading, alive, me, iterations, leaf=LEAF_TERRITORY, hostile_k=0,
+                      hostile_p=0.0, rollout=0):
+     nb_forest_search_net(forest, board, heads, heading, alive, me, iterations, _no_weights(), 0, 0.0, 0, None, None,
+@@ -832,19 +918,20 @@
+ def nb_forest_search_net(forest, board, heads, heading, alive, me, iterations, weights, crop, puct, opponents=0,
+                          value_net=None, straight=None, prev=None, ladder=None, hist=None, shift=None, leaf=LEAF_TERRITORY,
+                          hostile_k=0, hostile_p=0.0, rollout=0, student=None, fovea=None, steer=None, steer_beta=1.0,
+-                         fpu_shift=0.0, rank_weight=RANK_WEIGHT):
++                         fpu_shift=0.0, rank_weight=RANK_WEIGHT, wtab0=None, wtab1=None, wtab2=None):
+     child, visits, value, meta, rng, prior = forest
+     for p in prange(child.shape[0]):
+         nb_search_net((child[p], visits[p], value[p], meta[p], rng[p], prior[p]), board, heads, heading, alive,
+                       me, iterations, weights, crop, puct, opponents, value_net, straight, prev, ladder, hist, shift,
+-                      leaf, hostile_k, hostile_p, rollout, student, fovea, False, steer, steer_beta, fpu_shift, rank_weight)
++                      leaf, hostile_k, hostile_p, rollout, student, fovea, False, steer, steer_beta, fpu_shift, rank_weight,
++                      wtab0, wtab1, wtab2)
+ 
+ 
+ @njit(parallel=True, nogil=True)
+ def nb_shared_search_net(tree, rngs, board, heads, heading, alive, me, iterations, weights, crop, puct,
+                          opponents=0, value_net=None, straight=None, prev=None, ladder=None, hist=None, shift=None,
+                          leaf=LEAF_TERRITORY, hostile_k=0, hostile_p=0.0, rollout=0, student=None, fovea=None, steer=None,
+-                         steer_beta=1.0, fpu_shift=0.0, rank_weight=RANK_WEIGHT):
++                         steer_beta=1.0, fpu_shift=0.0, rank_weight=RANK_WEIGHT, wtab0=None, wtab1=None, wtab2=None):
+     """One tree searched by rngs.shape[0] workers at once (21 Nov, Tiago: the depth of one tree with every core's
+     iterations), each doing `iterations` (as each tree of nb_forest_search_net) with its own random stream. A node
+     count past the capacity (slots claimed after it filled) is set back to it."""
+@@ -852,7 +939,8 @@
+     for w in prange(rngs.shape[0]):
+         nb_search_net((child, visits, value, meta, rngs[w], prior), board, heads, heading, alive, me, iterations,
+                       weights, crop, puct, opponents, value_net, straight, prev, ladder, hist, shift, leaf, hostile_k,
+-                      hostile_p, rollout, student, fovea, True, steer, steer_beta, fpu_shift, rank_weight)
++                      hostile_p, rollout, student, fovea, True, steer, steer_beta, fpu_shift, rank_weight, wtab0, wtab1,
++                      wtab2)
+     if meta[NODES] > child.shape[0]:
+         meta[NODES] = child.shape[0]
+ 
+--- a/agents/mcts/play.py
++++ b/agents/mcts/play.py
+@@ -67,6 +67,7 @@
+     from agents.mcts.optimized import nb_forest_search_net as search_net
+     from agents.mcts.optimized import nb_leaf_value as leaf_value
+     from agents.mcts.optimized import nb_life_value as life_value
++    from agents.mcts.optimized import nb_weighted_value as weighted_value
+     from agents.mcts.optimized import nb_policy as policy
+     from agents.mcts.optimized import nb_sync_roots as sync_roots
+     from agents.mcts.optimized import merge_scratch, nb_merge_forest as merge_forest
+@@ -84,9 +85,10 @@
+     from agents.mcts.standard import sync_roots
+     from tron.standard.fill import isolated
+     learned_value = None                          # the learned leaf value is Numba only (MCTS_VALUE)
++    weighted_value = None                         # so is the weighted leaf (MCTS_LEAF=weighted)
+     merge_scratch = merge_forest = None           # so is the merge (MCTS_MERGE)
+     shared_search_net = tree_seed = None          # and the shared tree (MCTS_SHARED)
+-from agents.mcts.standard import (LADDER_SHAPE, LEAF_LIFE, LEAF_TERRITORY, RANK_WEIGHT, history_step, ladder_probs, load_net,
++from agents.mcts.standard import (LADDER_SHAPE, LEAF_LIFE, LEAF_TERRITORY, LEAF_WEIGHTED, RANK_WEIGHT, history_step, ladder_probs, load_net,
+                                   new_history, read_ladder, read_table, rider_tables, straight_table, wall_ahead,
+                                   wall_bucket)
+ 
+@@ -137,7 +139,7 @@
+     return os.environ.get(f"MCTS_{name}")
+ 
+ 
+-LEAVES = {"territory": LEAF_TERRITORY, "life": LEAF_LIFE}
++LEAVES = {"territory": LEAF_TERRITORY, "life": LEAF_LIFE, "weighted": LEAF_WEIGHTED}
+ 
+ 
+ def leaf(seat=""):
+@@ -783,6 +785,12 @@
+         with_net = _nets[weights] + tuple(with_net[2:])
+     options = knobs(seat_of(net_variable))
+     leaf_kind = options["leaf"]
++    if leaf_kind == LEAF_WEIGHTED:                   # the cell weights for this move (agents.mcts.cell_weights)
++        if weighted_value is None:
++            raise RuntimeError("MCTS_LEAF=weighted needs Numba")
++        from agents.mcts import cell_weights
++        w0, w1, w2 = cell_weights.tables(cell_weights.theta(), float(np.count_nonzero(b)) / b.size)
++        options = dict(options, wtab0=w0, wtab1=w1, wtab2=w2)
+     with_value = value_net(net_variable)
+     how_straight, prev = straight(net_variable), None
+     how_history, hist, shift = ladder(net_variable), None, None
+@@ -849,6 +857,8 @@
+                       with_student[2], with_student[3:])
+     elif with_value is not None:
+         learned_value(b, heads, alive, 0, int(alive.sum()), with_value)
++    elif leaf_kind == LEAF_WEIGHTED:
++        weighted_value(b, heads, alive, alive, 0, int(alive.sum()), options["wtab0"], options["wtab1"], options["wtab2"])
+     else:
+         (life_value if leaf_kind == LEAF_LIFE else leaf_value)(b, heads, alive, alive, 0, int(alive.sum()))
+     fill = time.perf_counter() - first              # an iteration that reaches a leaf costs about this;
+--- a/agents/mcts/standard.py
++++ b/agents/mcts/standard.py
+@@ -479,7 +479,7 @@
+ 
+ 
+ #: leaf evaluations: LEAF_TERRITORY is leaf_value (the default), LEAF_LIFE is life_value
+-LEAF_TERRITORY, LEAF_LIFE = 0, 1
++LEAF_TERRITORY, LEAF_LIFE, LEAF_WEIGHTED = 0, 1, 3   # LEAF_WEIGHTED: Numba only (optimized.nb_weighted_value)
+ 
+ #: life_value's estimate of the turns a rider still in contact lives: LIFE_OWNED per cell it reaches first, plus
+ #: LIFE_BASE. A cell still contested is worth about half a sealed one. Chosen on the games in data/games by how

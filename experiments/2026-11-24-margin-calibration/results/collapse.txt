@@ -1,0 +1,26 @@
+../margin_match 15 games
+  mcts.margin:play             seats 120  collapses  31 (26%)  place in collapse 8.65 vs rest 8.50
+  mcts.sharp:play              seats 120  collapses  35 (29%)  place in collapse 8.73 vs rest 8.35
+../mixed_match 48 games
+  greedy_space.play:play       seats  96  collapses  38 (40%)  place in collapse 14.12 vs rest 13.83
+  mcts.margin:play             seats 192  collapses  95 (49%)  place in collapse 7.91 vs rest 5.90
+  mcts.sharp:play              seats 192  collapses 102 (53%)  place in collapse 8.42 vs rest 6.17
+  mm_brs_table.play:play       seats  96  collapses  46 (48%)  place in collapse 10.54 vs rest 6.91
+  mm_table.play:play           seats  96  collapses  40 (42%)  place in collapse 10.66 vs rest 7.03
+  voronoi_greedy.play:play     seats  96  collapses  32 (33%)  place in collapse 10.34 vs rest 7.34
+../three_match 14 games
+  greedy_space.play:play       seats  14  collapses   8 (57%)  place in collapse 13.75 vs rest 15.42
+  mcts.margin:play             seats  42  collapses  18 (43%)  place in collapse 9.11 vs rest 7.42
+  mcts.margin:play_slope       seats  42  collapses  18 (43%)  place in collapse 7.67 vs rest 5.75
+  mcts.sharp:play              seats  42  collapses  16 (38%)  place in collapse 8.94 vs rest 5.98
+  mm_brs_table.play:play       seats  28  collapses  15 (54%)  place in collapse 10.40 vs rest 7.92
+  mm_table.play:play           seats  28  collapses  10 (36%)  place in collapse 11.70 vs rest 8.39
+  voronoi_greedy.play:play     seats  28  collapses  10 (36%)  place in collapse 11.70 vs rest 7.83
+../cp_match 14 games
+  greedy_space.play:play       seats  14  collapses   1 (7%)  place in collapse 16.00 vs rest 15.15
+  mcts.margin:play             seats  42  collapses  20 (48%)  place in collapse 9.97 vs rest 6.14
+  mcts.margin:play_phase       seats  42  collapses  21 (50%)  place in collapse 10.05 vs rest 6.17
+  mcts.sharp:play              seats  42  collapses  20 (48%)  place in collapse 8.45 vs rest 5.98
+  mm_brs_table.play:play       seats  28  collapses   6 (21%)  place in collapse 8.25 vs rest 6.84
+  mm_table.play:play           seats  28  collapses   9 (32%)  place in collapse 10.44 vs rest 7.13
+  voronoi_greedy.play:play     seats  28  collapses  12 (43%)  place in collapse 11.17 vs rest 9.50

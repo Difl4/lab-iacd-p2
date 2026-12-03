@@ -1,0 +1,3171 @@
+From 3642598e7588037c38ac9481db4634747090462a Mon Sep 17 00:00:00 2001
+From: Difl4 <tiago.fradadesousa@gmail.com>
+Date: Tue, 24 Nov 2026 11:38:12 +0000
+Subject: [PATCH 01/10] MCTS: a margin leaf, territory with every opponent
+ counted some steps closer, and a seat that searches with it
+
+The search draws one path per simulated opponent from the opponent table; this leaf gives each opponent every cell it
+reaches within the margin, as an opponent with a better search could. MCTS_LEAF=margin1..3, or agents.mcts.margin
+beside other seats in one game.
+---
+ agents/mcts/margin.py          |  22 +++++++
+ agents/mcts/optimized.py       |  90 +++++++++++++++++++++++++-
+ agents/mcts/play.py            |  13 ++--
+ agents/mcts/standard.py        |   7 ++-
+ tests/test_mcts_margin_leaf.py | 112 +++++++++++++++++++++++++++++++++
+ 5 files changed, 236 insertions(+), 8 deletions(-)
+ create mode 100644 agents/mcts/margin.py
+ create mode 100644 tests/test_mcts_margin_leaf.py
+
+diff --git a/agents/mcts/margin.py b/agents/mcts/margin.py
+new file mode 100644
+index 0000000..87a9b44
+--- /dev/null
++++ b/agents/mcts/margin.py
+@@ -0,0 +1,22 @@
++"""The current agent (sharp.play) with the margin leaf (24 Nov, Tiago: cover with one fill the positions an opponent
++with a better search than our table would find): territory with every opponent counted MARGIN steps closer to each
++cell (optimized.nb_margin_value). Everything else is sharp.play's, so a game can seat both.
++
++LEAF_MARGIN_STEPS (default 2) sets the margin.
++"""
++import os
++
++from agents.mcts import play as P
++from agents.mcts import sharp
++from agents.mcts.standard import LEAF_MARGIN
++
++
++def steps():
++    return int(os.environ.get("LEAF_MARGIN_STEPS", "2"))
++
++
++def play(board, position, opponent_heads):
++    k = sharp.k_at(sharp.turn_of(board, opponent_heads), sharp.K_OPEN, sharp.K_LATE)
++    w = sharp.weights()
++    return P._play(board, position, opponent_heads, "MCTS_NET", root_prior=(w, k), node_prior=w, shared=True,
++                   leaf=LEAF_MARGIN + steps())
+diff --git a/agents/mcts/optimized.py b/agents/mcts/optimized.py
+index 83221c3..4891089 100644
+--- a/agents/mcts/optimized.py
++++ b/agents/mcts/optimized.py
+@@ -12,7 +12,7 @@ from tron.optimized.rules import nb_step
+ from agents.mcts.value import learned_value
+ from agents.mcts.student import student_value
+ 
+-from agents.mcts.standard import LEAF_LIFE, LEAF_TERRITORY, LIFE_BASE, LIFE_OWNED
++from agents.mcts.standard import LEAF_LIFE, LEAF_MARGIN, LEAF_TERRITORY, LIFE_BASE, LIFE_OWNED
+ 
+ CHILD, VISITS, VALUE, META, RNG, PRIOR = range(6)
+ NODES, ITERATIONS = 0, 1
+@@ -405,6 +405,92 @@ def nb_leaf_value(board, heads, alive, start_alive, me, n0):
+     return RANK_WEIGHT * rank_value + (1 - RANK_WEIGHT) * share
+ 
+ 
++@njit
++def nb_territory_margin(board, heads, alive, me, margin):
++    """nb_territory with our head entering the fill `margin` steps late: a cell is ours only when we reach it more
++    than `margin` steps before every opponent, and the opponents' cells grow by the ones they reach within the margin
++    (24 Nov, Tiago: cover with one fill the positions an opponent with a better search than our table would find;
++    the table draws one opponent path per simulation). The fill takes cells in order of distance, so our head joins
++    it when the queue first reaches distance `margin` (or empties first); our head is trail to the others until then."""
++    n = board.shape[0]
++    R = alive.shape[0]
++    dist = np.empty((n, n), np.int16)
++    for r in range(n):
++        for c in range(n):
++            dist[r, c] = -2 if board[r, c] else -1
++    owner = np.empty((n, n), np.int8)
++    qr = np.empty(n * n + R, np.int16)
++    qc = np.empty(n * n + R, np.int16)
++    counts = np.zeros(R, np.int32)
++    tail = 0
++    for i in range(R):
++        if alive[i] and i != me:
++            r, c = heads[i, 0], heads[i, 1]
++            if dist[r, c] != 0:
++                dist[r, c] = 0
++                owner[r, c] = i
++            else:
++                owner[r, c] = -2
++            qr[tail] = r
++            qc[tail] = c
++            tail += 1
++    pending = alive[me]
++    head = 0
++    while True:
++        if pending and (head == tail or dist[qr[head], qc[head]] >= margin):
++            r, c = np.int64(heads[me, 0]), np.int64(heads[me, 1])
++            pending = False
++            if dist[r, c] == margin:                 # another head on our cell at the same distance
++                owner[r, c] = -2
++            else:
++                dist[r, c] = margin
++                owner[r, c] = me
++        elif head < tail:
++            r, c = np.int64(qr[head]), np.int64(qc[head])
++            head += 1
++        else:
++            break
++        d = dist[r, c] + 1
++        o = owner[r, c]
++        for k in range(4):
++            nr, nc = _neighbour(r, c, k, n)
++            x = dist[nr, nc]
++            if x == -1:
++                dist[nr, nc] = d
++                owner[nr, nc] = o
++                if o >= 0:
++                    counts[o] += 1
++                qr[tail] = nr
++                qc[tail] = nc
++                tail += 1
++            elif x == d and owner[nr, nc] != o:
++                if owner[nr, nc] >= 0:
++                    counts[owner[nr, nc]] -= 1
++                owner[nr, nc] = -2
++    return counts
++
++
++@njit
++def nb_margin_value(board, heads, alive, start_alive, me, n0, margin):
++    """nb_leaf_value on nb_territory_margin's counts."""
++    counts = nb_territory_margin(board, heads, alive, me, margin)
++    mine = counts[me]
++    better, others, total = 0.0, 0, 0.0
++    for i in range(alive.shape[0]):
++        if i == me or not alive[i]:
++            continue
++        others += 1
++        total += counts[i]
++        if counts[i] > mine:
++            better += 1.0
++        elif counts[i] == mine:
++            better += 0.5
++    rank_value = (n0 - 1 - better) / (n0 - 1)
++    mean = total / others
++    share = 0.5 if mine + mean == 0 else mine / (mine + mean)
++    return RANK_WEIGHT * rank_value + (1 - RANK_WEIGHT) * share
++
++
+ @njit
+ def nb_front_territory(board, heads, alive):
+     """front_territory in one breadth-first fill, as nb_territory computes territory, with walls marked in the map and
+@@ -684,6 +770,8 @@ def nb_search_net(tree, board, heads, heading, alive, me, iterations, weights, c
+                             v = student_value(b, student[0], hd, hg, al, me, n0, student[1], student[2], student[3:])
+                     elif value_net is not None:
+                         v = learned_value(b, hd, al, me, n0, value_net)
++                    elif leaf >= LEAF_MARGIN:
++                        v = nb_margin_value(b, hd, al, alive, me, n0, leaf - LEAF_MARGIN)
+                     elif leaf == LEAF_LIFE:
+                         v = nb_life_value(b, hd, al, alive, me, n0)
+                     else:
+diff --git a/agents/mcts/play.py b/agents/mcts/play.py
+index b631f3f..a1c1d38 100644
+--- a/agents/mcts/play.py
++++ b/agents/mcts/play.py
+@@ -86,7 +86,7 @@ except ModuleNotFoundError as e:
+     learned_value = None                          # the learned leaf value is Numba only (MCTS_VALUE)
+     merge_scratch = merge_forest = None           # so is the merge (MCTS_MERGE)
+     shared_search_net = tree_seed = None          # and the shared tree (MCTS_SHARED)
+-from agents.mcts.standard import (LADDER_SHAPE, LEAF_LIFE, LEAF_TERRITORY, history_step, ladder_probs, load_net,
++from agents.mcts.standard import (LADDER_SHAPE, LEAF_LIFE, LEAF_MARGIN, LEAF_TERRITORY, history_step, ladder_probs, load_net,
+                                   new_history, read_ladder, read_table, rider_tables, straight_table, wall_ahead,
+                                   wall_bucket)
+ 
+@@ -137,11 +137,11 @@ def setting(name, seat=""):
+     return os.environ.get(f"MCTS_{name}")
+ 
+ 
+-LEAVES = {"territory": LEAF_TERRITORY, "life": LEAF_LIFE}
++LEAVES = {"territory": LEAF_TERRITORY, "life": LEAF_LIFE, **{f"margin{m}": LEAF_MARGIN + m for m in (1, 2, 3)}}
+ 
+ 
+ def leaf(seat=""):
+-    """The leaf evaluation this seat searches with: MCTS_LEAF (territory by default, or life)."""
++    """The leaf evaluation this seat searches with: MCTS_LEAF (territory by default, life, or margin1..3)."""
+     return LEAVES[setting("LEAF", seat) or "territory"]
+ 
+ 
+@@ -720,7 +720,7 @@ def play_d(board, position, opponent_heads):
+ 
+ 
+ def _play(board, position, opponent_heads, net_variable, student=None, root_prior=None, node_prior=None, shared=None,
+-          weights=None):
++          weights=None, leaf=None):
+     """student: an object with observe(b, heads, heading) (every call), root(b, heads, heading, alive) (the search's
+     student tuple, or None for the usual leaf) and charge (seconds taken off the budget: its own work outside the
+     search; experiments/2026-11-17-student/agent.py). root_prior: (fovea_root weights (fovea_root.load), strength k):
+@@ -729,7 +729,8 @@ def _play(board, position, opponent_heads, net_variable, student=None, root_prio
+     our priors at every node of the search instead of the net (optimized.nb_fovea_prior; the root's included). shared:
+     this seat's tree is one tree for every worker (True) or a forest (False); None follows MCTS_SHARED (shared_on).
+     weights: a net file (load_net) whose weights and crop replace the entry's net's everywhere it is used, its puct,
+-    opponent radius and every other setting of the entry kept (a candidate net in one seat)."""
++    opponent radius and every other setting of the entry kept (a candidate net in one seat). leaf: this seat's leaf
++    evaluation in place of MCTS_LEAF's (a seat beside others in one game, agents.mcts.margin)."""
+     start = time.perf_counter()
+     deadline = start + budget() - (student.charge if student is not None else 0.0)
+     b, heads, heading, alive = from_protocol(board, position, opponent_heads)
+@@ -755,6 +756,8 @@ def _play(board, position, opponent_heads, net_variable, student=None, root_prio
+             _nets[weights] = (w, crop)                   # net()'s order
+         with_net = _nets[weights] + tuple(with_net[2:])
+     options = knobs(seat_of(net_variable))
++    if leaf is not None:
++        options["leaf"] = int(leaf)
+     leaf_kind = options["leaf"]
+     with_value = value_net(net_variable)
+     how_straight, prev = straight(net_variable), None
+diff --git a/agents/mcts/standard.py b/agents/mcts/standard.py
+index 14e9071..a1ec77a 100644
+--- a/agents/mcts/standard.py
++++ b/agents/mcts/standard.py
+@@ -450,8 +450,9 @@ def leaf_value(board, heads, alive, start_alive, me, n0):
+     return RANK_WEIGHT * rank_value + (1 - RANK_WEIGHT) * share
+ 
+ 
+-#: leaf evaluations: LEAF_TERRITORY is leaf_value (the default), LEAF_LIFE is life_value
+-LEAF_TERRITORY, LEAF_LIFE = 0, 1
++#: leaf evaluations: LEAF_TERRITORY is leaf_value (the default), LEAF_LIFE is life_value, LEAF_MARGIN + m (m >= 1)
++#: the territory with every opponent counted m steps closer (optimized.nb_margin_value; compiled search only)
++LEAF_TERRITORY, LEAF_LIFE, LEAF_MARGIN = 0, 1, 2
+ 
+ #: life_value's estimate of the turns a rider still in contact lives: LIFE_OWNED per cell it reaches first, plus
+ #: LIFE_BASE. A cell still contested is worth about half a sealed one. Chosen on the games in data/games by how
+@@ -646,6 +647,8 @@ def search_net(tree, board, heads, heading, alive, me, iterations, weights, crop
+                 if not ended:
+                     if leaf == LEAF_LIFE:
+                         v = life_value(b, hd, al, alive, me, n0)
++                    elif leaf >= LEAF_MARGIN:
++                        raise ValueError("the margin leaf is in the compiled search only (optimized.nb_margin_value)")
+                     else:
+                         v = leaf_value(b, hd, al, alive, me, n0)
+                 break
+diff --git a/tests/test_mcts_margin_leaf.py b/tests/test_mcts_margin_leaf.py
+new file mode 100644
+index 0000000..d32a030
+--- /dev/null
++++ b/tests/test_mcts_margin_leaf.py
+@@ -0,0 +1,112 @@
++"""The margin leaf (MCTS_LEAF=margin1 / margin2): territory with every opponent counted `margin` steps closer to each
++cell than it is, so a cell is ours only when we reach it more than `margin` steps before every opponent."""
++from collections import deque
++
++import numpy as np
++
++from tron.encoding import from_game
++from tron.engine import TronGame
++
++
++def _positions(count=12):
++    from agents.greedy_space.play import play as greedy
++    out = []
++    for seed in range(count):
++        game = TronGame(8, 48, seed=300 + seed)
++        for _ in range(20 + 9 * seed):
++            if len(game.alive) < 2:
++                break
++            game.step({r.index: greedy(*game.observation(r.index)) for r in game.alive})
++        board, heads, heading, alive, _ = from_game(game)
++        me = int(np.flatnonzero(alive)[0])
++        out.append((board, heads, alive, me))
++    return out
++
++
++def _reference(board, heads, alive, me, margin):
++    """Each rider's own breadth-first distances; a free cell goes to the unique nearest rider, our distance + margin."""
++    n, R = board.shape[0], len(alive)
++    far = 10 ** 6
++    dist = np.full((R, n, n), far)
++    for i in np.flatnonzero(alive):
++        q = deque([tuple(heads[i])])
++        dist[i][tuple(heads[i])] = 0
++        while q:
++            r, c = q.popleft()
++            for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
++                x = ((r + dr) % n, (c + dc) % n)
++                if not board[x] and dist[i][x] == far:
++                    dist[i][x] = dist[i][r, c] + 1
++                    q.append(x)
++    dist[me] = np.where(dist[me] < far, dist[me] + margin, far)
++    counts = np.zeros(R, np.int64)
++    best = dist.min(axis=0)
++    for r in range(n):
++        for c in range(n):
++            if board[r, c] or best[r, c] >= far:
++                continue
++            who = np.flatnonzero(dist[:, r, c] == best[r, c])
++            if len(who) == 1:
++                counts[who[0]] += 1
++    return counts
++
++
++def test_margin_zero_is_the_territory_fill():
++    from agents.mcts.optimized import nb_territory_margin
++    from tron.optimized.features import nb_territory
++    for board, heads, alive, me in _positions():
++        assert np.array_equal(nb_territory_margin(board, heads, alive, me, 0), nb_territory(board, heads, alive))
++
++
++def test_a_margin_gives_the_opponents_each_cell_they_reach_within_it():
++    from agents.mcts.optimized import nb_territory_margin
++    for board, heads, alive, me in _positions():
++        for margin in (1, 2, 3):
++            got = nb_territory_margin(board, heads, alive, me, margin)
++            assert np.array_equal(got, _reference(board, heads, alive, me, margin)), margin
++
++
++def test_the_margin_leaf_at_zero_is_the_territory_leaf_and_a_margin_lowers_it():
++    from agents.mcts.optimized import nb_leaf_value, nb_margin_value
++    lower = 0
++    for board, heads, alive, me in _positions():
++        n0 = int(alive.sum())
++        base = nb_leaf_value(board, heads, alive, alive, me, n0)
++        assert abs(nb_margin_value(board, heads, alive, alive, me, n0, 0) - base) < 1e-12
++        lower += nb_margin_value(board, heads, alive, alive, me, n0, 2) < base
++    assert lower >= 8
++
++
++def test_the_seat_setting_picks_the_margin_leaf_and_the_search_plays(monkeypatch):
++    from agents.mcts import play as P
++    from agents.mcts.standard import LEAF_MARGIN
++    monkeypatch.setenv("MCTS_LEAF", "margin2")
++    monkeypatch.setenv("MCTS_ITERATIONS", "300")
++    monkeypatch.setenv("MCTS_THREADS", "2")
++    assert P.knobs()["leaf"] == LEAF_MARGIN + 2
++    game = TronGame(6, 32, seed=5)
++    for _ in range(3):
++        move = P.play(*game.observation(0))
++        assert move in ("forward", "left", "right")
++        game.step({**{r.index: "forward" for r in game.alive}, 0: move})
++
++
++def test_the_margin_seat_searches_with_its_own_leaf_beside_a_territory_seat(monkeypatch):
++    from agents.mcts import play as P
++    from agents.mcts import margin
++    from agents.mcts.standard import LEAF_MARGIN, LEAF_TERRITORY
++    monkeypatch.setenv("MCTS_ITERATIONS", "200")
++    monkeypatch.setenv("MCTS_THREADS", "2")
++    monkeypatch.delenv("MCTS_LEAF", raising=False)
++    seen = []
++    real = P._search
++    def spy(*a, **k):
++        seen.append(a[13]["leaf"] if len(a) > 13 else k.get("options", a[-1])["leaf"])
++        return real(*a, **k)
++    monkeypatch.setattr(P, "_search", spy)
++    game = TronGame(6, 128, seed=9)
++    assert margin.play(*game.observation(0)) in ("forward", "left", "right")
++    P._reuse["tree"] = None
++    from agents.mcts import sharp
++    assert sharp.play(*game.observation(1)) in ("forward", "left", "right")
++    assert seen[0] == LEAF_MARGIN + 2 and seen[-1] == LEAF_TERRITORY
+-- 
+2.53.0
+
+
+From 3829c3e109c424f75cf991fe7350523c81ad27c7 Mon Sep 17 00:00:00 2001
+From: Difl4 <tiago.fradadesousa@gmail.com>
+Date: Tue, 24 Nov 2026 11:40:50 +0000
+Subject: [PATCH 02/10] MCTS: the margin seat's share of the pinned iterations,
+ for a match at equal time
+
+---
+ agents/mcts/margin.py          |  5 +++--
+ agents/mcts/play.py            |  8 +++++---
+ tests/test_mcts_margin_leaf.py | 13 +++++++++++++
+ 3 files changed, 21 insertions(+), 5 deletions(-)
+
+diff --git a/agents/mcts/margin.py b/agents/mcts/margin.py
+index 87a9b44..40860eb 100644
+--- a/agents/mcts/margin.py
++++ b/agents/mcts/margin.py
+@@ -2,7 +2,8 @@
+ with a better search than our table would find): territory with every opponent counted MARGIN steps closer to each
+ cell (optimized.nb_margin_value). Everything else is sharp.play's, so a game can seat both.
+ 
+-LEAF_MARGIN_STEPS (default 2) sets the margin.
++LEAF_MARGIN_STEPS (default 2) sets the margin; MARGIN_ITERATION_SCALE (default 1) multiplies pinned iterations (a match at
++equal time: 24 Nov, laptop, 6 searches of 0.6 s on one core: 0.964x territory's iterations per second).
+ """
+ import os
+ 
+@@ -19,4 +20,4 @@ def play(board, position, opponent_heads):
+     k = sharp.k_at(sharp.turn_of(board, opponent_heads), sharp.K_OPEN, sharp.K_LATE)
+     w = sharp.weights()
+     return P._play(board, position, opponent_heads, "MCTS_NET", root_prior=(w, k), node_prior=w, shared=True,
+-                   leaf=LEAF_MARGIN + steps())
++                   leaf=LEAF_MARGIN + steps(), iteration_scale=float(os.environ.get("MARGIN_ITERATION_SCALE", "1")))
+diff --git a/agents/mcts/play.py b/agents/mcts/play.py
+index a1c1d38..2708e96 100644
+--- a/agents/mcts/play.py
++++ b/agents/mcts/play.py
+@@ -720,7 +720,7 @@ def play_d(board, position, opponent_heads):
+ 
+ 
+ def _play(board, position, opponent_heads, net_variable, student=None, root_prior=None, node_prior=None, shared=None,
+-          weights=None, leaf=None):
++          weights=None, leaf=None, iteration_scale=1.0):
+     """student: an object with observe(b, heads, heading) (every call), root(b, heads, heading, alive) (the search's
+     student tuple, or None for the usual leaf) and charge (seconds taken off the budget: its own work outside the
+     search; experiments/2026-11-17-student/agent.py). root_prior: (fovea_root weights (fovea_root.load), strength k):
+@@ -730,7 +730,9 @@ def _play(board, position, opponent_heads, net_variable, student=None, root_prio
+     this seat's tree is one tree for every worker (True) or a forest (False); None follows MCTS_SHARED (shared_on).
+     weights: a net file (load_net) whose weights and crop replace the entry's net's everywhere it is used, its puct,
+     opponent radius and every other setting of the entry kept (a candidate net in one seat). leaf: this seat's leaf
+-    evaluation in place of MCTS_LEAF's (a seat beside others in one game, agents.mcts.margin)."""
++    evaluation in place of MCTS_LEAF's (a seat beside others in one game, agents.mcts.margin). iteration_scale: pinned
++    iterations (MCTS_ITERATIONS) times this, for a seat whose iterations cost more or less than its opponents' (a match
++    at equal time with the iterations pinned)."""
+     start = time.perf_counter()
+     deadline = start + budget() - (student.charge if student is not None else 0.0)
+     b, heads, heading, alive = from_protocol(board, position, opponent_heads)
+@@ -793,7 +795,7 @@ def _play(board, position, opponent_heads, net_variable, student=None, root_prio
+     if node_prior is not None and with_net is not None:
+         from agents.mcts import fovea_root
+         fovea = fovea_root.search_args(node_prior, b, heads, heading, alive, 0)
+-    pinned = pinned_iterations(b, heads, alive)
++    pinned = int(round(pinned_iterations(b, heads, alive) * iteration_scale))
+     if pinned:
+         total = max(pinned, MIN_ITERATIONS)
+         merges = merge_parts()
+diff --git a/tests/test_mcts_margin_leaf.py b/tests/test_mcts_margin_leaf.py
+index d32a030..33fa32f 100644
+--- a/tests/test_mcts_margin_leaf.py
++++ b/tests/test_mcts_margin_leaf.py
+@@ -110,3 +110,16 @@ def test_the_margin_seat_searches_with_its_own_leaf_beside_a_territory_seat(monk
+     from agents.mcts import sharp
+     assert sharp.play(*game.observation(1)) in ("forward", "left", "right")
+     assert seen[0] == LEAF_MARGIN + 2 and seen[-1] == LEAF_TERRITORY
++
++
++def test_the_margin_seat_at_equal_time_gets_its_share_of_the_pinned_iterations(monkeypatch):
++    from agents.mcts import play as P
++    from agents.mcts import margin
++    monkeypatch.setenv("MCTS_ITERATIONS", "400")
++    monkeypatch.setenv("MCTS_THREADS", "1")
++    game = TronGame(16, 128, seed=45)
++    for scale in ("1", "0.5"):
++        monkeypatch.setenv("MARGIN_ITERATION_SCALE", scale)
++        P._reuse["tree"] = None
++        margin.play(*game.observation(0))
++        assert P._forest["trees"][1][0, 0] == int(400 * float(scale))
+-- 
+2.53.0
+
+
+From 1993e2599170bd8336a8d93b613509dccac3aa5a Mon Sep 17 00:00:00 2001
+From: Difl4 <tiago.fradadesousa@gmail.com>
+Date: Tue, 24 Nov 2026 16:24:22 +0000
+Subject: [PATCH 03/10] MCTS: the margin grows with the turns simulated to the
+ leaf, as measured on the staff games
+
+The table's opponents fall about 0.45 steps a turn behind the real ones (52 staff games, 1-20 turns
+ahead); the margin seat now searches with that slope, capped at the 20 turns measured.
+---
+ agents/mcts/margin.py                         |  22 ++-
+ agents/mcts/optimized.py                      |  18 ++-
+ agents/mcts/standard.py                       |   8 +-
+ .../2026-11-24-margin-calibration/README.md   |  30 ++++
+ .../2026-11-24-margin-calibration/analyse.py  |  53 ++++++
+ .../2026-11-24-margin-calibration/measure.py  | 152 ++++++++++++++++++
+ tests/test_mcts_margin_leaf.py                |  52 ++++++
+ 7 files changed, 325 insertions(+), 10 deletions(-)
+ create mode 100644 experiments/2026-11-24-margin-calibration/README.md
+ create mode 100644 experiments/2026-11-24-margin-calibration/analyse.py
+ create mode 100644 experiments/2026-11-24-margin-calibration/measure.py
+
+diff --git a/agents/mcts/margin.py b/agents/mcts/margin.py
+index 40860eb..348eec2 100644
+--- a/agents/mcts/margin.py
++++ b/agents/mcts/margin.py
+@@ -1,23 +1,31 @@
+ """The current agent (sharp.play) with the margin leaf (24 Nov, Tiago: cover with one fill the positions an opponent
+-with a better search than our table would find): territory with every opponent counted MARGIN steps closer to each
++with a better search than our table would find): territory with every opponent counted some steps closer to each
+ cell (optimized.nb_margin_value). Everything else is sharp.play's, so a game can seat both.
+ 
+-LEAF_MARGIN_STEPS (default 2) sets the margin; MARGIN_ITERATION_SCALE (default 1) multiplies pinned iterations (a match at
+-equal time: 24 Nov, laptop, 6 searches of 0.6 s on one core: 0.964x territory's iterations per second).
++The margin grows with the turns simulated to the leaf, SLOPE steps a turn (optimized.nb_depth_margin): the table's
++opponents fall that far behind the real ones (experiments/2026-11-24-margin-calibration). LEAF_MARGIN_SLOPE sets
++another slope; LEAF_MARGIN_STEPS a fixed margin instead. MARGIN_ITERATION_SCALE (default 1) multiplies pinned
++iterations (a match at equal time: 24 Nov, laptop, 6 searches of 0.6 s on one core: 0.964x territory's iterations
++per second).
+ """
+ import os
+ 
+ from agents.mcts import play as P
+ from agents.mcts import sharp
+-from agents.mcts.standard import LEAF_MARGIN
++from agents.mcts.standard import LEAF_DEPTH_MARGIN, LEAF_MARGIN
+ 
++SLOPE = 0.45
+ 
+-def steps():
+-    return int(os.environ.get("LEAF_MARGIN_STEPS", "2"))
++
++def leaf_code():
++    steps = os.environ.get("LEAF_MARGIN_STEPS")
++    if steps:
++        return LEAF_MARGIN + int(steps)
++    return LEAF_DEPTH_MARGIN + round(100 * float(os.environ.get("LEAF_MARGIN_SLOPE", SLOPE)))
+ 
+ 
+ def play(board, position, opponent_heads):
+     k = sharp.k_at(sharp.turn_of(board, opponent_heads), sharp.K_OPEN, sharp.K_LATE)
+     w = sharp.weights()
+     return P._play(board, position, opponent_heads, "MCTS_NET", root_prior=(w, k), node_prior=w, shared=True,
+-                   leaf=LEAF_MARGIN + steps(), iteration_scale=float(os.environ.get("MARGIN_ITERATION_SCALE", "1")))
++                   leaf=leaf_code(), iteration_scale=float(os.environ.get("MARGIN_ITERATION_SCALE", "1")))
+diff --git a/agents/mcts/optimized.py b/agents/mcts/optimized.py
+index 4891089..e1afb1e 100644
+--- a/agents/mcts/optimized.py
++++ b/agents/mcts/optimized.py
+@@ -12,7 +12,8 @@ from tron.optimized.rules import nb_step
+ from agents.mcts.value import learned_value
+ from agents.mcts.student import student_value
+ 
+-from agents.mcts.standard import LEAF_LIFE, LEAF_MARGIN, LEAF_TERRITORY, LIFE_BASE, LIFE_OWNED
++from agents.mcts.standard import (DEPTH_MARGIN_CAP, LEAF_DEPTH_MARGIN, LEAF_LIFE, LEAF_MARGIN, LEAF_TERRITORY,
++                                  LIFE_BASE, LIFE_OWNED)
+ 
+ CHILD, VISITS, VALUE, META, RNG, PRIOR = range(6)
+ NODES, ITERATIONS = 0, 1
+@@ -491,6 +492,18 @@ def nb_margin_value(board, heads, alive, start_alive, me, n0, margin):
+     return RANK_WEIGHT * rank_value + (1 - RANK_WEIGHT) * share
+ 
+ 
++@njit
++def nb_depth_margin(slope, steps, rng):
++    """The margin in whole steps for a leaf `steps` turns below the root: slope/100 steps a turn, up to
++    DEPTH_MARGIN_CAP turns, its fraction drawn (one draw from rng, only when there is a fraction) so its mean is
++    exact (experiments/2026-11-24-margin-calibration: the table's opponents fall behind real ones about this much)."""
++    x = slope * min(steps, DEPTH_MARGIN_CAP) / 100.0
++    m = int(x)
++    if x > m and nb_uniform(rng) < x - m:
++        m += 1
++    return m
++
++
+ @njit
+ def nb_front_territory(board, heads, alive):
+     """front_territory in one breadth-first fill, as nb_territory computes territory, with walls marked in the map and
+@@ -770,6 +783,9 @@ def nb_search_net(tree, board, heads, heading, alive, me, iterations, weights, c
+                             v = student_value(b, student[0], hd, hg, al, me, n0, student[1], student[2], student[3:])
+                     elif value_net is not None:
+                         v = learned_value(b, hd, al, me, n0, value_net)
++                    elif leaf >= LEAF_DEPTH_MARGIN:
++                        v = nb_margin_value(b, hd, al, alive, me, n0,
++                                            nb_depth_margin(leaf - LEAF_DEPTH_MARGIN, turn, rng))
+                     elif leaf >= LEAF_MARGIN:
+                         v = nb_margin_value(b, hd, al, alive, me, n0, leaf - LEAF_MARGIN)
+                     elif leaf == LEAF_LIFE:
+diff --git a/agents/mcts/standard.py b/agents/mcts/standard.py
+index a1ec77a..21a7d14 100644
+--- a/agents/mcts/standard.py
++++ b/agents/mcts/standard.py
+@@ -451,8 +451,12 @@ def leaf_value(board, heads, alive, start_alive, me, n0):
+ 
+ 
+ #: leaf evaluations: LEAF_TERRITORY is leaf_value (the default), LEAF_LIFE is life_value, LEAF_MARGIN + m (m >= 1)
+-#: the territory with every opponent counted m steps closer (optimized.nb_margin_value; compiled search only)
+-LEAF_TERRITORY, LEAF_LIFE, LEAF_MARGIN = 0, 1, 2
++#: the territory with every opponent counted m steps closer (optimized.nb_margin_value; compiled search only);
++#: LEAF_DEPTH_MARGIN + s: that margin grown by s/100 steps per turn simulated to the leaf, up to DEPTH_MARGIN_CAP
++#: turns (optimized.nb_depth_margin)
++LEAF_TERRITORY, LEAF_LIFE, LEAF_MARGIN, LEAF_DEPTH_MARGIN = 0, 1, 2, 100
++#: the turns ahead the depth margin was measured over (experiments/2026-11-24-margin-calibration): past them it stays
++DEPTH_MARGIN_CAP = 20
+ 
+ #: life_value's estimate of the turns a rider still in contact lives: LIFE_OWNED per cell it reaches first, plus
+ #: LIFE_BASE. A cell still contested is worth about half a sealed one. Chosen on the games in data/games by how
+diff --git a/experiments/2026-11-24-margin-calibration/README.md b/experiments/2026-11-24-margin-calibration/README.md
+new file mode 100644
+index 0000000..8334c94
+--- /dev/null
++++ b/experiments/2026-11-24-margin-calibration/README.md
+@@ -0,0 +1,30 @@
++# How far behind real opponents the search's table opponents fall
++
++The search draws every opponent's move from a table of straight/turn rates (`straight_staff_open.json`) while it
++searches its own. By the time a line reaches its leaf, a drawn opponent has wandered where a real one would have
++gone somewhere, so the leaf's territory count gives us cells a real opponent would take.
++
++`measure.py` takes every 10th turn of the 52 staff games we played in (9-24 Nov, 5,416 positions) and builds the
++board d turns later twice: with everyone's real moves, and with our real moves and the opponents drawn from the
++table (32 draws). `analyse.py` finds the margin, in steps, that makes the table's boards give us as many cells as
++the real board (our distance + margin against the nearest opponent's), with 95% intervals over games.
++
++| turns ahead | 1 | 3 | 5 | 7 | 10 | 12 | 14 | 16 | 18 | 20 |
++|---|---|---|---|---|---|---|---|---|---|---|
++| margin (steps) | 0.30 | 1.05 | 2.02 | 2.83 | 4.48 | 5.43 | 6.17 | 6.92 | 8.01 | 9.04 |
++| 95% interval | 0.17-0.49 | 0.76-1.47 | 1.58-2.52 | 2.38-3.58 | 3.48-5.86 | 4.35-7.13 | 4.74-7.98 | 5.42-8.75 | 6.38-10.20 | 7.50-11.61 |
++| cells we overcount | 4 | 13 | 25 | 36 | 54 | 64 | 72 | 81 | 91 | 100 |
++
++About 0.45 steps a turn, in a straight line, alike with the nearest opponent within 20 cells or farther (12-20
++turns: 5.1-9.0 against 5.7-9.1 steps). It differs by team (10 turns: about 3 for expired_licence,
++carreta-furacao-ai and tron-labs, about 7.7 for MotoGPt and MCP; wide intervals) and has grown (10 turns: 3.45 for
++9-13 Nov, 5.46 for 16-24 Nov).
++
++At the tournament budget (1.5 s, desktop budget model), most leaves of a search in the opening and midgame sit
++10-15 turns below the root (24 staff positions).
++
++`agents/mcts/margin.py` searches with a margin of 0.45 steps per simulated turn (`optimized.nb_depth_margin`),
++capped at the 20 turns measured.
++
++    python measure.py TRANSCRIPTS.zip OUT.npz [samples shard shards]     # MARGIN_D=20 for 20 turns ahead
++    python analyse.py OUT*.npz
+diff --git a/experiments/2026-11-24-margin-calibration/analyse.py b/experiments/2026-11-24-margin-calibration/analyse.py
+new file mode 100644
+index 0000000..6cf827e
+--- /dev/null
++++ b/experiments/2026-11-24-margin-calibration/analyse.py
+@@ -0,0 +1,53 @@
++"""The margin that closes the gap between the table's boards and the real ones (measure.py's parts), by depth, by
++distance to the nearest opponent, by date and by nearest team; intervals resample whole games.
++Run: python analyse.py part_*.npz"""
++import sys
++
++import numpy as np
++
++parts = [np.load(p) for p in sys.argv[1:]]
++cat = lambda k: np.concatenate([p[k] for p in parts])
++K, D = int(parts[0]["K"]), int(parts[0]["D"])
++real, sim, game, near = cat("real").astype(float), cat("sim"), cat("game"), cat("near")
++team, date = cat("nearest_team"), np.array([g[:10] for g in cat("game")])
++# territory with margin m: cells with gap > m; cum[..., j] = cells with gap > j - K - 1
++tail = lambda h: h[..., ::-1].cumsum(-1)[..., ::-1]
++R = real[:, :, K + 1:].sum(-1)                       # (positions, D+1)
++S = tail(sim)                                         # S[..., K + m + 1] = cells with gap > m
++ms = np.arange(-K - 1, K)
++games = np.unique(game)
++rng = np.random.default_rng(0)
++
++
++def margin(idx, d):
++    r = R[idx, d].sum()
++    s = S[idx, d].sum(0)                              # decreasing in m
++    j = np.searchsorted(-s, -r)                       # first m with s <= r
++    if j == 0 or j >= len(s):
++        return np.nan
++    return ms[j - 1] + (s[j - 1] - r) / (s[j - 1] - s[j])
++
++
++def report(label, mask, depths=(1, 2, 3, 5, 7, 10)):
++    idx = np.flatnonzero(mask)
++    gs = np.unique(game[idx])
++    by = {g: idx[game[idx] == g] for g in gs}
++    out = []
++    for d in depths:
++        m = margin(idx, d)
++        bs = [margin(np.concatenate([by[g] for g in rng.choice(gs, len(gs))]), d) for _ in range(300)]
++        lo, hi = np.nanpercentile(bs, [2.5, 97.5])
++        over = (S[idx, d, K + 1] - R[idx, d]).mean()
++        out.append(f"d{d}: {m:+.2f} [{lo:+.2f},{hi:+.2f}] ({over:+.0f} cells)")
++    print(f"{label:26s} n={len(idx):4d} g={len(gs):2d} | " + "  ".join(out))
++
++
++print("margin in steps that makes the table's boards give us the real board's cells; (cells we overcount at margin 0)")
++report("all", np.ones(len(R), bool))
++for lo, hi in ((0, 10), (11, 20), (21, 40), (41, 999)):
++    report(f"nearest opponent {lo}-{hi}", (near >= lo) & (near <= hi))
++report("9-13 Nov", date <= "2026-11-13")
++report("16-24 Nov", date >= "2026-11-16")
++for t, c in zip(*np.unique(team, return_counts=True)):
++    if c >= 150:
++        report(f"nearest {t[:22]}", team == t, depths=(3, 5, 10))
+diff --git a/experiments/2026-11-24-margin-calibration/measure.py b/experiments/2026-11-24-margin-calibration/measure.py
+new file mode 100644
+index 0000000..50b0344
+--- /dev/null
++++ b/experiments/2026-11-24-margin-calibration/measure.py
+@@ -0,0 +1,152 @@
++"""How many steps a real opponent gains on the search's table opponent (24 Nov, Tiago: the margin should be measured,
++not chosen). From a staff-game position, the board d turns later is built twice: everyone's real moves, and our
++real moves with every opponent drawn from the search's table (agents.mcts.optimized.nb_opponent_moves_net, as the
++search draws them, pooled table, no in-game counting). Each board's cells are histogrammed by gap = (nearest
++opponent's distance) - (our distance), so our territory at any margin m is the count of cells with gap > m.
++
++Run: python measure.py TRANSCRIPTS.zip OUT.npz [samples]"""
++import re
++import sys
++import zipfile
++
++import numpy as np
++from numba import njit
++
++from agents.mcts import play as P
++from agents.mcts.optimized import nb_opponent_moves_net
++from agents.mcts.standard import read_table
++from data.import_games import parse_transcript
++from tron.encoding import DC, DR
++from tron.optimized.rules import nb_step
++
++US = "the-gummy-bears"
++D = int(__import__("os").environ.get("MARGIN_D", "10"))  # turns ahead
++K = 24          # gaps clipped to [-K, K]; a cell no opponent reaches counts as K
++EVERY = 10
++
++
++@njit
++def bfs(board, heads, alive, sources):
++    n = board.shape[0]
++    dist = np.full((n, n), -1, np.int32)
++    qr = np.empty(n * n, np.int32)
++    qc = np.empty(n * n, np.int32)
++    tail = 0
++    for i in range(alive.shape[0]):
++        if alive[i] and sources[i] and dist[heads[i, 0], heads[i, 1]] < 0:
++            dist[heads[i, 0], heads[i, 1]] = 0
++            qr[tail] = heads[i, 0]
++            qc[tail] = heads[i, 1]
++            tail += 1
++    h = 0
++    while h < tail:
++        r, c = qr[h], qc[h]
++        h += 1
++        for k in range(4):
++            rr, cc = (r + DR[k]) % n, (c + DC[k]) % n
++            if board[rr, cc] == 0 and dist[rr, cc] < 0:
++                dist[rr, cc] = dist[r, c] + 1
++                qr[tail] = rr
++                qc[tail] = cc
++                tail += 1
++    return dist
++
++
++@njit
++def gap_hist(board, heads, alive, me, out):
++    n = board.shape[0]
++    mine = np.zeros(alive.shape[0], np.bool_)
++    mine[me] = True
++    du = bfs(board, heads, alive, mine)
++    do = bfs(board, heads, alive, ~mine)
++    for r in range(n):
++        for c in range(n):
++            if du[r, c] > 0:
++                g = K if do[r, c] < 0 else min(K, max(-K, do[r, c] - du[r, c]))
++                out[g + K] += 1
++
++
++def features(board, heads, alive, me, n):
++    d = [min(abs(heads[i, 0] - heads[me, 0]), n - abs(heads[i, 0] - heads[me, 0])) +
++         min(abs(heads[i, 1] - heads[me, 1]), n - abs(heads[i, 1] - heads[me, 1])) for i in range(len(alive))
++         if alive[i] and i != me]
++    return min(d), sum(x <= 20 for x in d), int(alive.sum()), float((board == 0).mean())
++
++
++def main(zpath, out, samples=32, shard=0, shards=1):
++    table = read_table(P.Path(P.__file__).parent / "weights" / "straight_staff_open.json")
++    z = zipfile.ZipFile(zpath)
++    W = P._no_weights()
++    rows, real_h, sim_h, simdead = [], [], [], []
++    names = sorted(x for x in z.namelist() if re.match(r"\d{4}-\d\d-\d\d/\d+\.txt$", x))
++    for name in names[shard::shards]:
++        text = z.read(name).decode()
++        if US not in text[:3000]:
++            continue
++        g = parse_transcript(text)
++        T, n = g["teams"], g["size"]
++        k = len(T)
++        me = T.index(US)
++        mv = g["moves"].astype(np.int32)
++        board = np.zeros((n, n), np.uint8)
++        heads = g["starts"][:, :2].astype(np.int32).copy()
++        heading = g["starts"][:, 2].astype(np.int32).copy()
++        board[heads[:, 0], heads[:, 1]] = 1
++        alive = np.ones(k, np.bool_)
++        death = np.full(k, -1, np.int32)
++        states = [(board.copy(), heads.copy(), heading.copy(), alive.copy())]
++        for t in range(len(mv)):
++            nb_step(board, heads, heading, alive, death, t, mv[t])
++            states.append((board.copy(), heads.copy(), heading.copy(), alive.copy()))
++            if not alive[me] or alive.sum() <= 1:
++                break
++        for t0 in range(EVERY * 2, len(states) - D, EVERY):
++            if not states[t0 + D][3][me] or states[t0 + D][3].sum() < 2:
++                continue
++            b0, h0, g0, a0 = states[t0]
++            prev = (mv[t0 - 1] != 0).astype(np.int32)
++            rh = np.zeros((D + 1, 2 * K + 1), np.int64)
++            for d in range(D + 1):
++                b, h, _, a = states[t0 + d]
++                gap_hist(b, h, a, me, rh[d])
++            sh = np.zeros((D + 1, 2 * K + 1), np.float64)
++            dead = np.zeros(D + 1)
++            rng = np.array([hash((name, t0)) & 0xFFFFFFFFFFFF], np.uint64)
++            om = np.zeros(k, np.int64)
++            for s in range(samples):
++                b, h, hg, a = b0.copy(), h0.copy(), g0.copy(), a0.copy()
++                de = np.full(k, -1, np.int32)
++                pv = prev.copy()
++                acc = np.zeros(2 * K + 1, np.int64)
++                gap_hist(b, h, a, me, acc)
++                sh[0] += acc
++                for d in range(1, D + 1):
++                    if a[me]:
++                        nb_opponent_moves_net(b, h, hg, a, me, rng, om, W, 1, -1, np.zeros(k, np.bool_), table, pv)
++                        step = om.astype(np.int32)
++                        step[me] = mv[t0 + d - 1][me]
++                        pv = (step != 0).astype(np.int32)
++                        nb_step(b, h, hg, a, de, t0 + d - 1, step)
++                    if a[me]:
++                        acc[:] = 0
++                        gap_hist(b, h, a, me, acc)
++                        sh[d] += acc
++                    else:
++                        dead[d] += 1
++            real_h.append(rh)
++            sim_h.append(sh / samples)
++            simdead.append(dead / samples)
++            rows.append((name, t0, T[int(np.argmin([1e9 if (i == me or not a0[i]) else
++                                                     min(abs(h0[i, 0] - h0[me, 0]), n - abs(h0[i, 0] - h0[me, 0])) +
++                                                     min(abs(h0[i, 1] - h0[me, 1]), n - abs(h0[i, 1] - h0[me, 1]))
++                                                     for i in range(k)]))], *features(b0, h0, a0, me, n)))
++        print(name, len(rows), flush=True)
++    np.savez(out, real=np.array(real_h), sim=np.array(sim_h), simdead=np.array(simdead),
++             game=np.array([r[0] for r in rows]), turn=np.array([r[1] for r in rows]),
++             nearest_team=np.array([r[2] for r in rows]), near=np.array([r[3] for r in rows]),
++             within20=np.array([r[4] for r in rows]), alive=np.array([r[5] for r in rows]),
++             free=np.array([r[6] for r in rows]), K=K, D=D)
++
++
++if __name__ == "__main__":
++    main(sys.argv[1], sys.argv[2], *(int(x) for x in sys.argv[3:]))
+diff --git a/tests/test_mcts_margin_leaf.py b/tests/test_mcts_margin_leaf.py
+index 33fa32f..6f353bd 100644
+--- a/tests/test_mcts_margin_leaf.py
++++ b/tests/test_mcts_margin_leaf.py
+@@ -98,6 +98,7 @@ def test_the_margin_seat_searches_with_its_own_leaf_beside_a_territory_seat(monk
+     monkeypatch.setenv("MCTS_ITERATIONS", "200")
+     monkeypatch.setenv("MCTS_THREADS", "2")
+     monkeypatch.delenv("MCTS_LEAF", raising=False)
++    monkeypatch.setenv("LEAF_MARGIN_STEPS", "2")
+     seen = []
+     real = P._search
+     def spy(*a, **k):
+@@ -123,3 +124,54 @@ def test_the_margin_seat_at_equal_time_gets_its_share_of_the_pinned_iterations(m
+         P._reuse["tree"] = None
+         margin.play(*game.observation(0))
+         assert P._forest["trees"][1][0, 0] == int(400 * float(scale))
++
++
++def test_the_depth_margin_grows_with_the_turns_simulated_and_stops_at_the_measured_range():
++    from agents.mcts.optimized import nb_depth_margin
++    from agents.mcts.standard import DEPTH_MARGIN_CAP
++    rng = np.array([12345], np.uint64)
++    assert nb_depth_margin(45, 0, rng) == 0
++    assert nb_depth_margin(50, 10, rng) == 5                       # whole: no draw
++    for steps, want in ((10, 4.5), (3, 1.35), (DEPTH_MARGIN_CAP + 30, 0.45 * DEPTH_MARGIN_CAP)):
++        got = [nb_depth_margin(45, steps, rng) for _ in range(20000)]
++        assert set(got) <= {int(want), int(want) + 1}
++        assert abs(np.mean(got) - want) < 0.02, (steps, np.mean(got))
++
++
++def _search(leaf, seed=7):
++    from agents.mcts import fovea_root
++    from agents.mcts import play as P
++    from agents.mcts.optimized import new_forest, nb_forest_search_net
++    w = fovea_root.load(str(P.Path(P.__file__).resolve().parent / "weights" / "fovea_u4_drift.npz"))
++    game = TronGame(16, 128, seed=seed)
++    from agents.greedy_space.play import play as greedy
++    for _ in range(60):
++        game.step({r.index: greedy(*game.observation(r.index)) for r in game.alive})
++    board, heads, heading, alive, _ = from_game(game)
++    me = int(np.flatnonzero(alive)[0])
++    args = fovea_root.search_args(w, board, heads, heading, alive, me)
++    forest = new_forest(1, 4096, 5)
++    nb_forest_search_net(forest, board, heads, heading, alive, me, 600, P._no_weights(), 1, 1.0, 1,
++                         **{**P.KNOBS_OFF, "leaf": leaf}, fovea=args)
++    return forest
++
++
++def test_a_depth_margin_of_zero_searches_as_territory_and_a_slope_changes_the_values():
++    from agents.mcts.standard import LEAF_DEPTH_MARGIN, LEAF_TERRITORY
++    base, zero, slope = _search(LEAF_TERRITORY), _search(LEAF_DEPTH_MARGIN), _search(LEAF_DEPTH_MARGIN + 45)
++    assert np.array_equal(base[1], zero[1]) and np.array_equal(base[2], zero[2])
++    assert base[1][0, 0] == slope[1][0, 0] == 600
++    assert not np.allclose(base[2][0, :50], slope[2][0, :50])
++    assert slope[2][0, 0] / 600 < base[2][0, 0] / 600                # a margin only takes cells from us
++
++
++def test_the_margin_seat_searches_with_the_measured_depth_margin_unless_given_fixed_steps(monkeypatch):
++    from agents.mcts import margin
++    from agents.mcts.standard import LEAF_DEPTH_MARGIN, LEAF_MARGIN
++    monkeypatch.delenv("LEAF_MARGIN_STEPS", raising=False)
++    monkeypatch.delenv("LEAF_MARGIN_SLOPE", raising=False)
++    assert margin.leaf_code() == LEAF_DEPTH_MARGIN + 45
++    monkeypatch.setenv("LEAF_MARGIN_SLOPE", "0.3")
++    assert margin.leaf_code() == LEAF_DEPTH_MARGIN + 30
++    monkeypatch.setenv("LEAF_MARGIN_STEPS", "2")
++    assert margin.leaf_code() == LEAF_MARGIN + 2
+-- 
+2.53.0
+
+
+From 81685869bd1571773ce40f5f2988dde3cd670eeb Mon Sep 17 00:00:00 2001
+From: Difl4 <tiago.fradadesousa@gmail.com>
+Date: Tue, 24 Nov 2026 16:50:12 +0000
+Subject: [PATCH 04/10] Opponent moves: a cheap model of direction hardly beats
+ the straight table; the calibration with our moves drawn from the net
+
+---
+ .../2026-11-24-margin-calibration/measure.py  |  23 +++-
+ .../2026-11-24-opponent-direction/README.md   |  29 +++++
+ .../decisions.py                              |  63 +++++++++
+ .../2026-11-24-opponent-direction/features.py | 122 ++++++++++++++++++
+ .../2026-11-24-opponent-direction/fit.py      | 104 +++++++++++++++
+ 5 files changed, 340 insertions(+), 1 deletion(-)
+ create mode 100644 experiments/2026-11-24-opponent-direction/README.md
+ create mode 100644 experiments/2026-11-24-opponent-direction/decisions.py
+ create mode 100644 experiments/2026-11-24-opponent-direction/features.py
+ create mode 100644 experiments/2026-11-24-opponent-direction/fit.py
+
+diff --git a/experiments/2026-11-24-margin-calibration/measure.py b/experiments/2026-11-24-margin-calibration/measure.py
+index 50b0344..07675ae 100644
+--- a/experiments/2026-11-24-margin-calibration/measure.py
++++ b/experiments/2026-11-24-margin-calibration/measure.py
+@@ -4,7 +4,12 @@ real moves with every opponent drawn from the search's table (agents.mcts.optimi
+ search draws them, pooled table, no in-game counting). Each board's cells are histogrammed by gap = (nearest
+ opponent's distance) - (our distance), so our territory at any margin m is the count of cells with gap > m.
+ 
+-Run: python measure.py TRANSCRIPTS.zip OUT.npz [samples]"""
++MARGIN_OURS=prior draws our moves on the table's boards too, from the net the search's nodes take their priors from
++(sharp.weights, optimized.nb_fovea_prior, rooted at the position): our play deep in a search, where nodes have few
++visits, is that net's rather than a full search's (24 Nov, Tiago: the deeper the level the less accurate).
++
++Run: python measure.py TRANSCRIPTS.zip OUT.npz [samples shard shards]"""
++import os
+ import re
+ import sys
+ import zipfile
+@@ -23,6 +28,7 @@ US = "the-gummy-bears"
+ D = int(__import__("os").environ.get("MARGIN_D", "10"))  # turns ahead
+ K = 24          # gaps clipped to [-K, K]; a cell no opponent reaches counts as K
+ EVERY = 10
++OURS = os.environ.get("MARGIN_OURS", "real")
+ 
+ 
+ @njit
+@@ -77,6 +83,10 @@ def main(zpath, out, samples=32, shard=0, shards=1):
+     table = read_table(P.Path(P.__file__).parent / "weights" / "straight_staff_open.json")
+     z = zipfile.ZipFile(zpath)
+     W = P._no_weights()
++    if OURS == "prior":
++        from agents.mcts import fovea_root, sharp
++        from agents.mcts.optimized import nb_fovea_prior
++        FW = sharp.weights()
+     rows, real_h, sim_h, simdead = [], [], [], []
+     names = sorted(x for x in z.namelist() if re.match(r"\d{4}-\d\d-\d\d/\d+\.txt$", x))
+     for name in names[shard::shards]:
+@@ -113,6 +123,9 @@ def main(zpath, out, samples=32, shard=0, shards=1):
+             dead = np.zeros(D + 1)
+             rng = np.array([hash((name, t0)) & 0xFFFFFFFFFFFF], np.uint64)
+             om = np.zeros(k, np.int64)
++            if OURS == "prior":
++                fargs = fovea_root.search_args(FW, b0, h0, g0.astype(np.int8), a0, me)
++                draw = np.random.default_rng(int(rng[0]) & 0xFFFFFFFF)
+             for s in range(samples):
+                 b, h, hg, a = b0.copy(), h0.copy(), g0.copy(), a0.copy()
+                 de = np.full(k, -1, np.int32)
+@@ -125,6 +138,14 @@ def main(zpath, out, samples=32, shard=0, shards=1):
+                         nb_opponent_moves_net(b, h, hg, a, me, rng, om, W, 1, -1, np.zeros(k, np.bool_), table, pv)
+                         step = om.astype(np.int32)
+                         step[me] = mv[t0 + d - 1][me]
++                        if OURS == "prior":
++                            pr = np.asarray(nb_fovea_prior(fargs, b, h, hg.astype(np.int8), a, me), np.float64)
++                            for m in range(3):
++                                hh = (hg[me] + (0, -1, 1)[m]) % 4
++                                if b[(h[me, 0] + DR[hh]) % n, (h[me, 1] + DC[hh]) % n]:
++                                    pr[m] = 0.0
++                            if pr.sum() > 0:
++                                step[me] = draw.choice(3, p=pr / pr.sum())
+                         pv = (step != 0).astype(np.int32)
+                         nb_step(b, h, hg, a, de, t0 + d - 1, step)
+                     if a[me]:
+diff --git a/experiments/2026-11-24-opponent-direction/README.md b/experiments/2026-11-24-opponent-direction/README.md
+new file mode 100644
+index 0000000..1dab03c
+--- /dev/null
++++ b/experiments/2026-11-24-opponent-direction/README.md
+@@ -0,0 +1,29 @@
++# A cheap model of where the other riders go
++
++The search draws every opponent's move from a table (`straight_staff_open.json`): P(straight | previous move, free
++moves, wall ahead), turns split evenly. Its opponents fall behind real ones (`../2026-11-24-margin-calibration`).
++Question: does a fast classical model (no net) of each move predict the real riders better, so the search could
++afford it on every simulated move?
++
++`decisions.py` replays the 56 staff games (9-24 Nov) and keeps every open-game decision (alive, >= 2 free moves,
++not alone in its region) of every rider: 174,903. `features.py` gives each of the three moves ten cheap facts
++(straight, straight after straight, road ahead, dead end, free cells around, room up to 32 and 128 cells, nearer
++another head, free cells in a box five ahead). `fit.py` fits P(move) ~ exp(w . facts) on 9-13 Nov (56,986
++decisions, 20 games) and scores 16-24 Nov (117,917, 36 games); intervals over games.
++
++| 16-24 Nov | log-likelihood | top-1 | turn side right |
++|---|---|---|---|
++| table (the search now) | -0.6247 [-0.6507, -0.6022] | 0.767 | 0.500 (splits evenly) |
++| model, 10 facts | -0.6221 [-0.6499, -0.5981] | 0.770 | 0.579 |
++| model - table | +0.0025 [-0.0019, +0.0068] nats a decision | | |
++
++Which way a rider turns is hardly in these facts: toward the side with more road ahead 0.60 of turns (by team 0.47
++TronGame to 0.75 Tronyaty), toward more free cells ahead 0.59; away from a much smaller room 0.98, but only 1,227
++turns. Learning each rider's side habit as the game goes (pooled prior worth 20 turns) gains +0.0034 nats a
++decision.
++
++Reading: what decides where a real rider goes is its own search, not the cells next to it; a model cheap enough for
++every simulated move does not see it. Not tried: moving the table into the search (no gain to carry).
++
++    python decisions.py TRANSCRIPTS.zip decisions.npz
++    python fit.py decisions.npz [--split 2026-11-14] [--out model.json]
+diff --git a/experiments/2026-11-24-opponent-direction/decisions.py b/experiments/2026-11-24-opponent-direction/decisions.py
+new file mode 100644
+index 0000000..290fe18
+--- /dev/null
++++ b/experiments/2026-11-24-opponent-direction/decisions.py
+@@ -0,0 +1,63 @@
++"""Every open-game decision (alive, >= 2 free moves, not yet alone in its region) of every rider in the staff's
++transcripts, with features.move_features for its three moves.   python decisions.py TRANSCRIPTS.zip OUT.npz"""
++import re
++import sys
++import zipfile
++
++import numpy as np
++
++from data.import_games import parse_transcript
++from tron.optimized.fill import nb_isolated
++from tron.optimized.rules import nb_step
++
++from features import F, move_features
++
++
++def main(zpath, out):
++    z = zipfile.ZipFile(zpath)
++    X, legal, move, prevs, team, game, turnv = [], [], [], [], [], [], []
++    for name in sorted(x for x in z.namelist() if re.match(r"\d{4}-\d\d-\d\d/\d+\.txt$", x)):
++        g = parse_transcript(z.read(name).decode())
++        T, n = g["teams"], g["size"]
++        k = len(T)
++        mv = g["moves"].astype(np.int32)
++        board = np.zeros((n, n), np.uint8)
++        heads = g["starts"][:, :2].astype(np.int32).copy()
++        heading = g["starts"][:, 2].astype(np.int32).copy()
++        board[heads[:, 0], heads[:, 1]] = 1
++        alive = np.ones(k, np.bool_)
++        death = np.full(k, -1, np.int32)
++        prev = np.zeros(k, np.int32)
++        sealed = np.zeros(k, np.bool_)
++        mark = np.zeros((n, n), np.int32)
++        qr, qc = np.zeros(256, np.int32), np.zeros(256, np.int32)
++        stamp = 0
++        feats = np.zeros((3, F))
++        for t in range(len(mv)):
++            if alive.sum() <= 1:
++                break
++            for i in np.flatnonzero(alive):
++                if not sealed[i] and nb_isolated(board, heads, alive, i):
++                    sealed[i] = True
++                if sealed[i]:
++                    continue
++                cnt, stamp = move_features(board, heads, heading, alive, i, prev[i], mark, stamp, qr, qc, feats)
++                if cnt < 2:
++                    continue
++                X.append(feats.copy())
++                legal.append(feats[:, 5] > 0)
++                move.append(mv[t, i])
++                prevs.append(prev[i])
++                team.append(T[i])
++                game.append(name[:-4])
++                turnv.append(t)
++            prev = (mv[t] != 0).astype(np.int32)
++            nb_step(board, heads, heading, alive, death, t, mv[t])
++        print(name, len(X), flush=True)
++    np.savez_compressed(out, X=np.array(X, np.float32), legal=np.array(legal), move=np.array(move, np.int8),
++                        prev=np.array(prevs, np.int8), team=np.array(team), game=np.array(game),
++                        turn=np.array(turnv, np.int32))
++
++
++if __name__ == "__main__":
++    main(*sys.argv[1:3])
+diff --git a/experiments/2026-11-24-opponent-direction/features.py b/experiments/2026-11-24-opponent-direction/features.py
+new file mode 100644
+index 0000000..2784764
+--- /dev/null
++++ b/experiments/2026-11-24-opponent-direction/features.py
+@@ -0,0 +1,122 @@
++"""Cheap facts about each of a rider's three moves, for a model of where the other riders go (24 Nov, Tiago: a fast
++opponent model, not deep learning, so the search can afford it on every simulated move). The straight table
++(agents/mcts/weights/straight_staff_open.json) predicts only whether a rider keeps straight and splits its turns
++evenly; these facts say which way it turns."""
++import numpy as np
++from numba import njit
++
++from tron.encoding import DC, DR, TURN
++
++RAY, WINDOW, REACH, BIG, AHEAD, BOX = 16, 2, 32, 128, 5, 4
++NAMES = ("straight", "straight after straight", "road ahead", "dead end", "free nearby", "room", "nearer a head",
++         "straight, 3 free", "free where it heads", "big room")
++F = len(NAMES)
++
++
++@njit
++def _nearest_head(heads, alive, i, r, c, n):
++    best = 10 ** 6
++    for j in range(alive.shape[0]):
++        if j != i and alive[j]:
++            dr, dc = abs(heads[j, 0] - r), abs(heads[j, 1] - c)
++            d = min(dr, n - dr) + min(dc, n - dc)
++            if d < best:
++                best = d
++    return best
++
++
++@njit
++def move_features(board, heads, heading, alive, i, prev, mark, stamp, qr, qc, out):
++    """out[m] = the facts of move m for rider i (prev: 0 its last move was straight, 1 a turn); returns the legal
++    mask's count. mark (n x n int32) and stamp: the bounded fill's visited cells without clearing."""
++    n = board.shape[0]
++    legal = np.zeros(3, np.bool_)
++    for m in range(3):
++        h = (heading[i] + TURN[m]) % 4
++        r, c = (heads[i, 0] + DR[h]) % n, (heads[i, 1] + DC[h]) % n
++        legal[m] = board[r, c] == 0
++    k = legal.sum()
++    here = _nearest_head(heads, alive, i, heads[i, 0], heads[i, 1], n)
++    for m in range(3):
++        for f in range(out.shape[1]):
++            out[m, f] = 0.0
++        if not legal[m]:
++            continue
++        h = (heading[i] + TURN[m]) % 4
++        r, c = (heads[i, 0] + DR[h]) % n, (heads[i, 1] + DC[h]) % n
++        out[m, 0] = 1.0 if m == 0 else 0.0
++        out[m, 1] = 1.0 if (m == 0 and prev == 0) else 0.0
++        ray = 0
++        while ray < RAY and board[(r + DR[h] * (ray + 1)) % n, (c + DC[h] * (ray + 1)) % n] == 0:
++            ray += 1
++        out[m, 2] = ray / RAY
++        out[m, 3] = 1.0 if ray == 0 else 0.0
++        free = 0
++        for dr in range(-WINDOW, WINDOW + 1):
++            for dc in range(-WINDOW, WINDOW + 1):
++                free += board[(r + dr) % n, (c + dc) % n] == 0
++        out[m, 4] = free / (2 * WINDOW + 1) ** 2
++        stamp += 1                                   # the room: a fill from the new cell, stopped at REACH cells
++        mark[r, c] = stamp
++        mark[heads[i, 0], heads[i, 1]] = stamp
++        qr[0], qc[0] = r, c
++        tail, head = 1, 0
++        while head < tail and tail < REACH:
++            x, y = qr[head], qc[head]
++            head += 1
++            for d in range(4):
++                xx, yy = (x + DR[d]) % n, (y + DC[d]) % n
++                if board[xx, yy] == 0 and mark[xx, yy] != stamp and tail < REACH:
++                    mark[xx, yy] = stamp
++                    qr[tail], qc[tail] = xx, yy
++                    tail += 1
++        out[m, 5] = tail / REACH
++        out[m, 6] = float(here - _nearest_head(heads, alive, i, r, c, n))   # +1 nearer, -1 farther
++        out[m, 7] = 1.0 if (m == 0 and k == 3) else 0.0
++        free = 0                                     # a box AHEAD cells on in the move's direction
++        cr, cc = r + DR[h] * AHEAD, c + DC[h] * AHEAD
++        for dr in range(-BOX, BOX + 1):
++            for dc in range(-BOX, BOX + 1):
++                free += board[(cr + dr) % n, (cc + dc) % n] == 0
++        out[m, 8] = free / (2 * BOX + 1) ** 2
++        stamp += 1                                   # the room again, up to BIG cells
++        mark[r, c] = stamp
++        mark[heads[i, 0], heads[i, 1]] = stamp
++        qr[0], qc[0] = r, c
++        tail, head = 1, 0
++        while head < tail and tail < BIG:
++            x, y = qr[head], qc[head]
++            head += 1
++            for d in range(4):
++                xx, yy = (x + DR[d]) % n, (y + DC[d]) % n
++                if board[xx, yy] == 0 and mark[xx, yy] != stamp and tail < BIG:
++                    mark[xx, yy] = stamp
++                    qr[tail], qc[tail] = xx, yy
++                    tail += 1
++        out[m, 9] = tail / BIG
++    return k, stamp
++
++
++@njit
++def probabilities(w, feats, legal_count, out):
++    """The model: P(move) proportional to exp(w . facts) over the legal moves (a legal move has facts set)."""
++    best = -1e300
++    for m in range(3):
++        out[m] = -1e300
++    for m in range(3):
++        if feats[m, 5] > 0:                          # room >= 1 cell: the move is legal
++            s = 0.0
++            for f in range(w.shape[0]):
++                s += w[f] * feats[m, f]
++            out[m] = s
++            if s > best:
++                best = s
++    total = 0.0
++    for m in range(3):
++        if out[m] > -1e299:
++            out[m] = np.exp(out[m] - best)
++            total += out[m]
++        else:
++            out[m] = 0.0
++    for m in range(3):
++        out[m] /= total
+diff --git a/experiments/2026-11-24-opponent-direction/fit.py b/experiments/2026-11-24-opponent-direction/fit.py
+new file mode 100644
+index 0000000..dcb0e0d
+--- /dev/null
++++ b/experiments/2026-11-24-opponent-direction/fit.py
+@@ -0,0 +1,104 @@
++"""Fit the move model (features.probabilities: P(move) ~ exp(w . facts)) on the earlier staff days and score it
++against the search's straight table on the later ones: mean log-likelihood of the move made (nats; higher is
++better), top-1 accuracy and the share of turns whose side it gets right, with 95% intervals over games.
++    python fit.py decisions.npz [--split 2026-11-14] [--out model.json]"""
++import argparse
++import json
++from pathlib import Path
++
++import numpy as np
++
++from features import NAMES, RAY
++
++TABLE = Path(__file__).resolve().parents[2] / "agents" / "mcts" / "weights" / "straight_staff_open.json"
++
++
++def table_probs(X, legal, prev):
++    t = np.zeros((2, 2, 5))
++    for key, p in json.loads(TABLE.read_text())["table"].items():
++        a, b, c = (int(x) for x in key.split(","))
++        t[a, b - 2, c - 1] = p
++    k = legal.sum(1)
++    d = np.where(legal[:, 0], 1 + np.rint(X[:, 0, 2] * RAY), 0)
++    bucket = np.select([d <= 1, d == 2, d <= 4, d <= 8], [0, 1, 2, 3], 4)
++    ps = t[prev, np.clip(k - 2, 0, 1), bucket]
++    P = legal / k[:, None]
++    straight = legal[:, 0] & (k > 1)
++    P[straight] = 0
++    P[straight, 0] = ps[straight]
++    turns = legal[:, 1:].sum(1)
++    for m in (1, 2):
++        P[straight, m] = np.where(legal[straight, m], (1 - ps[straight]) / np.maximum(turns[straight], 1), 0)
++    return P
++
++
++def model_probs(w, X, legal):
++    s = np.where(legal, X @ w, -np.inf)
++    s -= s.max(1, keepdims=True)
++    e = np.exp(s)
++    return e / e.sum(1, keepdims=True)
++
++
++def fit(X, legal, move, l2=1e-3):
++    import torch
++    x, m = torch.as_tensor(X), torch.as_tensor(move)
++    mask = torch.as_tensor(legal)
++    w = torch.zeros(X.shape[2], dtype=torch.float64, requires_grad=True)
++    opt = torch.optim.LBFGS([w], max_iter=500, tolerance_grad=1e-9, line_search_fn="strong_wolfe")
++
++    def closure():
++        opt.zero_grad()
++        s = (x @ w).masked_fill(~mask, float("-inf"))
++        loss = torch.nn.functional.cross_entropy(s, m) + 0.5 * l2 * (w * w).sum()
++        loss.backward()
++        return loss
++    opt.step(closure)
++    return w.detach().numpy()
++
++
++def scores(P, move, legal, game):
++    idx = np.arange(len(move))
++    ll = np.log(np.maximum(P[idx, move], 1e-12))
++    top = P.argmax(1) == move
++    turned = (move != 0) & legal[:, 1] & legal[:, 2]                     # a turn with both sides free
++    side_tie = turned & np.isclose(P[:, 1], P[:, 2])
++    side = turned & ~side_tie & ((P[:, 1] > P[:, 2]) == (move == 1))
++    gs = np.unique(game)
++    rng = np.random.default_rng(0)
++    by = [np.flatnonzero(game == g) for g in gs]
++    bs = [ll[np.concatenate([by[j] for j in rng.integers(0, len(gs), len(gs))])].mean() for _ in range(300)]
++    side_rate = (side.sum() + 0.5 * side_tie.sum()) / max(turned.sum(), 1)
++    return ll.mean(), np.percentile(bs, [2.5, 97.5]), top.mean(), side_rate, turned.sum(), ll
++
++
++def main():
++    ap = argparse.ArgumentParser()
++    ap.add_argument("decisions")
++    ap.add_argument("--split", default="2026-11-14")
++    ap.add_argument("--out")
++    a = ap.parse_args()
++    d = np.load(a.decisions)
++    X, legal, move, prev, game = d["X"].astype(np.float64), d["legal"], d["move"].astype(int), d["prev"].astype(int), d["game"]
++    train = game < a.split
++    test = ~train
++    print(f"train {train.sum()} decisions ({len(np.unique(game[train]))} games), test {test.sum()} ({len(np.unique(game[test]))} games)")
++    w = fit(X[train], legal[train], move[train])
++    print("weights:", ", ".join(f"{n} {v:+.2f}" for n, v in zip(NAMES, w)))
++    out = {}
++    for label, P in (("table (search now)", table_probs(X[test], legal[test], prev[test])),
++                     ("model", model_probs(w, X[test], legal[test]))):
++        ll, ci, top, side, nt, per = scores(P, move[test], legal[test], game[test])
++        out[label] = per
++        print(f"{label:20s} log-lik {ll:.4f} [{ci[0]:.4f}, {ci[1]:.4f}]  top-1 {top:.3f}  turn side right {side:.3f} of {nt} turns")
++    diff = out["model"] - out["table (search now)"]
++    gs = np.unique(game[test])
++    by = [np.flatnonzero(game[test] == g) for g in gs]
++    rng = np.random.default_rng(1)
++    bs = [diff[np.concatenate([by[j] for j in rng.integers(0, len(gs), len(gs))])].mean() for _ in range(500)]
++    print(f"model - table: {diff.mean():+.4f} [{np.percentile(bs, 2.5):+.4f}, {np.percentile(bs, 97.5):+.4f}] nats a decision")
++    if a.out:
++        Path(a.out).write_text(json.dumps(dict(names=NAMES, w=w.tolist(), trained_before=a.split, decisions=int(train.sum())), indent=1))
++
++
++if __name__ == "__main__":
++    main()
+-- 
+2.53.0
+
+
+From d0c2d0a94d4e6634ffcb89264f0e943885583620 Mon Sep 17 00:00:00 2001
+From: Difl4 <tiago.fradadesousa@gmail.com>
+Date: Tue, 24 Nov 2026 17:24:40 +0000
+Subject: [PATCH 05/10] Opponent moves: the straight run predicts them; a goal
+ read off the whole board hardly does; the calibration with other models of us
+ and the opponents
+
+---
+ .../2026-11-24-margin-calibration/analyse.py  |   5 +-
+ .../2026-11-24-margin-calibration/measure.py  |  59 +++++++-
+ .../2026-11-24-opponent-direction/README.md   |  22 +++
+ .../decisions.py                              |   7 +-
+ .../2026-11-24-opponent-direction/features.py |  90 +++++++++++-
+ .../2026-11-24-opponent-direction/goals.py    | 137 ++++++++++++++++++
+ 6 files changed, 310 insertions(+), 10 deletions(-)
+ create mode 100644 experiments/2026-11-24-opponent-direction/goals.py
+
+diff --git a/experiments/2026-11-24-margin-calibration/analyse.py b/experiments/2026-11-24-margin-calibration/analyse.py
+index 6cf827e..59bb5b2 100644
+--- a/experiments/2026-11-24-margin-calibration/analyse.py
++++ b/experiments/2026-11-24-margin-calibration/analyse.py
+@@ -20,6 +20,9 @@ rng = np.random.default_rng(0)
+ 
+ 
+ def margin(idx, d):
++    idx = idx[np.isfinite(S[idx, d, 0])]           # positions some line reaches at this depth
++    if len(idx) == 0:
++        return np.nan
+     r = R[idx, d].sum()
+     s = S[idx, d].sum(0)                              # decreasing in m
+     j = np.searchsorted(-s, -r)                       # first m with s <= r
+@@ -37,7 +40,7 @@ def report(label, mask, depths=(1, 2, 3, 5, 7, 10)):
+         m = margin(idx, d)
+         bs = [margin(np.concatenate([by[g] for g in rng.choice(gs, len(gs))]), d) for _ in range(300)]
+         lo, hi = np.nanpercentile(bs, [2.5, 97.5])
+-        over = (S[idx, d, K + 1] - R[idx, d]).mean()
++        over = np.nanmean(S[idx, d, K + 1] - R[idx, d])
+         out.append(f"d{d}: {m:+.2f} [{lo:+.2f},{hi:+.2f}] ({over:+.0f} cells)")
+     print(f"{label:26s} n={len(idx):4d} g={len(gs):2d} | " + "  ".join(out))
+ 
+diff --git a/experiments/2026-11-24-margin-calibration/measure.py b/experiments/2026-11-24-margin-calibration/measure.py
+index 07675ae..6f80b6d 100644
+--- a/experiments/2026-11-24-margin-calibration/measure.py
++++ b/experiments/2026-11-24-margin-calibration/measure.py
+@@ -7,6 +7,13 @@ opponent's distance) - (our distance), so our territory at any margin m is the c
+ MARGIN_OURS=prior draws our moves on the table's boards too, from the net the search's nodes take their priors from
+ (sharp.weights, optimized.nb_fovea_prior, rooted at the position): our play deep in a search, where nodes have few
+ visits, is that net's rather than a full search's (24 Nov, Tiago: the deeper the level the less accurate).
++MARGIN_OURS=search plays us as the search itself does: sharp.play searches the position (its tree's node is our own
++moves only, the opponents drawn afresh at every visit), and each line takes our move at a node in proportion to its
++children's visits, ending where the tree ends, as the search's lines end at their leaf; a depth's board is then
++averaged over the lines that reach it (`reach`: their share). MARGIN_EVERY (default 10) turns between positions.
++MARGIN_OPP=model.json draws the opponents from the cheap move model of ../2026-11-24-opponent-direction
++(features.cheap_moves: its weights `w`) instead of the table, each rider's straight run and last turn's side taken
++from the real game at the position.
+ 
+ Run: python measure.py TRANSCRIPTS.zip OUT.npz [samples shard shards]"""
+ import os
+@@ -27,8 +34,9 @@ from tron.optimized.rules import nb_step
+ US = "the-gummy-bears"
+ D = int(__import__("os").environ.get("MARGIN_D", "10"))  # turns ahead
+ K = 24          # gaps clipped to [-K, K]; a cell no opponent reaches counts as K
+-EVERY = 10
++EVERY = int(os.environ.get("MARGIN_EVERY", "10"))
+ OURS = os.environ.get("MARGIN_OURS", "real")
++OPP = os.environ.get("MARGIN_OPP", "")
+ 
+ 
+ @njit
+@@ -83,11 +91,19 @@ def main(zpath, out, samples=32, shard=0, shards=1):
+     table = read_table(P.Path(P.__file__).parent / "weights" / "straight_staff_open.json")
+     z = zipfile.ZipFile(zpath)
+     W = P._no_weights()
++    if OPP:
++        import json
++        sys.path.insert(0, str(P.Path(__file__).resolve().parents[1] / "2026-11-24-opponent-direction"))
++        from features import cheap_moves
++        OW = np.array(json.loads(open(OPP).read())["w"], np.float64)
+     if OURS == "prior":
+         from agents.mcts import fovea_root, sharp
+         from agents.mcts.optimized import nb_fovea_prior
+         FW = sharp.weights()
+-    rows, real_h, sim_h, simdead = [], [], [], []
++    if OURS == "search":
++        from agents.mcts import sharp
++        from tron.encoding import DIRECTIONS
++    rows, real_h, sim_h, simdead, reach_h = [], [], [], [], []
+     names = sorted(x for x in z.namelist() if re.match(r"\d{4}-\d\d-\d\d/\d+\.txt$", x))
+     for name in names[shard::shards]:
+         text = z.read(name).decode()
+@@ -105,7 +121,10 @@ def main(zpath, out, samples=32, shard=0, shards=1):
+         alive = np.ones(k, np.bool_)
+         death = np.full(k, -1, np.int32)
+         states = [(board.copy(), heads.copy(), heading.copy(), alive.copy())]
++        runs, sides = [np.zeros(k, np.int32)], [np.zeros(k, np.int32)]
+         for t in range(len(mv)):
++            sides.append(np.where(mv[t] != 0, mv[t], sides[-1]).astype(np.int32))
++            runs.append(np.where(mv[t] == 0, runs[-1] + 1, 0).astype(np.int32))
+             nb_step(board, heads, heading, alive, death, t, mv[t])
+             states.append((board.copy(), heads.copy(), heading.copy(), alive.copy()))
+             if not alive[me] or alive.sum() <= 1:
+@@ -126,16 +145,38 @@ def main(zpath, out, samples=32, shard=0, shards=1):
+             if OURS == "prior":
+                 fargs = fovea_root.search_args(FW, b0, h0, g0.astype(np.int8), a0, me)
+                 draw = np.random.default_rng(int(rng[0]) & 0xFFFFFFFF)
++            if OURS == "search":
++                pos = lambda i: (int(h0[i, 0]), int(h0[i, 1]), DIRECTIONS[int(g0[i])])
++                P._reuse["tree"] = None
++                sharp.play(b0.astype(np.int64), pos(me), [pos(i) for i in range(k) if a0[i] and i != me])
++                child, visits = P._forest["trees"][0][0].copy(), P._forest["trees"][1][0].copy()
++                draw = np.random.default_rng(int(rng[0]) & 0xFFFFFFFF)
++            reached = np.zeros(D + 1)
+             for s in range(samples):
+                 b, h, hg, a = b0.copy(), h0.copy(), g0.copy(), a0.copy()
+                 de = np.full(k, -1, np.int32)
+                 pv = prev.copy()
++                ls, rn = sides[t0].copy(), runs[t0].copy()
+                 acc = np.zeros(2 * K + 1, np.int64)
+                 gap_hist(b, h, a, me, acc)
+                 sh[0] += acc
++                reached[0] += 1
++                node = 0
+                 for d in range(1, D + 1):
++                    if OURS == "search" and a[me]:
++                        if node < 0:
++                            break
++                        cv = np.array([visits[c] if c > 0 else 0 for c in child[node]], np.float64)
++                        if cv.sum() == 0:
++                            break                    # the tree ends here: this line's leaf
++                        ours = int(draw.choice(3, p=cv / cv.sum()))
++                        node = int(child[node, ours])
++                    reached[d] += 1
+                     if a[me]:
+-                        nb_opponent_moves_net(b, h, hg, a, me, rng, om, W, 1, -1, np.zeros(k, np.bool_), table, pv)
++                        if OPP:
++                            cheap_moves(b, h, hg, a, me, rng, om, OW, pv, ls, rn)
++                        else:
++                            nb_opponent_moves_net(b, h, hg, a, me, rng, om, W, 1, -1, np.zeros(k, np.bool_), table, pv)
+                         step = om.astype(np.int32)
+                         step[me] = mv[t0 + d - 1][me]
+                         if OURS == "prior":
+@@ -146,7 +187,11 @@ def main(zpath, out, samples=32, shard=0, shards=1):
+                                     pr[m] = 0.0
+                             if pr.sum() > 0:
+                                 step[me] = draw.choice(3, p=pr / pr.sum())
++                        if OURS == "search":
++                            step[me] = ours
+                         pv = (step != 0).astype(np.int32)
++                        ls = np.where(step != 0, step, ls).astype(np.int32)
++                        rn = np.where(step == 0, rn + 1, 0).astype(np.int32)
+                         nb_step(b, h, hg, a, de, t0 + d - 1, step)
+                     if a[me]:
+                         acc[:] = 0
+@@ -155,14 +200,16 @@ def main(zpath, out, samples=32, shard=0, shards=1):
+                     else:
+                         dead[d] += 1
+             real_h.append(rh)
+-            sim_h.append(sh / samples)
+-            simdead.append(dead / samples)
++            with np.errstate(invalid="ignore", divide="ignore"):
++                sim_h.append(sh / reached[:, None])          # NaN where no line reaches
++                simdead.append(dead / reached)
++            reach_h.append(reached / samples)
+             rows.append((name, t0, T[int(np.argmin([1e9 if (i == me or not a0[i]) else
+                                                      min(abs(h0[i, 0] - h0[me, 0]), n - abs(h0[i, 0] - h0[me, 0])) +
+                                                      min(abs(h0[i, 1] - h0[me, 1]), n - abs(h0[i, 1] - h0[me, 1]))
+                                                      for i in range(k)]))], *features(b0, h0, a0, me, n)))
+         print(name, len(rows), flush=True)
+-    np.savez(out, real=np.array(real_h), sim=np.array(sim_h), simdead=np.array(simdead),
++    np.savez(out, real=np.array(real_h), sim=np.array(sim_h), simdead=np.array(simdead), reach=np.array(reach_h),
+              game=np.array([r[0] for r in rows]), turn=np.array([r[1] for r in rows]),
+              nearest_team=np.array([r[2] for r in rows]), near=np.array([r[3] for r in rows]),
+              within20=np.array([r[4] for r in rows]), alive=np.array([r[5] for r in rows]),
+diff --git a/experiments/2026-11-24-opponent-direction/README.md b/experiments/2026-11-24-opponent-direction/README.md
+index 1dab03c..cb88712 100644
+--- a/experiments/2026-11-24-opponent-direction/README.md
++++ b/experiments/2026-11-24-opponent-direction/README.md
+@@ -27,3 +27,25 @@ every simulated move does not see it. Not tried: moving the table into the searc
+ 
+     python decisions.py TRANSCRIPTS.zip decisions.npz
+     python fit.py decisions.npz [--split 2026-11-14] [--out model.json]
++
++## More facts: the rider's own history, other riders' paths (`features.py` v3)
++
++Adding each rider's straight run, the side of its last turn, free cells far ahead and whether a move enters another
++rider's road ahead: model - table **+0.0303 [+0.0241, +0.0362]** nats a decision, turn side right 0.613. Almost all
++of it is the straight run (how long the rider has gone straight, weight +1.86): with only the cheap facts (counters,
++rays, the path check) +0.0272 [+0.0207, +0.0334]; without the straight run +0.0009. It says when a rider turns,
++hardly which way.
++
++## A goal read off the whole board (`goals.py`)
++
++Every 15 turns, for each open rider: the centre of its territory, the centre of its border with other riders'
++territory, the nearest other head. Its turns (both sides free) in the next 15 turns, toward the goal:
++
++| goal | computed this turn | 1-4 turns before | 5-9 before | 10-14 before |
++|---|---|---|---|---|
++| its territory's centre | 0.511 (1,873) | 0.489 | 0.466 | 0.456 (8,789) |
++| its border | 0.564 (1,259) | 0.549 | 0.528 | 0.506 (6,094) |
++| the nearest head | 0.547 (1,803) | 0.525 | 0.484 | 0.439 (8,599) |
++
++A goal read once at the root is about a coin by the time the search's leaves are (10-15 turns down); riders head
++away from their territory's centre (outward) and, later, away from the nearest rider.
+diff --git a/experiments/2026-11-24-opponent-direction/decisions.py b/experiments/2026-11-24-opponent-direction/decisions.py
+index 290fe18..78ee9dc 100644
+--- a/experiments/2026-11-24-opponent-direction/decisions.py
++++ b/experiments/2026-11-24-opponent-direction/decisions.py
+@@ -28,6 +28,8 @@ def main(zpath, out):
+         alive = np.ones(k, np.bool_)
+         death = np.full(k, -1, np.int32)
+         prev = np.zeros(k, np.int32)
++        last_side = np.zeros(k, np.int32)
++        run = np.zeros(k, np.int32)
+         sealed = np.zeros(k, np.bool_)
+         mark = np.zeros((n, n), np.int32)
+         qr, qc = np.zeros(256, np.int32), np.zeros(256, np.int32)
+@@ -41,7 +43,8 @@ def main(zpath, out):
+                     sealed[i] = True
+                 if sealed[i]:
+                     continue
+-                cnt, stamp = move_features(board, heads, heading, alive, i, prev[i], mark, stamp, qr, qc, feats)
++                cnt, stamp = move_features(board, heads, heading, alive, i, prev[i], mark, stamp, qr, qc, feats,
++                                           last_side[i], run[i])
+                 if cnt < 2:
+                     continue
+                 X.append(feats.copy())
+@@ -52,6 +55,8 @@ def main(zpath, out):
+                 game.append(name[:-4])
+                 turnv.append(t)
+             prev = (mv[t] != 0).astype(np.int32)
++            last_side = np.where(mv[t] != 0, mv[t], last_side).astype(np.int32)
++            run = np.where(mv[t] == 0, run + 1, 0).astype(np.int32)
+             nb_step(board, heads, heading, alive, death, t, mv[t])
+         print(name, len(X), flush=True)
+     np.savez_compressed(out, X=np.array(X, np.float32), legal=np.array(legal), move=np.array(move, np.int8),
+diff --git a/experiments/2026-11-24-opponent-direction/features.py b/experiments/2026-11-24-opponent-direction/features.py
+index 2784764..c8e51e1 100644
+--- a/experiments/2026-11-24-opponent-direction/features.py
++++ b/experiments/2026-11-24-opponent-direction/features.py
+@@ -5,11 +5,14 @@ evenly; these facts say which way it turns."""
+ import numpy as np
+ from numba import njit
+ 
++from agents.mcts.optimized import nb_uniform
+ from tron.encoding import DC, DR, TURN
+ 
+ RAY, WINDOW, REACH, BIG, AHEAD, BOX = 16, 2, 32, 128, 5, 4
++FAR_AHEAD, FAR_BOX, PATH = 10, 8, 20
+ NAMES = ("straight", "straight after straight", "road ahead", "dead end", "free nearby", "room", "nearer a head",
+-         "straight, 3 free", "free where it heads", "big room")
++         "straight, 3 free", "free where it heads", "big room", "turn to its last turn's side", "straight run",
++         "free far ahead", "into a rider's path")
+ F = len(NAMES)
+ 
+ 
+@@ -26,7 +29,7 @@ def _nearest_head(heads, alive, i, r, c, n):
+ 
+ 
+ @njit
+-def move_features(board, heads, heading, alive, i, prev, mark, stamp, qr, qc, out):
++def move_features(board, heads, heading, alive, i, prev, mark, stamp, qr, qc, out, last_side=0, run=0):
+     """out[m] = the facts of move m for rider i (prev: 0 its last move was straight, 1 a turn); returns the legal
+     mask's count. mark (n x n int32) and stamp: the bounded fill's visited cells without clearing."""
+     n = board.shape[0]
+@@ -94,6 +97,23 @@ def move_features(board, heads, heading, alive, i, prev, mark, stamp, qr, qc, ou
+                     qr[tail], qc[tail] = xx, yy
+                     tail += 1
+         out[m, 9] = tail / BIG
++        out[m, 10] = 1.0 if (m != 0 and m == last_side) else 0.0       # its own history: the side it last turned
++        out[m, 11] = min(run, 20) / 20.0 if m == 0 else 0.0
++        free = 0                                     # the open field FAR_AHEAD on
++        cr, cc = r + DR[h] * FAR_AHEAD, c + DC[h] * FAR_AHEAD
++        for dr in range(-FAR_BOX, FAR_BOX + 1):
++            for dc in range(-FAR_BOX, FAR_BOX + 1):
++                free += board[(cr + dr) % n, (cc + dc) % n] == 0
++        out[m, 12] = free / (2 * FAR_BOX + 1) ** 2
++        hit = 0.0                                    # the new cell on another rider's road ahead, within PATH
++        for j in range(alive.shape[0]):
++            if j == i or not alive[j]:
++                continue
++            for s in range(1, PATH + 1):
++                if (heads[j, 0] + DR[heading[j]] * s) % n == r and (heads[j, 1] + DC[heading[j]] * s) % n == c:
++                    hit = 1.0
++                    break
++        out[m, 13] = hit
+     return k, stamp
+ 
+ 
+@@ -120,3 +140,69 @@ def probabilities(w, feats, legal_count, out):
+             out[m] = 0.0
+     for m in range(3):
+         out[m] /= total
++
++
++CHEAP = ("straight", "straight after straight", "road ahead", "dead end", "straight, 3 free",
++         "turn to its last turn's side", "straight run", "into a rider's path")
++
++
++@njit
++def cheap_moves(board, heads, heading, alive, me, rng, moves, w, prev, last_side, run):
++    """Every opponent's move drawn from the model on the CHEAP facts only (no fill, no box), each with one uniform
++    draw (agents.mcts.optimized.nb_uniform on rng). prev, last_side and run are each rider's previous move, last turn's side and straight run."""
++    n = board.shape[0]
++    p = np.empty(3)
++    for i in range(alive.shape[0]):
++        moves[i] = 0
++        if i == me or not alive[i]:
++            continue
++        k = 0
++        legal = np.zeros(3, np.bool_)
++        for m in range(3):
++            h = (heading[i] + TURN[m]) % 4
++            legal[m] = board[(heads[i, 0] + DR[h]) % n, (heads[i, 1] + DC[h]) % n] == 0
++            k += legal[m]
++        if k == 0:
++            continue
++        best = -1e300
++        for m in range(3):
++            if not legal[m]:
++                p[m] = -1e300
++                continue
++            h = (heading[i] + TURN[m]) % 4
++            r, c = (heads[i, 0] + DR[h]) % n, (heads[i, 1] + DC[h]) % n
++            ray = 0
++            while ray < RAY and board[(r + DR[h] * (ray + 1)) % n, (c + DC[h] * (ray + 1)) % n] == 0:
++                ray += 1
++            hit = 0.0
++            for j in range(alive.shape[0]):
++                if j == i or not alive[j]:
++                    continue
++                dr = (r - heads[j, 0]) % n
++                dc = (c - heads[j, 1]) % n
++                hj = heading[j]
++                s = dr if hj == 2 else (n - dr) % n if hj == 0 else dc if hj == 1 else (n - dc) % n
++                along = (dc == 0) if (hj == 0 or hj == 2) else (dr == 0)
++                if along and 1 <= s <= PATH:
++                    hit = 1.0
++            f = (1.0 if m == 0 else 0.0, 1.0 if (m == 0 and prev[i] == 0) else 0.0, ray / RAY,
++                 1.0 if ray == 0 else 0.0, 1.0 if (m == 0 and k == 3) else 0.0,
++                 1.0 if (m != 0 and m == last_side[i]) else 0.0, min(run[i], 20) / 20.0 if m == 0 else 0.0, hit)
++            s = 0.0
++            for q in range(8):
++                s += w[q] * f[q]
++            p[m] = s
++            if s > best:
++                best = s
++        total = 0.0
++        for m in range(3):
++            p[m] = np.exp(p[m] - best) if legal[m] else 0.0
++            total += p[m]
++        u = nb_uniform(rng) * total
++        moves[i] = 0
++        for m in range(3):
++            if legal[m]:
++                moves[i] = m
++                u -= p[m]
++                if u < 0:
++                    break
+diff --git a/experiments/2026-11-24-opponent-direction/goals.py b/experiments/2026-11-24-opponent-direction/goals.py
+new file mode 100644
+index 0000000..45b27ce
+--- /dev/null
++++ b/experiments/2026-11-24-opponent-direction/goals.py
+@@ -0,0 +1,137 @@
++"""Does a rider turn toward a goal read off the whole board some turns before? (24 Nov, Tiago: where a rider goes
++depends on the whole board; a whole-board analysis is affordable once per real move, at the root, not per simulated
++move.) Every EVERY turns of each staff game, for each open rider, goal points from the whole board:
++  territory  the centre of the cells it reaches first
++  border     the centre of its cells next to another rider's
++  nearest    the nearest other rider's head
++Then, for each of its turns with both sides free in the next LAG turns, whether it turned to the side whose cell is
++nearer the goal point (torus distance; a tie is no call). Reported by lag, so a goal's staleness shows.
++    python goals.py TRANSCRIPTS.zip"""
++import re
++import sys
++import zipfile
++from collections import defaultdict, deque
++
++import numpy as np
++from numba import njit
++
++from data.import_games import parse_transcript
++from tron.encoding import DC, DR, TURN
++from tron.optimized.fill import nb_isolated
++from tron.optimized.rules import nb_step
++
++EVERY, LAG = 15, 14
++
++
++@njit
++def owners(board, heads, alive):
++    n = board.shape[0]
++    dist = np.full((n, n), -1, np.int32)
++    own = np.full((n, n), -1, np.int32)
++    qr = np.empty(n * n, np.int32)
++    qc = np.empty(n * n, np.int32)
++    tail = 0
++    for i in range(alive.shape[0]):
++        if alive[i]:
++            dist[heads[i, 0], heads[i, 1]] = 0
++            own[heads[i, 0], heads[i, 1]] = i
++            qr[tail], qc[tail] = heads[i, 0], heads[i, 1]
++            tail += 1
++    h = 0
++    while h < tail:
++        r, c = qr[h], qc[h]
++        h += 1
++        for k in range(4):
++            rr, cc = (r + DR[k]) % n, (c + DC[k]) % n
++            if board[rr, cc]:
++                continue
++            if dist[rr, cc] < 0:
++                dist[rr, cc] = dist[r, c] + 1
++                own[rr, cc] = own[r, c]
++                qr[tail], qc[tail] = rr, cc
++                tail += 1
++            elif dist[rr, cc] == dist[r, c] + 1 and own[rr, cc] != own[r, c]:
++                own[rr, cc] = -2
++    return own
++
++
++def centre(cells, head, n):
++    """The mean of the cells' offsets from the head, each wrapped to [-n/2, n/2): a point, possibly off the grid."""
++    if len(cells) == 0:
++        return None
++    off = (cells - head + n // 2) % n - n // 2
++    return head + off.mean(0)
++
++
++def tdist(a, b, n):
++    d = np.abs(np.asarray(a, float) - np.asarray(b, float)) % n
++    return np.minimum(d, n - d).sum()
++
++
++def main(zpath):
++    z = zipfile.ZipFile(zpath)
++    hits = defaultdict(lambda: np.zeros((LAG + 1, 2)))         # goal -> per lag (toward, calls)
++    for name in sorted(x for x in z.namelist() if re.match(r"\d{4}-\d\d-\d\d/\d+\.txt$", x)):
++        g = parse_transcript(z.read(name).decode())
++        n, k = g["size"], len(g["teams"])
++        mv = g["moves"].astype(np.int32)
++        board = np.zeros((n, n), np.uint8)
++        heads = g["starts"][:, :2].astype(np.int32).copy()
++        heading = g["starts"][:, 2].astype(np.int32).copy()
++        board[heads[:, 0], heads[:, 1]] = 1
++        alive = np.ones(k, np.bool_)
++        death = np.full(k, -1, np.int32)
++        sealed = np.zeros(k, np.bool_)
++        goals = {}                                              # (rider) -> (turn set, {goal: point})
++        for t in range(len(mv)):
++            if alive.sum() <= 1:
++                break
++            for i in np.flatnonzero(alive):
++                if not sealed[i] and nb_isolated(board, heads, alive, i):
++                    sealed[i] = True
++            if t % EVERY == 0 and t > 0:
++                own = owners(board, heads, alive)
++                rows, cols = np.nonzero(own >= 0)
++                who = own[rows, cols]
++                nb = np.zeros_like(own, dtype=bool)             # cells next to another rider's
++                for d in range(4):
++                    sh = np.roll(np.roll(own, DR[d], 0), DC[d], 1)
++                    nb |= (sh >= 0) & (sh != own)
++                for i in np.flatnonzero(alive & ~sealed):
++                    mine = np.stack([rows[who == i], cols[who == i]], 1)
++                    bord = mine[nb[mine[:, 0], mine[:, 1]]] if len(mine) else mine
++                    others = [j for j in np.flatnonzero(alive) if j != i]
++                    near = min(others, key=lambda j: tdist(heads[j], heads[i], n)) if others else None
++                    goals[i] = (t, {"territory": centre(mine, heads[i], n), "border": centre(bord, heads[i], n),
++                                    "nearest": None if near is None else heads[near].astype(float)})
++            for i in np.flatnonzero(alive & ~sealed):
++                m = mv[t, i]
++                if m == 0 or i not in goals or t - goals[i][0] > LAG:
++                    continue
++                cells = []
++                for side in (1, 2):
++                    hh = (heading[i] + TURN[side]) % 4
++                    cells.append(((heads[i, 0] + DR[hh]) % n, (heads[i, 1] + DC[hh]) % n))
++                if board[cells[0]] or board[cells[1]]:
++                    continue
++                lag = t - goals[i][0]
++                for gname, pt in goals[i][1].items():
++                    if pt is None:
++                        continue
++                    dl, dr_ = tdist(cells[0], pt, n), tdist(cells[1], pt, n)
++                    if abs(dl - dr_) < 1e-9:
++                        continue
++                    toward = (m == 1) == (dl < dr_)
++                    hits[gname][lag] += (toward, 1)
++            nb_step(board, heads, heading, alive, death, t, mv[t])
++        print(name, flush=True, file=sys.stderr)
++    for gname, h in hits.items():
++        rates = h[:, 0] / np.maximum(h[:, 1], 1)
++        bands = [(0, 0), (1, 4), (5, 9), (10, 14)]
++        txt = "  ".join(f"lag {a}-{b}: {h[a:b + 1, 0].sum() / max(h[a:b + 1, 1].sum(), 1):.3f} ({int(h[a:b + 1, 1].sum())})"
++                        for a, b in bands)
++        print(f"{gname:10s} toward the goal: {txt}")
++
++
++if __name__ == "__main__":
++    main(sys.argv[1])
+-- 
+2.53.0
+
+
+From f89f97c370c98ab024618b014f06983faa73b32c Mon Sep 17 00:00:00 2001
+From: Difl4 <tiago.fradadesousa@gmail.com>
+Date: Tue, 24 Nov 2026 20:11:31 +0000
+Subject: [PATCH 06/10] MCTS: the margin from a table by game phase and depth,
+ measured on the search's own lines
+
+Measured with our moves as the search plays them (627 staff positions): the bias is small in the
+opening and large late. The margin seat looks its margin up by the turn at the root and the turns
+simulated to the leaf; table.py builds the table and adds what a later measurement leaves over.
+---
+ agents/mcts/margin.py                         | 38 +++++---
+ agents/mcts/optimized.py                      | 30 ++++++-
+ agents/mcts/standard.py                       |  5 +-
+ agents/mcts/weights/margin_table.json         | 88 +++++++++++++++++++
+ .../2026-11-24-margin-calibration/README.md   | 19 ++++
+ .../2026-11-24-margin-calibration/measure.py  | 13 ++-
+ .../2026-11-24-margin-calibration/table.py    | 81 +++++++++++++++++
+ tests/test_mcts_margin_leaf.py                | 68 ++++++++++++--
+ 8 files changed, 322 insertions(+), 20 deletions(-)
+ create mode 100644 agents/mcts/weights/margin_table.json
+ create mode 100644 experiments/2026-11-24-margin-calibration/table.py
+
+diff --git a/agents/mcts/margin.py b/agents/mcts/margin.py
+index 348eec2..41a327d 100644
+--- a/agents/mcts/margin.py
++++ b/agents/mcts/margin.py
+@@ -2,30 +2,48 @@
+ with a better search than our table would find): territory with every opponent counted some steps closer to each
+ cell (optimized.nb_margin_value). Everything else is sharp.play's, so a game can seat both.
+ 
+-The margin grows with the turns simulated to the leaf, SLOPE steps a turn (optimized.nb_depth_margin): the table's
+-opponents fall that far behind the real ones (experiments/2026-11-24-margin-calibration). LEAF_MARGIN_SLOPE sets
+-another slope; LEAF_MARGIN_STEPS a fixed margin instead. MARGIN_ITERATION_SCALE (default 1) multiplies pinned
+-iterations (a match at equal time: 24 Nov, laptop, 6 searches of 0.6 s on one core: 0.964x territory's iterations
+-per second).
++play: the margin of the margin table (weights/margin_table.json; optimized.MARGIN_TABLE) for the turns simulated
++to the leaf, in the row of the game's phase (the turn at the root, in BANDS): what the search's own lines need to
++give us, on average, the cells the real games gave (experiments/2026-11-24-margin-calibration, table.py).
++play_slope: the first measurement's SLOPE steps a turn simulated (optimized.nb_depth_margin), kept to be compared.
++LEAF_MARGIN_SLOPE sets a slope for play; LEAF_MARGIN_STEPS a fixed margin instead. MARGIN_ITERATION_SCALE (default 1)
++multiplies pinned iterations (a match at equal time: 24 Nov, laptop, 6 searches of 0.6 s on one core: 0.964x
++territory's iterations per second).
+ """
+ import os
+ 
+ from agents.mcts import play as P
+ from agents.mcts import sharp
+-from agents.mcts.standard import LEAF_DEPTH_MARGIN, LEAF_MARGIN
++from agents.mcts.standard import LEAF_DEPTH_MARGIN, LEAF_MARGIN, LEAF_TABLE_MARGIN
+ 
+ SLOPE = 0.45
++BANDS = (120, 240)          # the table's rows: turns before 120, before 240, after (table.py's BANDS)
+ 
+ 
+-def leaf_code():
++def leaf_code(turn):
+     steps = os.environ.get("LEAF_MARGIN_STEPS")
+     if steps:
+         return LEAF_MARGIN + int(steps)
+-    return LEAF_DEPTH_MARGIN + round(100 * float(os.environ.get("LEAF_MARGIN_SLOPE", SLOPE)))
++    slope = os.environ.get("LEAF_MARGIN_SLOPE")
++    if slope:
++        return LEAF_DEPTH_MARGIN + round(100 * float(slope))
++    return LEAF_TABLE_MARGIN + sum(turn >= b for b in BANDS)
+ 
+ 
+-def play(board, position, opponent_heads):
++def slope_code():
++    return LEAF_DEPTH_MARGIN + round(100 * SLOPE)
++
++
++def _search(board, position, opponent_heads, leaf):
+     k = sharp.k_at(sharp.turn_of(board, opponent_heads), sharp.K_OPEN, sharp.K_LATE)
+     w = sharp.weights()
+     return P._play(board, position, opponent_heads, "MCTS_NET", root_prior=(w, k), node_prior=w, shared=True,
+-                   leaf=leaf_code(), iteration_scale=float(os.environ.get("MARGIN_ITERATION_SCALE", "1")))
++                   leaf=leaf, iteration_scale=float(os.environ.get("MARGIN_ITERATION_SCALE", "1")))
++
++
++def play(board, position, opponent_heads):
++    return _search(board, position, opponent_heads, leaf_code(sharp.turn_of(board, opponent_heads)))
++
++
++def play_slope(board, position, opponent_heads):
++    return _search(board, position, opponent_heads, slope_code())
+diff --git a/agents/mcts/optimized.py b/agents/mcts/optimized.py
+index e1afb1e..dc72952 100644
+--- a/agents/mcts/optimized.py
++++ b/agents/mcts/optimized.py
+@@ -12,8 +12,8 @@ from tron.optimized.rules import nb_step
+ from agents.mcts.value import learned_value
+ from agents.mcts.student import student_value
+ 
+-from agents.mcts.standard import (DEPTH_MARGIN_CAP, LEAF_DEPTH_MARGIN, LEAF_LIFE, LEAF_MARGIN, LEAF_TERRITORY,
+-                                  LIFE_BASE, LIFE_OWNED)
++from agents.mcts.standard import (DEPTH_MARGIN_CAP, LEAF_DEPTH_MARGIN, LEAF_LIFE, LEAF_MARGIN, LEAF_TABLE_MARGIN,
++                                  LEAF_TERRITORY, LIFE_BASE, LIFE_OWNED)
+ 
+ CHILD, VISITS, VALUE, META, RNG, PRIOR = range(6)
+ NODES, ITERATIONS = 0, 1
+@@ -492,6 +492,29 @@ def nb_margin_value(board, heads, alive, start_alive, me, n0, margin):
+     return RANK_WEIGHT * rank_value + (1 - RANK_WEIGHT) * share
+ 
+ 
++def _margin_table():
++    """weights/margin_table.json's rows (experiments/2026-11-24-margin-calibration/table.py), read once at import:
++    the compiled search takes it as a constant, so a new table means a new process."""
++    import json
++    from pathlib import Path
++    rows = json.loads((Path(__file__).parent / "weights" / "margin_table.json").read_text())["margin"]
++    return np.ascontiguousarray(rows, np.float64)
++
++
++MARGIN_TABLE = _margin_table()
++
++
++@njit
++def nb_table_margin(table, band, steps, rng):
++    """table[band] at `steps` turns below the root (its last column past it), in whole steps, its fraction drawn
++    (one draw from rng, only when there is a fraction) so its mean is the table's."""
++    x = table[band, min(steps, table.shape[1] - 1)]
++    m = int(x)
++    if x > m and nb_uniform(rng) < x - m:
++        m += 1
++    return m
++
++
+ @njit
+ def nb_depth_margin(slope, steps, rng):
+     """The margin in whole steps for a leaf `steps` turns below the root: slope/100 steps a turn, up to
+@@ -783,6 +806,9 @@ def nb_search_net(tree, board, heads, heading, alive, me, iterations, weights, c
+                             v = student_value(b, student[0], hd, hg, al, me, n0, student[1], student[2], student[3:])
+                     elif value_net is not None:
+                         v = learned_value(b, hd, al, me, n0, value_net)
++                    elif leaf >= LEAF_TABLE_MARGIN:
++                        v = nb_margin_value(b, hd, al, alive, me, n0,
++                                            nb_table_margin(MARGIN_TABLE, leaf - LEAF_TABLE_MARGIN, turn, rng))
+                     elif leaf >= LEAF_DEPTH_MARGIN:
+                         v = nb_margin_value(b, hd, al, alive, me, n0,
+                                             nb_depth_margin(leaf - LEAF_DEPTH_MARGIN, turn, rng))
+diff --git a/agents/mcts/standard.py b/agents/mcts/standard.py
+index 21a7d14..fc35e6b 100644
+--- a/agents/mcts/standard.py
++++ b/agents/mcts/standard.py
+@@ -453,8 +453,9 @@ def leaf_value(board, heads, alive, start_alive, me, n0):
+ #: leaf evaluations: LEAF_TERRITORY is leaf_value (the default), LEAF_LIFE is life_value, LEAF_MARGIN + m (m >= 1)
+ #: the territory with every opponent counted m steps closer (optimized.nb_margin_value; compiled search only);
+ #: LEAF_DEPTH_MARGIN + s: that margin grown by s/100 steps per turn simulated to the leaf, up to DEPTH_MARGIN_CAP
+-#: turns (optimized.nb_depth_margin)
+-LEAF_TERRITORY, LEAF_LIFE, LEAF_MARGIN, LEAF_DEPTH_MARGIN = 0, 1, 2, 100
++#: turns (optimized.nb_depth_margin); LEAF_TABLE_MARGIN + b: the margin of row b (the game's phase) of the margin
++#: table at the turns simulated to the leaf (optimized.nb_table_margin, MARGIN_TABLE)
++LEAF_TERRITORY, LEAF_LIFE, LEAF_MARGIN, LEAF_DEPTH_MARGIN, LEAF_TABLE_MARGIN = 0, 1, 2, 100, 200
+ #: the turns ahead the depth margin was measured over (experiments/2026-11-24-margin-calibration): past them it stays
+ DEPTH_MARGIN_CAP = 20
+ 
+diff --git a/agents/mcts/weights/margin_table.json b/agents/mcts/weights/margin_table.json
+new file mode 100644
+index 0000000..69e21ee
+--- /dev/null
++++ b/agents/mcts/weights/margin_table.json
+@@ -0,0 +1,88 @@
++{
++ "bands": [
++  0,
++  120,
++  240
++ ],
++ "cap": 20,
++ "margin": [
++  [
++   0.0,
++   0.063,
++   0.091,
++   0.091,
++   0.263,
++   0.38,
++   0.635,
++   1.034,
++   1.048,
++   1.317,
++   1.418,
++   1.911,
++   2.282,
++   2.401,
++   2.401,
++   2.47,
++   2.981,
++   3.078,
++   3.097,
++   3.343,
++   3.343
++  ],
++  [
++   0.0,
++   0.333,
++   0.818,
++   0.965,
++   0.993,
++   1.161,
++   1.235,
++   1.543,
++   2.25,
++   2.803,
++   3.281,
++   3.78,
++   4.327,
++   4.6,
++   5.647,
++   6.597,
++   7.525,
++   8.199,
++   9.587,
++   10.701,
++   10.939
++  ],
++  [
++   0.0,
++   1.365,
++   2.253,
++   2.557,
++   3.467,
++   4.555,
++   4.561,
++   5.023,
++   6.079,
++   8.328,
++   9.787,
++   10.717,
++   11.693,
++   12.989,
++   13.198,
++   14.198,
++   16.018,
++   16.018,
++   16.675,
++   20.07,
++   22.894
++  ]
++ ],
++ "positions": 627,
++ "games": 52,
++ "base": null,
++ "parts": [
++  "/home/tiago/lab-iacd-data/margincal/s2/search2_part_0.npz",
++  "/home/tiago/lab-iacd-data/margincal/s2/search2_part_1.npz",
++  "/home/tiago/lab-iacd-data/margincal/s2/search2_part_2.npz",
++  "/home/tiago/lab-iacd-data/margincal/s2/search2_part_3.npz"
++ ]
++}
+\ No newline at end of file
+diff --git a/experiments/2026-11-24-margin-calibration/README.md b/experiments/2026-11-24-margin-calibration/README.md
+index 8334c94..37fc9b6 100644
+--- a/experiments/2026-11-24-margin-calibration/README.md
++++ b/experiments/2026-11-24-margin-calibration/README.md
+@@ -28,3 +28,22 @@ capped at the 20 turns measured.
+ 
+     python measure.py TRANSCRIPTS.zip OUT.npz [samples shard shards]     # MARGIN_D=20 for 20 turns ahead
+     python analyse.py OUT*.npz
++
++## The search's own lines (MARGIN_OURS=search) and the margin table
++
++0.45 a turn was measured with our real moves on the table's boards. Inside the search our moves are the tree's, and
++the tree is weaker deep down (with our moves drawn from the node net instead: -9 steps at 20 turns). Playing us as
++the search does (sharp.play searches the position at the tournament budget; each line takes our move in proportion
++to the tree's visits and ends where the tree ends), 627 positions of the 52 games (every 30 turns; positions where
++we are sealed off or alone have no search and are left out):
++
++| turns ahead | 3 | 5 | 10 | 15 |
++|---|---|---|---|---|
++| turn < 120 | 0.04 [-0.27, 0.47] | 0.38 [-0.27, 1.12] | 1.42 [0.55, 2.40] | 2.47 [1.01, 4.00] |
++| turn 120-239 | 0.96 [0.26, 1.92] | 1.16 [0.25, 2.18] | 3.28 [2.20, 4.58] | 6.60 [4.82, 8.61] |
++| turn >= 240 | 2.56 [1.15, 4.68] | 4.55 [2.31, 9.09] | 9.79 [4.79, 17.69] | 14.20 [8.15, 21.89] |
++
++The search's lines are optimistic, little in the opening and much late. `table.py` turns this into
++`agents/mcts/weights/margin_table.json` (a row per phase, depths 0-20, non-decreasing); `margin.play` searches with it.
++An update runs the measurement with the margin seat (MARGIN_SEAT=margin) and adds what is left over
++(`table.py OUT PARTS --base TABLE`).
+diff --git a/experiments/2026-11-24-margin-calibration/measure.py b/experiments/2026-11-24-margin-calibration/measure.py
+index 6f80b6d..91d9aaf 100644
+--- a/experiments/2026-11-24-margin-calibration/measure.py
++++ b/experiments/2026-11-24-margin-calibration/measure.py
+@@ -11,6 +11,8 @@ MARGIN_OURS=search plays us as the search itself does: sharp.play searches the p
+ moves only, the opponents drawn afresh at every visit), and each line takes our move at a node in proportion to its
+ children's visits, ending where the tree ends, as the search's lines end at their leaf; a depth's board is then
+ averaged over the lines that reach it (`reach`: their share). MARGIN_EVERY (default 10) turns between positions.
++MARGIN_SEAT=margin searches with agents.mcts.margin.play instead (the margin table in place, its phase the real
++turn): what is left over for table.py --base.
+ MARGIN_OPP=model.json draws the opponents from the cheap move model of ../2026-11-24-opponent-direction
+ (features.cheap_moves: its weights `w`) instead of the table, each rider's straight run and last turn's side taken
+ from the real game at the position.
+@@ -103,6 +105,10 @@ def main(zpath, out, samples=32, shard=0, shards=1):
+     if OURS == "search":
+         from agents.mcts import sharp
+         from tron.encoding import DIRECTIONS
++        seat = sharp.play
++        if os.environ.get("MARGIN_SEAT") == "margin":
++            from agents.mcts import margin
++            seat = margin.play
+     rows, real_h, sim_h, simdead, reach_h = [], [], [], [], []
+     names = sorted(x for x in z.namelist() if re.match(r"\d{4}-\d\d-\d\d/\d+\.txt$", x))
+     for name in names[shard::shards]:
+@@ -148,8 +154,13 @@ def main(zpath, out, samples=32, shard=0, shards=1):
+             if OURS == "search":
+                 pos = lambda i: (int(h0[i, 0]), int(h0[i, 1]), DIRECTIONS[int(g0[i])])
+                 P._reuse["tree"] = None
+-                sharp.play(b0.astype(np.int64), pos(me), [pos(i) for i in range(k) if a0[i] and i != me])
++                if P._forest["trees"] is not None:
++                    P._forest["trees"][1][:] = 0             # so a move answered without a search shows as one
++                sharp._clock.update(filled=int(np.count_nonzero(b0)) - 1, turn=t0 - 1)   # its next call: turn t0
++                seat(b0.astype(np.int64), pos(me), [pos(i) for i in range(k) if a0[i] and i != me])
+                 child, visits = P._forest["trees"][0][0].copy(), P._forest["trees"][1][0].copy()
++                if visits[0] == 0:
++                    continue                                 # sealed off or alone: play() fills, no tree
+                 draw = np.random.default_rng(int(rng[0]) & 0xFFFFFFFF)
+             reached = np.zeros(D + 1)
+             for s in range(samples):
+diff --git a/experiments/2026-11-24-margin-calibration/table.py b/experiments/2026-11-24-margin-calibration/table.py
+new file mode 100644
+index 0000000..c625838
+--- /dev/null
++++ b/experiments/2026-11-24-margin-calibration/table.py
+@@ -0,0 +1,81 @@
++"""The margin table the margin seat searches with (agents/mcts/weights/margin_table.json): for each game phase (the
++turn at the root, in BANDS) and each depth 0..DEPTH_MARGIN_CAP, the margin in steps that makes the search's own
++lines give us, on average, the cells the real game gave (measure.py, MARGIN_OURS=search).
++
++A first table is that margin; a later one is the table the measurement ran with plus what is still left over
++(the measurement then runs with the margin seat, MARGIN_SEAT=margin), so repeating converges on no bias left.
++Each band's row is made non-decreasing in depth (pooled where it dips) and never below 0.
++
++    python table.py OUT.json PART.npz... [--base TABLE.json]"""
++import argparse
++import json
++
++import numpy as np
++
++BANDS = (0, 120, 240)
++
++
++def margins(real, sim, K, idx, d):
++    """The margin (steps, interpolated) that makes the positions idx's table boards at depth d give the real cells;
++    nan when no line reaches d or the margin falls outside the histogram."""
++    idx = idx[np.isfinite(sim[idx, d, 0])]
++    if len(idx) == 0:
++        return np.nan
++    r = real[idx, d, K + 1:].sum()
++    s = sim[idx, d][:, ::-1].cumsum(-1)[:, ::-1].sum(0)          # s[K + m + 1]: cells with gap > m
++    ms = np.arange(-K - 1, K)
++    j = np.searchsorted(-s, -r)
++    if j == 0 or j >= len(s):
++        return np.nan
++    return ms[j - 1] + (s[j - 1] - r) / (s[j - 1] - s[j])
++
++
++def non_decreasing(row):
++    """Pool adjacent violators: the closest non-decreasing row (nan entries take the value before them)."""
++    row = np.array(row, float)
++    for i in range(len(row)):
++        if not np.isfinite(row[i]):
++            row[i] = row[i - 1] if i else 0.0
++    blocks = [[v, 1] for v in row]
++    out = []
++    for v, w in blocks:
++        out.append([v, w])
++        while len(out) > 1 and out[-2][0] > out[-1][0]:
++            v2, w2 = out.pop()
++            v1, w1 = out.pop()
++            out.append([(v1 * w1 + v2 * w2) / (w1 + w2), w1 + w2])
++    return np.concatenate([[v] * w for v, w in out])
++
++
++def build(real, sim, turn, K, cap, base=None):
++    table = np.zeros((len(BANDS), cap + 1))
++    for b, lo in enumerate(BANDS):
++        hi = BANDS[b + 1] if b + 1 < len(BANDS) else 10 ** 9
++        idx = np.flatnonzero((turn >= lo) & (turn < hi))
++        row = [0.0] + [margins(real, sim, K, idx, d) for d in range(1, cap + 1)]
++        if base is not None:
++            row = [base[b][d] + (0.0 if not np.isfinite(x) else x) for d, x in enumerate(row)]
++        table[b] = np.maximum(non_decreasing(row), 0.0)
++    return table
++
++
++def main():
++    ap = argparse.ArgumentParser()
++    ap.add_argument("out")
++    ap.add_argument("parts", nargs="+")
++    ap.add_argument("--base")
++    a = ap.parse_args()
++    parts = [np.load(p) for p in a.parts]
++    cat = lambda k: np.concatenate([p[k] for p in parts])
++    K, D = int(parts[0]["K"]), int(parts[0]["D"])
++    base = json.load(open(a.base))["margin"] if a.base else None
++    table = build(cat("real").astype(float), cat("sim"), cat("turn"), K, D, base)
++    json.dump(dict(bands=list(BANDS), cap=D, margin=np.round(table, 3).tolist(),
++                   positions=int(len(cat("turn"))), games=int(len(np.unique(cat("game")))),
++                   base=a.base, parts=a.parts), open(a.out, "w"), indent=1)
++    for b, row in zip(BANDS, table):
++        print(f"turn >= {b:3d}:", " ".join(f"{x:.2f}" for x in row[1:]))
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/tests/test_mcts_margin_leaf.py b/tests/test_mcts_margin_leaf.py
+index 6f353bd..9a9ca75 100644
+--- a/tests/test_mcts_margin_leaf.py
++++ b/tests/test_mcts_margin_leaf.py
+@@ -1,6 +1,7 @@
+ """The margin leaf (MCTS_LEAF=margin1 / margin2): territory with every opponent counted `margin` steps closer to each
+ cell than it is, so a cell is ours only when we reach it more than `margin` steps before every opponent."""
+ from collections import deque
++from pathlib import Path
+ 
+ import numpy as np
+ 
+@@ -165,13 +166,70 @@ def test_a_depth_margin_of_zero_searches_as_territory_and_a_slope_changes_the_va
+     assert slope[2][0, 0] / 600 < base[2][0, 0] / 600                # a margin only takes cells from us
+ 
+ 
+-def test_the_margin_seat_searches_with_the_measured_depth_margin_unless_given_fixed_steps(monkeypatch):
++def test_the_margin_seat_searches_with_its_phases_row_of_the_table_unless_given_a_slope_or_steps(monkeypatch):
+     from agents.mcts import margin
+-    from agents.mcts.standard import LEAF_DEPTH_MARGIN, LEAF_MARGIN
++    from agents.mcts.standard import LEAF_DEPTH_MARGIN, LEAF_MARGIN, LEAF_TABLE_MARGIN
+     monkeypatch.delenv("LEAF_MARGIN_STEPS", raising=False)
+     monkeypatch.delenv("LEAF_MARGIN_SLOPE", raising=False)
+-    assert margin.leaf_code() == LEAF_DEPTH_MARGIN + 45
++    assert [margin.leaf_code(t) for t in (0, 119, 120, 239, 240, 900)] == [LEAF_TABLE_MARGIN + b for b in (0, 0, 1, 1, 2, 2)]
+     monkeypatch.setenv("LEAF_MARGIN_SLOPE", "0.3")
+-    assert margin.leaf_code() == LEAF_DEPTH_MARGIN + 30
++    assert margin.leaf_code(50) == LEAF_DEPTH_MARGIN + 30
+     monkeypatch.setenv("LEAF_MARGIN_STEPS", "2")
+-    assert margin.leaf_code() == LEAF_MARGIN + 2
++    assert margin.leaf_code(50) == LEAF_MARGIN + 2
++
++
++def test_the_slope_seat_keeps_the_first_measured_slope_beside_the_table_seat(monkeypatch):
++    from agents.mcts import margin
++    from agents.mcts.standard import LEAF_DEPTH_MARGIN
++    monkeypatch.delenv("LEAF_MARGIN_STEPS", raising=False)
++    monkeypatch.delenv("LEAF_MARGIN_SLOPE", raising=False)
++    assert margin.slope_code() == LEAF_DEPTH_MARGIN + 45
++
++
++def test_the_table_margin_is_its_bands_value_at_the_depth_its_fraction_drawn():
++    from agents.mcts.optimized import nb_table_margin
++    table = np.array([[0.0, 0.5, 1.25, 2.0], [0.0, 3.0, 3.5, 4.0]])
++    rng = np.array([99], np.uint64)
++    assert nb_table_margin(table, 0, 0, rng) == 0
++    assert nb_table_margin(table, 1, 1, rng) == 3                     # whole: no draw
++    for band, steps, want in ((0, 2, 1.25), (1, 2, 3.5), (0, 40, 2.0)):  # past the last depth: the last
++        got = [nb_table_margin(table, band, steps, rng) for _ in range(20000)]
++        assert set(got) <= {int(want), int(want) + 1}
++        assert abs(np.mean(got) - want) < 0.02, (band, steps, np.mean(got))
++
++
++def test_the_shipped_table_has_a_row_per_phase_from_zero_never_falling():
++    from agents.mcts.optimized import MARGIN_TABLE
++    from agents.mcts.standard import DEPTH_MARGIN_CAP
++    assert MARGIN_TABLE.shape == (3, DEPTH_MARGIN_CAP + 1)
++    assert np.all(MARGIN_TABLE[:, 0] == 0) and np.all(np.diff(MARGIN_TABLE, axis=1) >= 0)
++    assert MARGIN_TABLE[0, 10] < MARGIN_TABLE[1, 10] < MARGIN_TABLE[2, 10]      # measured: the later, the more
++
++
++def test_a_table_margin_search_takes_cells_from_us():
++    from agents.mcts.standard import LEAF_TABLE_MARGIN, LEAF_TERRITORY
++    base, late = _search(LEAF_TERRITORY), _search(LEAF_TABLE_MARGIN + 2)
++    assert base[1][0, 0] == late[1][0, 0] == 600
++    assert late[2][0, 0] < base[2][0, 0]
++
++
++def test_the_table_is_the_margin_that_gives_the_real_cells_plus_the_base_it_ran_with():
++    import importlib.util
++    spec = importlib.util.spec_from_file_location(
++        "table", Path(__file__).resolve().parents[1] / "experiments" / "2026-11-24-margin-calibration" / "table.py")
++    T = importlib.util.module_from_spec(spec)
++    spec.loader.exec_module(T)
++    K, D = 3, 2
++    sim = np.zeros((1, D + 1, 2 * K + 1))
++    sim[0, :, :] = 10.0                                              # 10 cells at every gap -3..3
++    real = np.zeros((1, D + 1, 2 * K + 1))
++    real[0, 1, K + 1] = 30                                           # depth 1: 30 cells ours: margin 0
++    real[0, 2, K + 1] = 20                                           # depth 2: 20: one step
++    assert T.margins(real, sim, K, np.array([0]), 1) == 0.0
++    assert T.margins(real, sim, K, np.array([0]), 2) == 1.0
++    turn = np.array([150])
++    table = T.build(real, sim, turn, K, D)
++    assert table.tolist()[1] == [0.0, 0.0, 1.0] and table[0].tolist() == [0.0, 0.0, 0.0]
++    base = [[0.0, 0.5, 0.5]] * 3
++    assert T.build(real, sim, turn, K, D, base)[1].tolist() == [0.0, 0.5, 1.5]
++    assert T.non_decreasing([0, 2, 1, 3]).tolist() == [0, 1.5, 1.5, 3]
+-- 
+2.53.0
+
+
+From 8434e93d64d864bf6357a869fc0991eadbdc3e8d Mon Sep 17 00:00:00 2001
+From: Difl4 <tiago.fradadesousa@gmail.com>
+Date: Tue, 24 Nov 2026 21:41:24 +0000
+Subject: [PATCH 07/10] Margin table: measured with the table in place, the
+ margin its lines need is the next table, not an addition to it
+
+---
+ experiments/2026-11-24-margin-calibration/table.py | 7 ++++---
+ tests/test_mcts_margin_leaf.py                     | 4 +++-
+ 2 files changed, 7 insertions(+), 4 deletions(-)
+
+diff --git a/experiments/2026-11-24-margin-calibration/table.py b/experiments/2026-11-24-margin-calibration/table.py
+index c625838..9c87b46 100644
+--- a/experiments/2026-11-24-margin-calibration/table.py
++++ b/experiments/2026-11-24-margin-calibration/table.py
+@@ -2,8 +2,9 @@
+ turn at the root, in BANDS) and each depth 0..DEPTH_MARGIN_CAP, the margin in steps that makes the search's own
+ lines give us, on average, the cells the real game gave (measure.py, MARGIN_OURS=search).
+ 
+-A first table is that margin; a later one is the table the measurement ran with plus what is still left over
+-(the measurement then runs with the margin seat, MARGIN_SEAT=margin), so repeating converges on no bias left.
++A first table is that margin. A later one is measured with the margin seat (MARGIN_SEAT=margin), its table in place:
++the margin its own lines need is then the next table (what is left over is that minus --base), and where no
++position measures a cell, --base's value stays; repeating until they agree is the fixed point.
+ Each band's row is made non-decreasing in depth (pooled where it dips) and never below 0.
+ 
+     python table.py OUT.json PART.npz... [--base TABLE.json]"""
+@@ -54,7 +55,7 @@ def build(real, sim, turn, K, cap, base=None):
+         idx = np.flatnonzero((turn >= lo) & (turn < hi))
+         row = [0.0] + [margins(real, sim, K, idx, d) for d in range(1, cap + 1)]
+         if base is not None:
+-            row = [base[b][d] + (0.0 if not np.isfinite(x) else x) for d, x in enumerate(row)]
++            row = [base[b][d] if not np.isfinite(x) else x for d, x in enumerate(row)]
+         table[b] = np.maximum(non_decreasing(row), 0.0)
+     return table
+ 
+diff --git a/tests/test_mcts_margin_leaf.py b/tests/test_mcts_margin_leaf.py
+index 9a9ca75..3e03933 100644
+--- a/tests/test_mcts_margin_leaf.py
++++ b/tests/test_mcts_margin_leaf.py
+@@ -230,6 +230,8 @@ def test_the_table_is_the_margin_that_gives_the_real_cells_plus_the_base_it_ran_
+     turn = np.array([150])
+     table = T.build(real, sim, turn, K, D)
+     assert table.tolist()[1] == [0.0, 0.0, 1.0] and table[0].tolist() == [0.0, 0.0, 0.0]
++    # measured with a table in place, the margin its lines need IS the next table (not an addition to it)
+     base = [[0.0, 0.5, 0.5]] * 3
+-    assert T.build(real, sim, turn, K, D, base)[1].tolist() == [0.0, 0.5, 1.5]
++    assert T.build(real, sim, turn, K, D, base)[1].tolist() == [0.0, 0.0, 1.0]
++    assert T.build(real, sim, turn, K, D, base)[0].tolist() == [0.0, 0.5, 0.5]       # no positions: kept
+     assert T.non_decreasing([0, 2, 1, 3]).tolist() == [0, 1.5, 1.5, 3]
+-- 
+2.53.0
+
+
+From fecca4dbfee2acd0f61456fbb5583b11972999a1 Mon Sep 17 00:00:00 2001
+From: Difl4 <tiago.fradadesousa@gmail.com>
+Date: Tue, 24 Nov 2026 21:41:28 +0000
+Subject: [PATCH 08/10] Margin table test: its name says what it checks
+
+---
+ tests/test_mcts_margin_leaf.py | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/tests/test_mcts_margin_leaf.py b/tests/test_mcts_margin_leaf.py
+index 3e03933..4b83ba8 100644
+--- a/tests/test_mcts_margin_leaf.py
++++ b/tests/test_mcts_margin_leaf.py
+@@ -213,7 +213,7 @@ def test_a_table_margin_search_takes_cells_from_us():
+     assert late[2][0, 0] < base[2][0, 0]
+ 
+ 
+-def test_the_table_is_the_margin_that_gives_the_real_cells_plus_the_base_it_ran_with():
++def test_the_table_is_the_margin_that_gives_the_real_cells_measured_with_the_table_in_place():
+     import importlib.util
+     spec = importlib.util.spec_from_file_location(
+         "table", Path(__file__).resolve().parents[1] / "experiments" / "2026-11-24-margin-calibration" / "table.py")
+-- 
+2.53.0
+
+
+From f32cc41561c0537804a9b43f9b6b91306934863c Mon Sep 17 00:00:00 2001
+From: Difl4 <tiago.fradadesousa@gmail.com>
+Date: Tue, 24 Nov 2026 21:53:29 +0000
+Subject: [PATCH 09/10] Margin table: a row per contact (how much of our
+ territory an opponent can still reach), none without it
+
+Grouped by contact the table predicted held-out games' cells better than one margin for all; grouped
+by the turn, worse. Where little of our land is in reach the measured overcount is no opponent's doing
+and the row is 0.
+---
+ agents/mcts/margin.py                         |  19 ++-
+ agents/mcts/optimized.py                      |  55 +++++++-
+ agents/mcts/weights/margin_table.json         | 129 +++++++++---------
+ .../2026-11-24-margin-calibration/table.py    |  42 ++++--
+ tests/test_mcts_margin_leaf.py                |  38 ++++--
+ 5 files changed, 186 insertions(+), 97 deletions(-)
+
+diff --git a/agents/mcts/margin.py b/agents/mcts/margin.py
+index 41a327d..086060c 100644
+--- a/agents/mcts/margin.py
++++ b/agents/mcts/margin.py
+@@ -3,8 +3,9 @@ with a better search than our table would find): territory with every opponent c
+ cell (optimized.nb_margin_value). Everything else is sharp.play's, so a game can seat both.
+ 
+ play: the margin of the margin table (weights/margin_table.json; optimized.MARGIN_TABLE) for the turns simulated
+-to the leaf, in the row of the game's phase (the turn at the root, in BANDS): what the search's own lines need to
+-give us, on average, the cells the real games gave (experiments/2026-11-24-margin-calibration, table.py).
++to the leaf, in the row of our contact at the root (optimized.nb_reachable_share: how much of our territory some
++opponent can still reach, cut at MARGIN_CUTS; 24 Nov, Tiago: the situation, not the turn): what the search's own
++lines need to give us, on average, the cells the real games gave (experiments/2026-11-24-margin-calibration).
+ play_slope: the first measurement's SLOPE steps a turn simulated (optimized.nb_depth_margin), kept to be compared.
+ LEAF_MARGIN_SLOPE sets a slope for play; LEAF_MARGIN_STEPS a fixed margin instead. MARGIN_ITERATION_SCALE (default 1)
+ multiplies pinned iterations (a match at equal time: 24 Nov, laptop, 6 searches of 0.6 s on one core: 0.964x
+@@ -14,20 +15,26 @@ import os
+ 
+ from agents.mcts import play as P
+ from agents.mcts import sharp
++from agents.mcts.optimized import MARGIN_CUTS, MARGIN_FAR, nb_reachable_share
+ from agents.mcts.standard import LEAF_DEPTH_MARGIN, LEAF_MARGIN, LEAF_TABLE_MARGIN
++from tron.encoding import from_protocol
+ 
+ SLOPE = 0.45
+-BANDS = (120, 240)          # the table's rows: turns before 120, before 240, after (table.py's BANDS)
+ 
+ 
+-def leaf_code(turn):
++def leaf_code(contact):
+     steps = os.environ.get("LEAF_MARGIN_STEPS")
+     if steps:
+         return LEAF_MARGIN + int(steps)
+     slope = os.environ.get("LEAF_MARGIN_SLOPE")
+     if slope:
+         return LEAF_DEPTH_MARGIN + round(100 * float(slope))
+-    return LEAF_TABLE_MARGIN + sum(turn >= b for b in BANDS)
++    return LEAF_TABLE_MARGIN + sum(contact >= c for c in MARGIN_CUTS)
++
++
++def contact(board, position, opponent_heads):
++    b, heads, _, alive = from_protocol(board, position, opponent_heads)
++    return nb_reachable_share(b, heads, alive, 0, MARGIN_FAR)
+ 
+ 
+ def slope_code():
+@@ -42,7 +49,7 @@ def _search(board, position, opponent_heads, leaf):
+ 
+ 
+ def play(board, position, opponent_heads):
+-    return _search(board, position, opponent_heads, leaf_code(sharp.turn_of(board, opponent_heads)))
++    return _search(board, position, opponent_heads, leaf_code(contact(board, position, opponent_heads)))
+ 
+ 
+ def play_slope(board, position, opponent_heads):
+diff --git a/agents/mcts/optimized.py b/agents/mcts/optimized.py
+index dc72952..5379a6b 100644
+--- a/agents/mcts/optimized.py
++++ b/agents/mcts/optimized.py
+@@ -493,15 +493,60 @@ def nb_margin_value(board, heads, alive, start_alive, me, n0, margin):
+ 
+ 
+ def _margin_table():
+-    """weights/margin_table.json's rows (experiments/2026-11-24-margin-calibration/table.py), read once at import:
+-    the compiled search takes it as a constant, so a new table means a new process."""
++    """weights/margin_table.json (experiments/2026-11-24-margin-calibration/table.py): its rows, its contact cuts and
++    the gap counted as out of reach (K), read once at import: the compiled search takes the rows as a constant, so a
++    new table means a new process."""
+     import json
+     from pathlib import Path
+-    rows = json.loads((Path(__file__).parent / "weights" / "margin_table.json").read_text())["margin"]
+-    return np.ascontiguousarray(rows, np.float64)
++    t = json.loads((Path(__file__).parent / "weights" / "margin_table.json").read_text())
++    return np.ascontiguousarray(t["margin"], np.float64), tuple(t["cuts"]), int(t["K"])
+ 
+ 
+-MARGIN_TABLE = _margin_table()
++MARGIN_TABLE, MARGIN_CUTS, MARGIN_FAR = _margin_table()
++
++
++@njit
++def _distances(board, heads, alive, mine):
++    n = board.shape[0]
++    dist = np.full((n, n), -1, np.int32)
++    qr = np.empty(n * n, np.int32)
++    qc = np.empty(n * n, np.int32)
++    tail = 0
++    for i in range(alive.shape[0]):
++        if alive[i] and mine[i] and dist[heads[i, 0], heads[i, 1]] < 0:
++            dist[heads[i, 0], heads[i, 1]] = 0
++            qr[tail], qc[tail] = heads[i, 0], heads[i, 1]
++            tail += 1
++    h = 0
++    while h < tail:
++        r, c = qr[h], qc[h]
++        h += 1
++        for k in range(4):
++            rr, cc = (r + DR[k]) % n, (c + DC[k]) % n
++            if board[rr, cc] == 0 and dist[rr, cc] < 0:
++                dist[rr, cc] = dist[r, c] + 1
++                qr[tail], qc[tail] = rr, cc
++                tail += 1
++    return dist
++
++
++@njit
++def nb_reachable_share(board, heads, alive, me, far=24):
++    """The share of our territory (cells we reach first) that some opponent reaches less than `far` steps after us:
++    how much of our land is still in contact (table.reachable's, from measure.py's gap histogram)."""
++    us = np.zeros(alive.shape[0], np.bool_)
++    us[me] = True
++    du = _distances(board, heads, alive, us)
++    do = _distances(board, heads, alive, ~us)
++    ours, touched = 0, 0
++    n = board.shape[0]
++    for r in range(n):
++        for c in range(n):
++            if du[r, c] > 0 and (do[r, c] < 0 or do[r, c] > du[r, c]):
++                ours += 1
++                if do[r, c] >= 0 and do[r, c] - du[r, c] < far:
++                    touched += 1
++    return 1.0 if ours == 0 else touched / ours
+ 
+ 
+ @njit
+diff --git a/agents/mcts/weights/margin_table.json b/agents/mcts/weights/margin_table.json
+index 69e21ee..f12626b 100644
+--- a/agents/mcts/weights/margin_table.json
++++ b/agents/mcts/weights/margin_table.json
+@@ -1,79 +1,80 @@
+ {
+- "bands": [
+-  0,
+-  120,
+-  240
++ "by": "contact share (table.reachable)",
++ "cuts": [
++  0.18,
++  0.97
+  ],
++ "K": 24,
+  "cap": 20,
+  "margin": [
+   [
+    0.0,
+-   0.063,
+-   0.091,
+-   0.091,
+-   0.263,
+-   0.38,
+-   0.635,
+-   1.034,
+-   1.048,
+-   1.317,
+-   1.418,
+-   1.911,
+-   2.282,
+-   2.401,
+-   2.401,
+-   2.47,
+-   2.981,
+-   3.078,
+-   3.097,
+-   3.343,
+-   3.343
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0
+   ],
+   [
+    0.0,
+-   0.333,
+-   0.818,
+-   0.965,
+-   0.993,
+-   1.161,
+-   1.235,
+-   1.543,
+-   2.25,
+-   2.803,
+-   3.281,
+-   3.78,
+-   4.327,
+-   4.6,
+-   5.647,
+-   6.597,
+-   7.525,
+-   8.199,
+-   9.587,
+-   10.701,
+-   10.939
++   0.031,
++   0.206,
++   0.332,
++   0.709,
++   0.927,
++   1.139,
++   1.487,
++   1.886,
++   2.413,
++   2.79,
++   3.272,
++   3.949,
++   4.268,
++   4.449,
++   4.944,
++   6.001,
++   6.001,
++   7.098,
++   8.868,
++   9.134
+   ],
+   [
+    0.0,
+-   1.365,
+-   2.253,
+-   2.557,
+-   3.467,
+-   4.555,
+-   4.561,
+-   5.023,
+-   6.079,
+-   8.328,
+-   9.787,
+-   10.717,
+-   11.693,
+-   12.989,
+-   13.198,
+-   14.198,
+-   16.018,
+-   16.018,
+-   16.675,
+-   20.07,
+-   22.894
++   0.709,
++   1.212,
++   1.264,
++   1.328,
++   1.554,
++   1.554,
++   1.731,
++   2.292,
++   2.823,
++   3.478,
++   4.077,
++   4.697,
++   4.895,
++   5.577,
++   6.354,
++   7.208,
++   8.048,
++   8.525,
++   9.597,
++   10.112
+   ]
+  ],
+  "positions": 627,
+diff --git a/experiments/2026-11-24-margin-calibration/table.py b/experiments/2026-11-24-margin-calibration/table.py
+index 9c87b46..5d18156 100644
+--- a/experiments/2026-11-24-margin-calibration/table.py
++++ b/experiments/2026-11-24-margin-calibration/table.py
+@@ -1,6 +1,10 @@
+-"""The margin table the margin seat searches with (agents/mcts/weights/margin_table.json): for each game phase (the
+-turn at the root, in BANDS) and each depth 0..DEPTH_MARGIN_CAP, the margin in steps that makes the search's own
+-lines give us, on average, the cells the real game gave (measure.py, MARGIN_OURS=search).
++"""The margin table the margin seat searches with (agents/mcts/weights/margin_table.json): for each contact group
++(the share of our territory at the root that some opponent reaches less than K steps after us, cut at CUTS) and each
++depth 0..DEPTH_MARGIN_CAP, the margin in steps that makes the search's own lines give us, on average, the cells the
++real game gave (measure.py, MARGIN_OURS=search). Grouping by contact predicted held-out games' cells better than one
++margin for all, and grouping by the turn worse (README). Where little of our land is in reach (row 0) the measured
++"margin" is 13-20 steps: an overcount no opponent can be causing, which a margin can only absorb by handing them
++cells far from them; that row is 0 (ZERO).
+ 
+ A first table is that margin. A later one is measured with the margin seat (MARGIN_SEAT=margin), its table in place:
+ the margin its own lines need is then the next table (what is left over is that minus --base), and where no
+@@ -13,7 +17,8 @@ import json
+ 
+ import numpy as np
+ 
+-BANDS = (0, 120, 240)
++CUTS = (0.18, 0.97)        # the measured 627 positions' terciles of the contact share
++ZERO = (0,)
+ 
+ 
+ def margins(real, sim, K, idx, d):
+@@ -31,6 +36,13 @@ def margins(real, sim, K, idx, d):
+     return ms[j - 1] + (s[j - 1] - r) / (s[j - 1] - s[j])
+ 
+ 
++def reachable(hist0, K):
++    """The contact share of each position from its depth-0 gap histogram: our cells (gap > 0) less those at gap K
++    (won by K steps or more, or out of every opponent's reach), over our cells."""
++    ours = hist0[:, K + 1:].sum(1)
++    return 1 - hist0[:, -1] / np.maximum(ours, 1)
++
++
+ def non_decreasing(row):
+     """Pool adjacent violators: the closest non-decreasing row (nan entries take the value before them)."""
+     row = np.array(row, float)
+@@ -48,11 +60,14 @@ def non_decreasing(row):
+     return np.concatenate([[v] * w for v, w in out])
+ 
+ 
+-def build(real, sim, turn, K, cap, base=None):
+-    table = np.zeros((len(BANDS), cap + 1))
+-    for b, lo in enumerate(BANDS):
+-        hi = BANDS[b + 1] if b + 1 < len(BANDS) else 10 ** 9
+-        idx = np.flatnonzero((turn >= lo) & (turn < hi))
++def build(real, sim, key, K, cap, base=None, cuts=CUTS, zero=()):
++    """A row per group of `key` (cut at `cuts`), the rows in `zero` all 0."""
++    group = np.digitize(key, cuts)
++    table = np.zeros((len(cuts) + 1, cap + 1))
++    for b in range(len(cuts) + 1):
++        if b in zero:
++            continue
++        idx = np.flatnonzero(group == b)
+         row = [0.0] + [margins(real, sim, K, idx, d) for d in range(1, cap + 1)]
+         if base is not None:
+             row = [base[b][d] if not np.isfinite(x) else x for d, x in enumerate(row)]
+@@ -70,12 +85,13 @@ def main():
+     cat = lambda k: np.concatenate([p[k] for p in parts])
+     K, D = int(parts[0]["K"]), int(parts[0]["D"])
+     base = json.load(open(a.base))["margin"] if a.base else None
+-    table = build(cat("real").astype(float), cat("sim"), cat("turn"), K, D, base)
+-    json.dump(dict(bands=list(BANDS), cap=D, margin=np.round(table, 3).tolist(),
++    real = cat("real").astype(float)
++    table = build(real, cat("sim"), reachable(real[:, 0], K), K, D, base, CUTS, ZERO)
++    json.dump(dict(by="contact share (table.reachable)", cuts=list(CUTS), K=K, cap=D, margin=np.round(table, 3).tolist(),
+                    positions=int(len(cat("turn"))), games=int(len(np.unique(cat("game")))),
+                    base=a.base, parts=a.parts), open(a.out, "w"), indent=1)
+-    for b, row in zip(BANDS, table):
+-        print(f"turn >= {b:3d}:", " ".join(f"{x:.2f}" for x in row[1:]))
++    for b, row in enumerate(table):
++        print(f"contact group {b}:", " ".join(f"{x:.2f}" for x in row[1:]))
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/tests/test_mcts_margin_leaf.py b/tests/test_mcts_margin_leaf.py
+index 4b83ba8..204b1f6 100644
+--- a/tests/test_mcts_margin_leaf.py
++++ b/tests/test_mcts_margin_leaf.py
+@@ -166,16 +166,32 @@ def test_a_depth_margin_of_zero_searches_as_territory_and_a_slope_changes_the_va
+     assert slope[2][0, 0] / 600 < base[2][0, 0] / 600                # a margin only takes cells from us
+ 
+ 
+-def test_the_margin_seat_searches_with_its_phases_row_of_the_table_unless_given_a_slope_or_steps(monkeypatch):
++def test_the_margin_seat_searches_with_the_row_of_its_contact_unless_given_a_slope_or_steps(monkeypatch):
+     from agents.mcts import margin
++    from agents.mcts.optimized import MARGIN_CUTS
+     from agents.mcts.standard import LEAF_DEPTH_MARGIN, LEAF_MARGIN, LEAF_TABLE_MARGIN
+     monkeypatch.delenv("LEAF_MARGIN_STEPS", raising=False)
+     monkeypatch.delenv("LEAF_MARGIN_SLOPE", raising=False)
+-    assert [margin.leaf_code(t) for t in (0, 119, 120, 239, 240, 900)] == [LEAF_TABLE_MARGIN + b for b in (0, 0, 1, 1, 2, 2)]
++    lo, hi = MARGIN_CUTS
++    got = [margin.leaf_code(x) for x in (0.0, lo - 0.01, lo, hi - 0.01, hi, 1.0)]
++    assert got == [LEAF_TABLE_MARGIN + b for b in (0, 0, 1, 1, 2, 2)]
+     monkeypatch.setenv("LEAF_MARGIN_SLOPE", "0.3")
+-    assert margin.leaf_code(50) == LEAF_DEPTH_MARGIN + 30
++    assert margin.leaf_code(0.5) == LEAF_DEPTH_MARGIN + 30
+     monkeypatch.setenv("LEAF_MARGIN_STEPS", "2")
+-    assert margin.leaf_code(50) == LEAF_MARGIN + 2
++    assert margin.leaf_code(0.5) == LEAF_MARGIN + 2
++
++
++def test_the_reachable_share_is_the_part_of_our_territory_some_opponent_can_reach():
++    from agents.mcts.optimized import nb_reachable_share
++    n = 32
++    board = np.zeros((n, n), np.uint8)
++    heads = np.array([[5, 5], [5, 20]], np.int32)
++    alive = np.ones(2, np.bool_)
++    board[heads[:, 0], heads[:, 1]] = 1
++    assert nb_reachable_share(board, heads, alive, 0) == 1.0                    # one open board
++    board[:, 12] = 1                                                            # walls at columns 12 and 28
++    board[:, 28] = 1                                                            # (a torus): two separate rooms
++    assert nb_reachable_share(board, heads, alive, 0) == 0.0
+ 
+ 
+ def test_the_slope_seat_keeps_the_first_measured_slope_beside_the_table_seat(monkeypatch):
+@@ -198,12 +214,13 @@ def test_the_table_margin_is_its_bands_value_at_the_depth_its_fraction_drawn():
+         assert abs(np.mean(got) - want) < 0.02, (band, steps, np.mean(got))
+ 
+ 
+-def test_the_shipped_table_has_a_row_per_phase_from_zero_never_falling():
++def test_the_shipped_table_has_a_row_per_contact_from_zero_never_falling_and_none_without_contact():
+     from agents.mcts.optimized import MARGIN_TABLE
+     from agents.mcts.standard import DEPTH_MARGIN_CAP
+     assert MARGIN_TABLE.shape == (3, DEPTH_MARGIN_CAP + 1)
+     assert np.all(MARGIN_TABLE[:, 0] == 0) and np.all(np.diff(MARGIN_TABLE, axis=1) >= 0)
+-    assert MARGIN_TABLE[0, 10] < MARGIN_TABLE[1, 10] < MARGIN_TABLE[2, 10]      # measured: the later, the more
++    assert np.all(MARGIN_TABLE[0] == 0)                     # little of our land within reach: no margin
++    assert 0 < MARGIN_TABLE[1, 10] < 6 and 0 < MARGIN_TABLE[2, 10] < 6
+ 
+ 
+ def test_a_table_margin_search_takes_cells_from_us():
+@@ -228,10 +245,13 @@ def test_the_table_is_the_margin_that_gives_the_real_cells_measured_with_the_tab
+     assert T.margins(real, sim, K, np.array([0]), 1) == 0.0
+     assert T.margins(real, sim, K, np.array([0]), 2) == 1.0
+     turn = np.array([150])
+-    table = T.build(real, sim, turn, K, D)
++    table = T.build(real, sim, turn, K, D, cuts=(120, 240))
+     assert table.tolist()[1] == [0.0, 0.0, 1.0] and table[0].tolist() == [0.0, 0.0, 0.0]
+     # measured with a table in place, the margin its lines need IS the next table (not an addition to it)
+     base = [[0.0, 0.5, 0.5]] * 3
+-    assert T.build(real, sim, turn, K, D, base)[1].tolist() == [0.0, 0.0, 1.0]
+-    assert T.build(real, sim, turn, K, D, base)[0].tolist() == [0.0, 0.5, 0.5]       # no positions: kept
++    assert T.build(real, sim, turn, K, D, base, cuts=(120, 240))[1].tolist() == [0.0, 0.0, 1.0]
++    assert T.build(real, sim, turn, K, D, base, cuts=(120, 240))[0].tolist() == [0.0, 0.5, 0.5]   # none: kept
++    assert T.build(real, sim, turn, K, D, cuts=(120, 240), zero=(1,))[1].tolist() == [0.0, 0.0, 0.0]
++    # contact: our cells (gap 1..K) less those won by K steps or more, or out of every opponent's reach (gap K)
++    assert np.isclose(T.reachable(sim[:, 0], K)[0], 1 - 10 / 30)
+     assert T.non_decreasing([0, 2, 1, 3]).tolist() == [0, 1.5, 1.5, 3]
+-- 
+2.53.0
+
+
+From e859df9fcc7b0c54dbd7ccfd9b879167f7c17a78 Mon Sep 17 00:00:00 2001
+From: Difl4 <tiago.fradadesousa@gmail.com>
+Date: Tue, 24 Nov 2026 22:28:21 +0000
+Subject: [PATCH 10/10] Margin: a phase seat, no margin without contact and
+ with it the row of the game's phase
+
+The contact rows pool the opening with the middle game, which needs twice the margin at 10 turns;
+the phase seat gives the opening its own measurement.
+---
+ agents/mcts/margin.py                         |  14 ++-
+ agents/mcts/optimized.py                      |  18 +--
+ agents/mcts/weights/margin_table_phase.json   | 115 ++++++++++++++++++
+ .../2026-11-24-margin-calibration/table.py    |  17 ++-
+ tests/test_mcts_margin_leaf.py                |  21 +++-
+ 5 files changed, 171 insertions(+), 14 deletions(-)
+ create mode 100644 agents/mcts/weights/margin_table_phase.json
+
+diff --git a/agents/mcts/margin.py b/agents/mcts/margin.py
+index 086060c..cdc33b1 100644
+--- a/agents/mcts/margin.py
++++ b/agents/mcts/margin.py
+@@ -6,6 +6,8 @@ play: the margin of the margin table (weights/margin_table.json; optimized.MARGI
+ to the leaf, in the row of our contact at the root (optimized.nb_reachable_share: how much of our territory some
+ opponent can still reach, cut at MARGIN_CUTS; 24 Nov, Tiago: the situation, not the turn): what the search's own
+ lines need to give us, on average, the cells the real games gave (experiments/2026-11-24-margin-calibration).
++play_phase: no margin without contact, and with it the row of the game's phase (the turn at the root, cut at
++MARGIN_PHASES), so the opening takes its own measurement rather than one pooled with the middle game (24 Nov, Tiago).
+ play_slope: the first measurement's SLOPE steps a turn simulated (optimized.nb_depth_margin), kept to be compared.
+ LEAF_MARGIN_SLOPE sets a slope for play; LEAF_MARGIN_STEPS a fixed margin instead. MARGIN_ITERATION_SCALE (default 1)
+ multiplies pinned iterations (a match at equal time: 24 Nov, laptop, 6 searches of 0.6 s on one core: 0.964x
+@@ -15,7 +17,7 @@ import os
+ 
+ from agents.mcts import play as P
+ from agents.mcts import sharp
+-from agents.mcts.optimized import MARGIN_CUTS, MARGIN_FAR, nb_reachable_share
++from agents.mcts.optimized import MARGIN_CUTS, MARGIN_FAR, MARGIN_PHASES, MARGIN_ROWS, nb_reachable_share
+ from agents.mcts.standard import LEAF_DEPTH_MARGIN, LEAF_MARGIN, LEAF_TABLE_MARGIN
+ from tron.encoding import from_protocol
+ 
+@@ -32,6 +34,11 @@ def leaf_code(contact):
+     return LEAF_TABLE_MARGIN + sum(contact >= c for c in MARGIN_CUTS)
+ 
+ 
++def phase_code(contact, turn):
++    row = LEAF_TABLE_MARGIN + MARGIN_ROWS["phase"]
++    return row if contact < MARGIN_CUTS[0] else row + 1 + sum(turn >= c for c in MARGIN_PHASES)
++
++
+ def contact(board, position, opponent_heads):
+     b, heads, _, alive = from_protocol(board, position, opponent_heads)
+     return nb_reachable_share(b, heads, alive, 0, MARGIN_FAR)
+@@ -52,5 +59,10 @@ def play(board, position, opponent_heads):
+     return _search(board, position, opponent_heads, leaf_code(contact(board, position, opponent_heads)))
+ 
+ 
++def play_phase(board, position, opponent_heads):
++    turn = sharp.turn_of(board, opponent_heads)
++    return _search(board, position, opponent_heads, phase_code(contact(board, position, opponent_heads), turn))
++
++
+ def play_slope(board, position, opponent_heads):
+     return _search(board, position, opponent_heads, slope_code())
+diff --git a/agents/mcts/optimized.py b/agents/mcts/optimized.py
+index 5379a6b..e3064d5 100644
+--- a/agents/mcts/optimized.py
++++ b/agents/mcts/optimized.py
+@@ -492,17 +492,21 @@ def nb_margin_value(board, heads, alive, start_alive, me, n0, margin):
+     return RANK_WEIGHT * rank_value + (1 - RANK_WEIGHT) * share
+ 
+ 
+-def _margin_table():
+-    """weights/margin_table.json (experiments/2026-11-24-margin-calibration/table.py): its rows, its contact cuts and
+-    the gap counted as out of reach (K), read once at import: the compiled search takes the rows as a constant, so a
+-    new table means a new process."""
++def _margin_tables():
++    """weights/margin_table.json (rows by contact) and margin_table_phase.json (no contact: row 0; in contact, a row
++    per phase), built by experiments/2026-11-24-margin-calibration/table.py, read once at import, their rows stacked
++    (MARGIN_ROWS: where each starts): the compiled search takes them as a constant, so a new table means a new
++    process. Also the contact cuts, the phase cuts and the gap counted as out of reach (K)."""
+     import json
+     from pathlib import Path
+-    t = json.loads((Path(__file__).parent / "weights" / "margin_table.json").read_text())
+-    return np.ascontiguousarray(t["margin"], np.float64), tuple(t["cuts"]), int(t["K"])
++    here = Path(__file__).parent / "weights"
++    c = json.loads((here / "margin_table.json").read_text())
++    p = json.loads((here / "margin_table_phase.json").read_text())
++    rows = np.ascontiguousarray(c["margin"] + p["margin"], np.float64)
++    return rows, {"contact": 0, "phase": len(c["margin"])}, tuple(c["cuts"]), tuple(p["phases"]), int(c["K"])
+ 
+ 
+-MARGIN_TABLE, MARGIN_CUTS, MARGIN_FAR = _margin_table()
++MARGIN_TABLE, MARGIN_ROWS, MARGIN_CUTS, MARGIN_PHASES, MARGIN_FAR = _margin_tables()
+ 
+ 
+ @njit
+diff --git a/agents/mcts/weights/margin_table_phase.json b/agents/mcts/weights/margin_table_phase.json
+new file mode 100644
+index 0000000..02b5173
+--- /dev/null
++++ b/agents/mcts/weights/margin_table_phase.json
+@@ -0,0 +1,115 @@
++{
++ "by": "no contact (share below cuts[0]): row 0; else the turn, cut at phases",
++ "cuts": [
++  0.18
++ ],
++ "phases": [
++  120,
++  240
++ ],
++ "K": 24,
++ "cap": 20,
++ "margin": [
++  [
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0,
++   0.0
++  ],
++  [
++   0.0,
++   0.061,
++   0.09,
++   0.09,
++   0.259,
++   0.378,
++   0.634,
++   1.031,
++   1.043,
++   1.313,
++   1.411,
++   1.903,
++   2.272,
++   2.388,
++   2.388,
++   2.454,
++   2.962,
++   3.033,
++   3.061,
++   3.298,
++   3.298
++  ],
++  [
++   0.0,
++   0.294,
++   0.763,
++   0.914,
++   0.943,
++   1.087,
++   1.157,
++   1.466,
++   2.16,
++   2.643,
++   3.125,
++   3.601,
++   4.126,
++   4.349,
++   5.242,
++   6.366,
++   7.247,
++   8.023,
++   9.328,
++   10.654,
++   10.853
++  ],
++  [
++   0.0,
++   1.229,
++   2.162,
++   2.211,
++   2.598,
++   2.743,
++   2.743,
++   2.743,
++   3.146,
++   4.516,
++   5.761,
++   6.684,
++   8.044,
++   8.81,
++   9.336,
++   9.654,
++   10.954,
++   10.954,
++   11.462,
++   14.275,
++   16.162
++  ]
++ ],
++ "positions": 627,
++ "games": 52,
++ "base": null,
++ "parts": [
++  "/home/tiago/lab-iacd-data/margincal/s2/search2_part_0.npz",
++  "/home/tiago/lab-iacd-data/margincal/s2/search2_part_1.npz",
++  "/home/tiago/lab-iacd-data/margincal/s2/search2_part_2.npz",
++  "/home/tiago/lab-iacd-data/margincal/s2/search2_part_3.npz"
++ ]
++}
+\ No newline at end of file
+diff --git a/experiments/2026-11-24-margin-calibration/table.py b/experiments/2026-11-24-margin-calibration/table.py
+index 5d18156..f62a9b6 100644
+--- a/experiments/2026-11-24-margin-calibration/table.py
++++ b/experiments/2026-11-24-margin-calibration/table.py
+@@ -4,7 +4,8 @@ depth 0..DEPTH_MARGIN_CAP, the margin in steps that makes the search's own lines
+ real game gave (measure.py, MARGIN_OURS=search). Grouping by contact predicted held-out games' cells better than one
+ margin for all, and grouping by the turn worse (README). Where little of our land is in reach (row 0) the measured
+ "margin" is 13-20 steps: an overcount no opponent can be causing, which a margin can only absorb by handing them
+-cells far from them; that row is 0 (ZERO).
++cells far from them; that row is 0 (ZERO). --by phase instead: no margin without contact, and with it a row per
++game phase (the turn at the root, cut at PHASES), so the opening takes its own (24 Nov, Tiago).
+ 
+ A first table is that margin. A later one is measured with the margin seat (MARGIN_SEAT=margin), its table in place:
+ the margin its own lines need is then the next table (what is left over is that minus --base), and where no
+@@ -19,6 +20,7 @@ import numpy as np
+ 
+ CUTS = (0.18, 0.97)        # the measured 627 positions' terciles of the contact share
+ ZERO = (0,)
++PHASES = (120, 240)
+ 
+ 
+ def margins(real, sim, K, idx, d):
+@@ -80,14 +82,23 @@ def main():
+     ap.add_argument("out")
+     ap.add_argument("parts", nargs="+")
+     ap.add_argument("--base")
++    ap.add_argument("--by", choices=("contact", "phase"), default="contact")
+     a = ap.parse_args()
+     parts = [np.load(p) for p in a.parts]
+     cat = lambda k: np.concatenate([p[k] for p in parts])
+     K, D = int(parts[0]["K"]), int(parts[0]["D"])
+     base = json.load(open(a.base))["margin"] if a.base else None
+     real = cat("real").astype(float)
+-    table = build(real, cat("sim"), reachable(real[:, 0], K), K, D, base, CUTS, ZERO)
+-    json.dump(dict(by="contact share (table.reachable)", cuts=list(CUTS), K=K, cap=D, margin=np.round(table, 3).tolist(),
++    share = reachable(real[:, 0], K)
++    if a.by == "contact":
++        table = build(real, cat("sim"), share, K, D, base, CUTS, ZERO)
++        head = dict(by="contact share (table.reachable)", cuts=list(CUTS))
++    else:
++        key = np.where(share < CUTS[0], 0, 1 + np.digitize(cat("turn"), PHASES))
++        table = build(real, cat("sim"), key, K, D, base, (0.5, 1.5, 2.5), ZERO)
++        head = dict(by="no contact (share below cuts[0]): row 0; else the turn, cut at phases", cuts=[CUTS[0]],
++                    phases=list(PHASES))
++    json.dump(dict(**head, K=K, cap=D, margin=np.round(table, 3).tolist(),
+                    positions=int(len(cat("turn"))), games=int(len(np.unique(cat("game")))),
+                    base=a.base, parts=a.parts), open(a.out, "w"), indent=1)
+     for b, row in enumerate(table):
+diff --git a/tests/test_mcts_margin_leaf.py b/tests/test_mcts_margin_leaf.py
+index 204b1f6..31910a5 100644
+--- a/tests/test_mcts_margin_leaf.py
++++ b/tests/test_mcts_margin_leaf.py
+@@ -173,7 +173,7 @@ def test_the_margin_seat_searches_with_the_row_of_its_contact_unless_given_a_slo
+     monkeypatch.delenv("LEAF_MARGIN_STEPS", raising=False)
+     monkeypatch.delenv("LEAF_MARGIN_SLOPE", raising=False)
+     lo, hi = MARGIN_CUTS
+-    got = [margin.leaf_code(x) for x in (0.0, lo - 0.01, lo, hi - 0.01, hi, 1.0)]
++    got = [margin.leaf_code(x) for x in (0.0, lo - 0.01, lo, hi - 0.01, hi, 1.0)]          # the contact rows: 0-2
+     assert got == [LEAF_TABLE_MARGIN + b for b in (0, 0, 1, 1, 2, 2)]
+     monkeypatch.setenv("LEAF_MARGIN_SLOPE", "0.3")
+     assert margin.leaf_code(0.5) == LEAF_DEPTH_MARGIN + 30
+@@ -215,12 +215,27 @@ def test_the_table_margin_is_its_bands_value_at_the_depth_its_fraction_drawn():
+ 
+ 
+ def test_the_shipped_table_has_a_row_per_contact_from_zero_never_falling_and_none_without_contact():
+-    from agents.mcts.optimized import MARGIN_TABLE
++    from agents.mcts.optimized import MARGIN_ROWS, MARGIN_TABLE
+     from agents.mcts.standard import DEPTH_MARGIN_CAP
+-    assert MARGIN_TABLE.shape == (3, DEPTH_MARGIN_CAP + 1)
++    assert MARGIN_TABLE.shape == (7, DEPTH_MARGIN_CAP + 1) and MARGIN_ROWS == {"contact": 0, "phase": 3}
+     assert np.all(MARGIN_TABLE[:, 0] == 0) and np.all(np.diff(MARGIN_TABLE, axis=1) >= 0)
+     assert np.all(MARGIN_TABLE[0] == 0)                     # little of our land within reach: no margin
+     assert 0 < MARGIN_TABLE[1, 10] < 6 and 0 < MARGIN_TABLE[2, 10] < 6
++    assert np.all(MARGIN_TABLE[3] == 0)                     # the phase table: no contact, no margin either
++    assert MARGIN_TABLE[4, 10] < MARGIN_TABLE[5, 10] < MARGIN_TABLE[6, 10]      # in contact: the later, the more
++    assert MARGIN_TABLE[4, 10] < MARGIN_TABLE[1, 10]        # the opening's own is below the pooled contact row
++
++
++def test_the_phase_seat_takes_no_margin_without_contact_and_its_phases_row_with_it(monkeypatch):
++    from agents.mcts import margin
++    from agents.mcts.optimized import MARGIN_CUTS, MARGIN_ROWS
++    from agents.mcts.standard import LEAF_TABLE_MARGIN
++    monkeypatch.delenv("LEAF_MARGIN_STEPS", raising=False)
++    monkeypatch.delenv("LEAF_MARGIN_SLOPE", raising=False)
++    row = LEAF_TABLE_MARGIN + MARGIN_ROWS["phase"]
++    low = MARGIN_CUTS[0] - 0.01
++    assert [margin.phase_code(low, t) for t in (10, 150, 300)] == [row] * 3
++    assert [margin.phase_code(0.9, t) for t in (0, 119, 120, 239, 240, 900)] == [row + b for b in (1, 1, 2, 2, 3, 3)]
+ 
+ 
+ def test_a_table_margin_search_takes_cells_from_us():
+-- 
+2.53.0
+

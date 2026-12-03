@@ -1,0 +1,22 @@
+mm_brs_chambers 28 seals: turns before, median territory, median of territory / fair share
+  -100    1940   1.02
+  -75     1486   0.78
+  -50     1409   0.75
+  -40     1185   0.65
+  -30     1216   0.66
+  -20     1162   0.63
+  -10     1011   0.54
+  -5      1037   0.56
+  -1      1000   0.54
+  -0       931   0.53
+mm_brs_fast 26 seals: turns before, median territory, median of territory / fair share
+  -100    1536   0.83
+  -75     1576   0.87
+  -50     1480   0.82
+  -40     1508   0.83
+  -30     1506   0.84
+  -20     1480   0.84
+  -10     1465   0.84
+  -5      1457   0.84
+  -1      1452   0.84
+  -0      1412   0.83

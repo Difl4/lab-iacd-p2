@@ -46,6 +46,9 @@ porquê (`2026-11-10-leaf-value`).
 | [`2026-11-17-tournaments`](2026-11-17-tournaments) | os torneios da equipa docente de 16 e 17 de novembro | terminada | 1.º de 15 (lugar médio 3,75) e 8.º de 14 (6,75); nas 8 partidas fomos nós que nos isolámos, cedo (turnos 251–497) |
 | [`2026-11-23-mm-deaths`](2026-11-23-mm-deaths) | como acabam os minimax: fechados, choques de cabeças, enchimento? | terminada | 96–100% acabam fechados numa região; 60–68% fecham-se com a própria jogada (turno ~340, região ~1 100, quase sempre do lado mais pequeno); choques de cabeças e enchimento quase não pesam |
 | [`2026-11-23-mm-vs-mcts-1s`](2026-11-23-mm-vs-mcts-1s) | `mm_table`, `mm_brs`, `mm_paranoid_all` e `mm_maxn` contra o MCTS submetido, em 128² a 1 s | a correr (de noite, um jogo de cada vez) | — |
+| [`2026-12-02-mm-chambers`](2026-12-02-mm-chambers) | a árvore de câmaras com battlefront nas folhas do `mm_brs_fast`? | terminada | −0,42 [−1,35; +0,65] a 0,25 s (12 jogos); +0,28 [−0,00; +0,56] à profundidade 1: custa ~4× o território |
+| [`2026-12-02-mm-fair`](2026-12-02-mm-fair) | um bónus à fronteira enquanto estamos abaixo da parte justa? | terminada | +0,35 [−0,35; +1,02] a 0,25 s (12 jogos); à profundidade 1, empate: +0,10 [−0,11; +0,32] (200 jogos); não atrasa os fechos |
+| [`2026-12-02-mm-fair-vs-mcts`](2026-12-02-mm-fair-vs-mcts) | o `mm_brs_fair` contra o agente submetido, 8 de cada, 16 riders a 1,5 s? | terminada | rank médio 9,84 contra 7,16 do submetido: −2,69 [−3,88; −1,31], atrás nos 4 jogos |
 
 ## O que está a correr (nos dois PCs, sozinho)
 

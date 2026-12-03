@@ -1,0 +1,14 @@
+
+mm_brs_chambers: 48 riders, {'sealed by own': 32, 'sealed by outsider': 3, 'sealed by team': 13}
+  seal: turn 288, region (median) 1009, (mean) 1305, under 500 cells 12%
+  own seals: turn 266, region 906, an open move existed 88%, its region 10406
+
+mm_brs_fast: 48 riders, {'sealed by own': 30, 'sealed by team': 10, 'sealed by outsider': 7, 'crash': 1}
+  seal: turn 326, region (median) 1252, (mean) 1509, under 500 cells 21%
+  own seals: turn 305, region 1270, an open move existed 87%, its region 3105
+
+turns 0-150: 60 positions, depth in 0.25 s: chambers 1.30, fast 2.00; another move at depth 1 30%, at depth 2 23%
+
+turns 150-300: 62 positions, depth in 0.25 s: chambers 1.37, fast 2.00; another move at depth 1 21%, at depth 2 11%
+
+turns 300-2000: 39 positions, depth in 0.25 s: chambers 1.85, fast 2.21; another move at depth 1 31%, at depth 2 26%

@@ -1,0 +1,14 @@
+
+mm_brs_chambers: 28 own seals with an open move
+  evaluation higher for: sealing 25, open 3, equal 0; gap median +576
+  the search at 1 / 2 rounds seals: 28 / 27
+  by evaluation side, seals at 1 / 2 rounds: sealing higher 25/24 of 25; open higher 3/3 of 3
+  room sealed (median) 904, our share if open 75, share > room in 3; opponents gain by our sealing +38
+  room / fair share: median 0.51; below 1: 24, below 0.75: 21, below 0.5: 13
+
+mm_brs_fast: 26 own seals with an open move
+  evaluation higher for: sealing 24, open 2, equal 0; gap median +1146
+  the search at 1 / 2 rounds seals: 25 / 26
+  by evaluation side, seals at 1 / 2 rounds: sealing higher 24/24 of 24; open higher 1/2 of 2
+  room sealed (median) 1331, our share if open 100, share > room in 0; opponents gain by our sealing +144
+  room / fair share: median 0.77; below 1: 17, below 0.75: 13, below 0.5: 9

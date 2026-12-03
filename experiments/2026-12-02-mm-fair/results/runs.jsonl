@@ -1,0 +1,5 @@
+{"w": 1.0, "depth": 1, "seconds": null, "games": 60, "first_seed": 6300000, "fair": 4.46, "fast": 4.54, "difference": 0.08, "ci": [-0.31, 0.48], "ahead": 26, "behind": 32, "incidents": 0, "slowest": null}
+{"w": 4.0, "depth": 1, "seconds": null, "games": 60, "first_seed": 6300000, "fair": 4.49, "fast": 4.51, "difference": 0.02, "ci": [-0.43, 0.47], "ahead": 29, "behind": 26, "incidents": 0, "slowest": null}
+{"w": 16.0, "depth": 1, "seconds": null, "games": 60, "first_seed": 6300000, "fair": 4.85, "fast": 4.15, "difference": -0.7, "ci": [-1.14, -0.27], "ahead": 17, "behind": 39, "incidents": 0, "slowest": null}
+{"w": 2.0, "depth": 1, "seconds": null, "games": 200, "first_seed": 6350000, "fair": 4.45, "fast": 4.55, "difference": 0.1, "ci": [-0.11, 0.32], "ahead": 104, "behind": 79, "incidents": 0, "slowest": null}
+{"w": 2.0, "depth": null, "seconds": 0.25, "games": 12, "first_seed": 6400000, "fair": 4.32, "fast": 4.68, "difference": 0.35, "ci": [-0.35, 1.02], "ahead": 7, "behind": 4, "incidents": 0, "slowest": 0.31}

@@ -30,7 +30,7 @@ from tron.optimized.fill import nb_fill_move, nb_isolated
 from tron.optimized.rules import nb_step_undoable, nb_undo_step
 from tron.standard.rules import UNDO_COLUMNS
 
-MAX_RIDERS = 8                 # the tournament's riders: us and up to 7 opponents
+MAX_RIDERS = 17                # the most riders a game has here: us and up to 16 opponents
 WIDTH = 3 * (MAX_RIDERS - 1)   # branches of an opponent node: three moves for each opponent
 NODES = 1 << 17                # remembered nodes per move of the game; past that, deeper nodes are not remembered
 WIN = float(base.WIN)

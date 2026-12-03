@@ -44,18 +44,21 @@ porquê (`2026-11-10-leaf-value`).
 | [`2026-11-17-mm-opponent-table`](2026-11-17-mm-opponent-table) | a tabela dos adversários também melhora os minimax? | terminada | não: `mm_table` contra `mm_ordering` +0,19 [−0,39; +0,80] (127 partidas a 0,25 s); o `mm_brs_table` chega 1,6 rondas mais fundo mas fica atrás do `mm_brs` (−0,57 [−1,11; −0,03]) |
 | [`2026-11-17-kept-space`](2026-11-17-kept-space) | porque guardamos só metade do território do turno 200, e a folha `life`, adversários hostis ou um rollout curto corrigem-no? | parada por futilidade às 127 de 200 partidas | guardamos 0,56 do território do turno 200 (a 1.ª equipa: 0,93); nenhuma variante passa: folha `life` +0,13 [−0,70; +0,93] (guarda 0,63 contra 0,53, mas isola-se mais cedo), hostil −0,50 [−1,33; +0,30], rollout −1,59 [−2,31; −0,89], tudo junto −1,14 [−1,96; −0,30]; falta o root cut sozinho |
 | [`2026-11-17-tournaments`](2026-11-17-tournaments) | os torneios da equipa docente de 16 e 17 de novembro | terminada | 1.º de 15 (lugar médio 3,75) e 8.º de 14 (6,75); nas 8 partidas fomos nós que nos isolámos, cedo (turnos 251–497) |
+| [`2026-11-17-student`](2026-11-17-student) | uma rede treinada no que acontece nas partidas avalia melhor as folhas da procura do que o território? | parada | não: todas as versões ficaram atrás do MCTS de main em partidas; o código fica no repositório, desligado |
+| [`2026-11-20-root-prior`](2026-11-20-root-prior) | a MLP foveada na raiz dá palpites melhores à procura, e como usar os 8 núcleos? | terminada | é o agente submetido, `agents/mcts/sharp.py`: a MLP na raiz (k 1,5 → 0,5) e uma árvore partilhada pelos 8 núcleos |
 | [`2026-11-23-mm-deaths`](2026-11-23-mm-deaths) | como acabam os minimax: fechados, choques de cabeças, enchimento? | terminada | 96–100% acabam fechados numa região; 60–68% fecham-se com a própria jogada (turno ~340, região ~1 100, quase sempre do lado mais pequeno); choques de cabeças e enchimento quase não pesam |
 | [`2026-11-23-mm-vs-mcts-1s`](2026-11-23-mm-vs-mcts-1s) | `mm_table`, `mm_brs`, `mm_paranoid_all` e `mm_maxn` contra o MCTS submetido, em 128² a 1 s | a correr (de noite, um jogo de cada vez) | — |
+| [`2026-12-01-realistic-field`](2026-12-01-realistic-field) | um campo onde as 15 outras equipas são imitadas a partir das transcrições: o nosso agente fica onde fica no torneio? | terminada | campos com cópias nossas enganavam (o mesmo agente 6,96 numa ronda e 8,81 na seguinte); o campo final é usado nos testes de 1–3 dez., mas é mais fácil do que o torneio (5,79 ± 0,56 contra 6,8–7,0) |
+| [`2026-12-01-exploit`](2026-12-01-exploit) | reconhecer durante o jogo quem joga como o `voronoi_greedy` (e as outras equipas, com clones) e contar com isso na procura? | retirado | prevê bem (+0,156 de log-verosimilhança por jogada sobre a tabela), mas joga pior: +0,92 ± 1,22 lugares (58 pares); no torneio de 2 dez. excedeu o tempo 32 vezes |
+| [`2026-12-02-field-reverification`](2026-12-02-field-reverification) | o peso do lugar 0,75, a MLP ensinada nos erros e a folha `life`, medidos de novo no campo realista | paradas | nenhuma ganha ao `sharp`: +0,59 ± 1,66 (41 pares), −0,33 ± 1,21 (68), +0,97 ± 2,43 (18) |
+| [`2026-12-02-cell-weights`](2026-12-02-cell-weights) | aprender por jogo quanto vale cada célula na folha (células disputadas, distância) | parada | 79 pares sem efeito detetável (teste de declive p = 0,853); os pesos ficaram no ponto de partida |
 | [`2026-12-02-mm-chambers`](2026-12-02-mm-chambers) | a árvore de câmaras com battlefront nas folhas do `mm_brs_fast`? | terminada | −0,42 [−1,35; +0,65] a 0,25 s (12 jogos); +0,28 [−0,00; +0,56] à profundidade 1: custa ~4× o território |
 | [`2026-12-02-mm-fair`](2026-12-02-mm-fair) | um bónus à fronteira enquanto estamos abaixo da parte justa? | terminada | +0,35 [−0,35; +1,02] a 0,25 s (12 jogos); à profundidade 1, empate: +0,10 [−0,11; +0,32] (200 jogos); não atrasa os fechos |
 | [`2026-12-02-mm-fair-vs-mcts`](2026-12-02-mm-fair-vs-mcts) | o `mm_brs_fair` contra o agente submetido, 8 de cada, 16 riders a 1,5 s? | terminada | rank médio 9,84 contra 7,16 do submetido: −2,69 [−3,88; −1,31], atrás nos 4 jogos |
 
-## O que está a correr (nos dois PCs, sozinho)
+## O que está a correr
 
-1. 150 + até 200 partidas de treino jogadas com o valor aprendido (tampões locais) nas folhas.
-2. Duas redes de jogadas treinadas nelas: só essas partidas, e essas + as gerações 1 e 2.
-3. Partidas emparelhadas: `net1` + território (o agente de hoje) contra `net1` + valor aprendido contra as redes novas
-   + valor aprendido. Responde se uma rede treinada para o seu valor das folhas melhora o agente.
+Nada (3 dez.). A última corrida, a evolução dos pesos das células (`2026-12-02-cell-weights`), parou a 3 dez.
 
 ## Perguntas em aberto (onde dá jeito ajuda)
 

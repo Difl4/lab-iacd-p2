@@ -90,7 +90,7 @@ lugares com 50 pares, ±1,0 com 100, e ~370 pares para ±0,5.
 Os resultados das variantes medidas neste campo estão nas experiências seguintes:
 [`2026-12-01-exploit`](../2026-12-01-exploit) (prever cada equipa e usá-lo na procura) e
 [`2026-12-02-field-reverification`](../2026-12-02-field-reverification) (o peso do lugar, a MLP ensinada nos erros, a
-folha `life`, e a evolução dos pesos das células).
+folha `life`) e [`2026-12-02-cell-weights`](../2026-12-02-cell-weights) (a evolução dos pesos das células).
 
 ## Limites
 

@@ -294,7 +294,7 @@ si (os mesmos adversários para as duas variantes), mas contra adversários mais
 resultado é a diferença de lugar por semente. O desvio-padrão dessa diferença é ~4,9 lugares: ±1,4 com 50 pares,
 ±1,0 com 100, ~370 pares para ±0,5.</p>""")
     meta = ("1–3 de dezembro de 2026 · transcrições oficiais de 21 Nov a 1 Dez · "
-            "o que foi medido neste campo: <code>2026-12-01-exploit</code>, <code>2026-12-02-field-reverification</code>")
+            "o que foi medido neste campo: <code>2026-12-01-exploit</code>, <code>2026-12-02-field-reverification</code>, <code>2026-12-02-cell-weights</code>")
     extra = ("<style>.wide{overflow-x:auto}.heat{border-collapse:collapse;font-size:11px}.heat td,.heat th{padding:2px 4px;"
              "text-align:right;border:1px solid var(--bg)}.heat td.na{background:var(--free)}.chart{max-width:100%;height:auto;"
              "margin:8px 0}.chart text:not([fill]){fill:var(--fg)}.legend{columns:3;font-size:12px;padding-left:18px}</style>")

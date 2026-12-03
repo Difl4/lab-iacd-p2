@@ -101,6 +101,63 @@ def nb_territory(board, heads, alive):
 
 
 @njit
+def nb_territory_front(board, heads, alive, me):
+    n = board.shape[0]
+    R = alive.shape[0]
+    # nb_territory, plus the front: a cell taken from the queue has its owner for good, so each pair of adjacent
+    # cells is seen once, from the farther one or, at the same distance, from ours.
+    front = 0
+    dist = np.empty((n, n), np.int16)           # -2 a wall, -1 not reached yet: one read per neighbour
+    for r in range(n):
+        for c in range(n):
+            dist[r, c] = -2 if board[r, c] else -1
+    owner = np.empty((n, n), np.int8)
+    qr = np.empty(n * n + R, np.int16)
+    qc = np.empty(n * n + R, np.int16)
+    counts = np.zeros(R, np.int32)
+    tail = 0
+    for i in range(R):
+        if alive[i]:
+            r, c = heads[i, 0], heads[i, 1]
+            if dist[r, c] != 0:                  # a head is a wall on the board
+                dist[r, c] = 0
+                owner[r, c] = i
+            else:                                # two heads on one cell
+                owner[r, c] = -2
+            qr[tail] = r
+            qc[tail] = c
+            tail += 1
+    head = 0
+    while head < tail:
+        r, c = np.int64(qr[head]), np.int64(qc[head])
+        head += 1
+        d = dist[r, c] + 1
+        o = owner[r, c]
+        for k in range(4):
+            nr, nc = _neighbour(r, c, k, n)
+            x = dist[nr, nc]
+            if x == -1:
+                dist[nr, nc] = d
+                owner[nr, nc] = o
+                if o >= 0:                       # counted as reached; a later tie at the same distance uncounts it
+                    counts[o] += 1
+                qr[tail] = nr
+                qc[tail] = nc
+                tail += 1
+            elif x == d and owner[nr, nc] != o:
+                if owner[nr, nc] >= 0:
+                    counts[owner[nr, nc]] -= 1
+                owner[nr, nc] = -2
+            elif x > 0 and d > 1:
+                if x == d - 1:
+                    if o == me and owner[nr, nc] != me:
+                        front += 1
+                elif x == d - 2 and (o == me) != (owner[nr, nc] == me):
+                    front += 1
+    return counts, front
+
+
+@njit
 def nb_window_into(board, r, c, heading, out):
     """`nb_window` writing into a preallocated k x k array (the batched observations use this)."""
     n = board.shape[0]

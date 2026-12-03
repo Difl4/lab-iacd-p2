@@ -24,12 +24,14 @@ except ImportError:
 
 IMPLS = {"standard": {"step": s_rules.step, "step_undoable": s_rules.step_undoable, "undo_step": s_rules.undo_step,
                       "ranks": s_rules.ranks, "space": s_feat.space,
-                      "territory": s_feat.territory, "window": s_feat.window,
+                      "territory": s_feat.territory, "territory_front": s_feat.territory_front,
+                      "window": s_feat.window,
                       "next_cells": s_feat.next_cells, "move_features": s_feat.move_features}}
 if HAVE_NUMBA:
     IMPLS["optimized"] = {"step": o_rules.nb_step, "step_undoable": o_rules.nb_step_undoable,
                           "undo_step": o_rules.nb_undo_step, "ranks": o_rules.nb_ranks, "space": o_feat.nb_space,
-                          "territory": o_feat.nb_territory, "window": o_feat.nb_window,
+                          "territory": o_feat.nb_territory,
+                          "territory_front": o_feat.nb_territory_front, "window": o_feat.nb_window,
                           "next_cells": o_feat.nb_next_cells, "move_features": o_feat.nb_move_features}
 
 
@@ -193,6 +195,24 @@ class FeaturesAgree(unittest.TestCase):
             for impl, res in results.items():
                 for name, a, b in zip(("space", "territory", "window", "next_cells", "move_features"), first, res):
                     np.testing.assert_array_equal(a, b, err_msg=f"trial {trial}: {impl} {name}")
+
+    def test_territory_front(self):
+        rng = np.random.default_rng(12)
+        for trial in range(150):
+            n = int(rng.choice([5, 8, 13, 16]))
+            board = random_board(rng, n, rng.choice([0.0, 0.2, 0.4]))
+            heads, _, alive = random_riders(rng, board, int(rng.integers(1, 6)))
+            expected = IMPLS["standard"]["territory_front"](board, heads, alive, 0)
+            for impl, f in IMPLS.items():
+                counts, front = f["territory_front"](board, heads, alive, 0)
+                np.testing.assert_array_equal(counts, f["territory"](board, heads, alive))
+                self.assertEqual(front, expected[1], f"trial {trial}: {impl}")
+        board = np.ones((7, 7), np.uint8)
+        board[1] = 0
+        board[1, 0] = board[1, 4] = 1                 # rider 0 owns 1 and 6: 1 meets the tie (2), 6 meets rider 1's 5
+        for impl, f in IMPLS.items():
+            heads = np.array([[1, 0], [1, 4]], np.int32)
+            self.assertEqual(f["territory_front"](board, heads, np.ones(2, np.bool_), 0)[1], 2, impl)
 
     def test_space_wraps_around_the_edges(self):
         for impl, f in IMPLS.items():

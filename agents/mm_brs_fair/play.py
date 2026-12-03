@@ -1,0 +1,10 @@
+"""Tournament entry point for mm_brs_fair (search.py compiles at import)."""
+
+from tron.encoding import from_protocol, move_name
+
+from .search import policy
+
+
+def play(board, position, opponent_heads):
+    b, heads, heading, alive = from_protocol(board, position, opponent_heads)
+    return move_name(int(policy(b, heads, heading, alive, 0, 0.0)))

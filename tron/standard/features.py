@@ -63,6 +63,40 @@ def territory(board, heads, alive):
     return counts
 
 
+def territory_front(board, heads, alive, me):
+    """(`territory`, the length of our front: pairs of adjacent cells, ours and a reached free one that is not)."""
+    n = board.shape[0]
+    dist = np.full(board.shape, -1, dtype=np.int32)
+    owner = np.full(board.shape, -1, dtype=np.int32)
+    queue = deque()
+    for i in range(len(alive)):
+        if alive[i]:
+            r, c = heads[i]
+            owner[r, c] = i if dist[r, c] == -1 else -2
+            dist[r, c] = 0
+            queue.append((r, c))
+    while queue:
+        r, c = queue.popleft()
+        for nr, nc in _neighbours(r, c, n):
+            if board[nr, nc]:
+                continue
+            if dist[nr, nc] == -1:
+                dist[nr, nc] = dist[r, c] + 1
+                owner[nr, nc] = owner[r, c]
+                queue.append((nr, nc))
+            elif dist[nr, nc] == dist[r, c] + 1 and owner[nr, nc] != owner[r, c]:
+                owner[nr, nc] = -2
+    counts = np.zeros(len(alive), dtype=np.int32)
+    front = 0
+    for r in range(n):
+        for c in range(n):
+            if dist[r, c] > 0 and owner[r, c] >= 0:
+                counts[owner[r, c]] += 1
+                if owner[r, c] == me:
+                    front += sum(dist[a, b] > 0 and owner[a, b] != me for a, b in _neighbours(r, c, n))
+    return counts, int(front)
+
+
 def window(board, r, c, heading, k):
     """The k x k cells around (r, c), rotated so `heading` points up (row 0 is straight ahead).
 

@@ -1,4 +1,4 @@
-"""Tournament entry point for mm_brs_fast (search.py compiles at import)."""
+"""Tournament entry point for mm_brs_chambers (search.py compiles at import)."""
 
 from tron.encoding import from_protocol, move_name
 

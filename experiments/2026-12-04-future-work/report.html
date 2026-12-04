@@ -64,7 +64,7 @@ nav.side input[type=checkbox] { width:auto; margin:0 6px 0 2px; padding:0; verti
 <ol type="1">
 <li><strong>Uma medida por resultado.</strong> Repor uma partida real (nossa no campo, ou uma transcrição oficial) até uma decisão nossa, forçar cada uma das três jogadas e deixar todos os riders jogarem até o nosso ficar isolado ou morrer, com duas sementes por jogada. A jogada boa é a que faz o rider durar mais, contra os riders que enfrentamos de facto. <strong>Porta:</strong> os resultados têm de ordenar os agentes como o campo os ordenou (submetido, 20 sementes, MLP ensinada, rw75).</li>
 <li><strong>Rótulos à profundidade de jogo.</strong> Rotular as posições com a procura do agente submetido tal como joga no torneio (1,5 s em 8 núcleos), não com a de 800 iterações. Primeiro 10 partidas. <strong>Porta:</strong> duas sementes da procura concordam em ≥ 95% das decisões não empatadas.</li>
-<li><strong>Re-rotular as ~565 mil decisões pouco claras, treinar de novo, e partidas no campo.</strong></li>
+<li><strong>Re-rotular as decisões pouco claras (843 mil nas 340 partidas de treino), treinar de novo, e partidas no campo.</strong></li>
 <li><strong>Um corretor</strong> treinado onde o resultado e a procura discordam, só se o passo 1 os encontrar com frequência.</li>
 </ol>
 <h3 id="onde-ficou-o-passo-1">Onde ficou o passo 1</h3>
@@ -72,7 +72,7 @@ nav.side input[type=checkbox] { width:auto; margin:0 6px 0 2px; padding:0; verti
 <ul>
 <li>Em cerca de 1 decisão em 5, uma jogada é claramente pior do que outra: o método distingue jogadas.</li>
 <li>Um ramo varia 244–397 turnos entre sementes, por isso cada jogada precisa de várias.</li>
-<li>Nas partidas do campo, repetir a jogada realmente feita dá ~250 turnos a menos do que a partida real deu. Testámos se vem de os riders começarem cada ramo quase sem memória da partida: <em>resultado abaixo quando chegar</em>.</li>
+<li>Nas partidas do campo, repetir a jogada realmente feita dá ~250 turnos a menos do que a partida real deu. Testámos se vem de os riders começarem cada ramo quase sem memória da partida; esse teste ainda corria a 4 Dez.</li>
 </ul>
 <h3 id="custo">Custo</h3>
 <p>~4 000 horas-núcleo no total: 5–6 dias dos nossos dois PCs sem parar. Alugar CPU (algumas centenas de vCPU) passaria a computação para horas, mas as portas são sequenciais e a primeira (a medida por resultado) tem de passar antes.</p>

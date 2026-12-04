@@ -36,7 +36,7 @@ Cada passo só avança se o anterior passar a sua porta.
 2. **Rótulos à profundidade de jogo.** Rotular as posições com a procura do agente submetido tal como joga no
    torneio (1,5 s em 8 núcleos), não com a de 800 iterações. Primeiro 10 partidas.
    **Porta:** duas sementes da procura concordam em ≥ 95% das decisões não empatadas.
-3. **Re-rotular as ~565 mil decisões pouco claras, treinar de novo, e partidas no campo.**
+3. **Re-rotular as decisões pouco claras (843 mil nas 340 partidas de treino), treinar de novo, e partidas no campo.**
 4. **Um corretor** treinado onde o resultado e a procura discordam, só se o passo 1 os encontrar com frequência.
 
 ### Onde ficou o passo 1
@@ -46,7 +46,7 @@ Cada passo só avança se o anterior passar a sua porta.
 - Em cerca de 1 decisão em 5, uma jogada é claramente pior do que outra: o método distingue jogadas.
 - Um ramo varia 244–397 turnos entre sementes, por isso cada jogada precisa de várias.
 - Nas partidas do campo, repetir a jogada realmente feita dá ~250 turnos a menos do que a partida real deu. Testámos
-  se vem de os riders começarem cada ramo quase sem memória da partida: _resultado abaixo quando chegar_.
+  se vem de os riders começarem cada ramo quase sem memória da partida; esse teste ainda corria a 4 Dez.
 
 ### Custo
 

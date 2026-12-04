@@ -87,7 +87,7 @@ ler de seguida.**
 ## O que está a correr
 
 A versão reduzida do plano de dados (`2026-12-04-future-work`, plano 1): rótulos da procura submetida, à
-profundidade do torneio, para 1 em cada 10 decisões pouco claras das 340 partidas de treino, e 20 sementes novas
+profundidade do torneio, para metade das decisões pouco claras das 340 partidas de treino (~420 mil), e 20 sementes novas
 treinadas com eles. Entra no agente só se ganhar às 20 sementes atuais no campo realista.
 
 ## Perguntas em aberto (onde dá jeito ajuda)

@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="generator" content="experiments/build_pages.py">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Manter a fronteira até à parte justa</title>
+<style>
+:root { --fg:#1d2433; --muted:#5b6578; --line:#dfe3ea; --bg:#ffffff; --side:#f5f7fa; --accent:#2c5fb3; }
+* { box-sizing: border-box; }
+body { margin:0; font:16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--fg); background:var(--bg); }
+main { max-width: 980px; margin: 0 auto; padding: 24px 32px 80px; }
+h1 { font-size: 1.7em; margin: 1.2em 0 .4em; } h2 { font-size: 1.3em; margin-top: 1.6em; }
+h3 { font-size: 1.1em; } a { color: var(--accent); }
+code { background:#f0f2f6; padding:.05em .3em; border-radius:4px; font-size:.92em; }
+pre { background:#f0f2f6; padding:12px; overflow:auto; border-radius:6px; } pre code { background:none; padding:0; }
+table { border-collapse: collapse; margin: 1em 0; font-size: .92em; display:block; overflow-x:auto; }
+th, td { border:1px solid var(--line); padding:5px 9px; text-align:left; vertical-align:top; }
+th { background: var(--side); }
+img { max-width: 100%; }
+.experiment { border-top: 3px solid var(--line); margin-top: 3em; padding-top: .5em; }
+.folder { color: var(--muted); font-family: ui-monospace, monospace; font-size: .85em; }
+details.report { margin: 1.5em 0; border:1px solid var(--line); border-radius:8px; }
+details.report > summary { cursor:pointer; padding:10px 14px; font-weight:600; background:var(--side); border-radius:8px; }
+details.report iframe { width:100%; height:85vh; border:0; border-top:1px solid var(--line); }
+.layout { display:flex; }
+nav.side { position:sticky; top:0; height:100vh; overflow:auto; width:300px; flex:none; background:var(--side);
+           border-right:1px solid var(--line); padding:16px 12px; font-size:.86em; }
+nav.side input { width:100%; padding:6px 8px; margin-bottom:10px; border:1px solid var(--line); border-radius:6px; }
+nav.side a { display:block; padding:3px 6px; color:var(--fg); text-decoration:none; border-radius:4px; }
+nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); font-family:ui-monospace,monospace; }
+.mainline { border:2px solid var(--accent); border-radius:10px; padding:14px 18px; margin:1.5em 0; background:#f3f7fd; }
+.mainline h2 { margin-top:0; } .mainline ol { margin:0; padding-left:0; list-style:none; counter-reset:step; }
+.mainline li { counter-increment:step; position:relative; padding:6px 0 6px 40px; border-left:2px solid #b9cdee; margin-left:13px; }
+.mainline li::before { content:counter(step); position:absolute; left:-14px; top:4px; width:26px; height:26px; border-radius:50%;
+  background:var(--accent); color:#fff; font-weight:700; text-align:center; line-height:26px; font-size:.85em; }
+.mainline li a { font-weight:600; }
+.experiment.main { border-top-color: var(--accent); }
+.badge { display:inline-block; font-size:.78em; font-weight:700; padding:2px 9px; border-radius:12px; margin-right:6px; }
+.badge.main { background:var(--accent); color:#fff; } .badge.tour { background:#b8860b; color:#fff; }
+.badge.other { background:#e4e8ee; color:var(--muted); }
+.banner { background:#eef3fb; border-left:4px solid var(--accent); padding:8px 12px; margin:.6em 0 1em; border-radius:0 6px 6px 0; }
+nav.side a.main { font-weight:700; } nav.side a.main .dot { color:var(--accent); }
+nav.side a.tour .dot { color:#b8860b; } nav.side a.other { color:var(--muted); } nav.side .dot { margin-right:3px; }
+nav.side label { display:block; margin:-4px 0 10px; color:var(--muted); }
+nav.side input[type=checkbox] { width:auto; margin:0 6px 0 2px; padding:0; vertical-align:middle; }
+@media (max-width: 900px) { nav.side { display:none; } }
+</style>
+</head>
+<body>
+<main><p><a href="../index.html">← todas as experiências</a></p>
+<h1 id="manter-a-fronteira-até-à-parte-justa">Manter a fronteira até à parte justa</h1>
+<p><strong>Pergunta.</strong> O bónus do <code>mm_brs_fair</code> (fronteira × o que falta para a parte justa) joga melhor do que o <code>mm_brs_fast</code>?</p>
+<pre><code>python experiments/2026-12-02-mm-fair/run.py --w 2 --depth 1 --games 200 --first-seed 6350000</code></pre>
+<p>128², 8 riders (4 lugares cada), <code>stop_sealed</code>. Positivo = <code>mm_brs_fair</code> à frente (em lugares):</p>
+<table>
+<thead>
+<tr>
+<th>W</th>
+<th>jogos</th>
+<th>diferença</th>
+<th>à frente / atrás</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>60, profundidade 1</td>
+<td>+0,08 [−0,31; +0,48]</td>
+<td>26 / 32</td>
+</tr>
+<tr>
+<td>4</td>
+<td>60, profundidade 1</td>
+<td>+0,02 [−0,43; +0,47]</td>
+<td>29 / 26</td>
+</tr>
+<tr>
+<td>16</td>
+<td>60, profundidade 1</td>
+<td>−0,70 [−1,14; −0,27]</td>
+<td>17 / 39</td>
+</tr>
+<tr>
+<td>2</td>
+<td>200, profundidade 1 (sementes novas)</td>
+<td>+0,10 [−0,11; +0,32]</td>
+<td>104 / 79</td>
+</tr>
+<tr>
+<td>2</td>
+<td>12, a 0,25 s (sementes novas)</td>
+<td>+0,35 [−0,35; +1,02]</td>
+<td>7 / 4</td>
+</tr>
+</tbody>
+</table>
+<p>Fecham-se na mesma altura: turno mediano 199 contra 196 (<code>W = 2</code>) e 203 contra 202 (<code>W = 16</code>). O bónus não atrasa os fechos; com peso grande só piora o jogo.</p>
+
+<p><a href="../index.html">← todas as experiências</a></p></main>
+</body>
+</html>

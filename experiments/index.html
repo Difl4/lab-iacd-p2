@@ -29,11 +29,26 @@ nav.side { position:sticky; top:0; height:100vh; overflow:auto; width:300px; fle
 nav.side input { width:100%; padding:6px 8px; margin-bottom:10px; border:1px solid var(--line); border-radius:6px; }
 nav.side a { display:block; padding:3px 6px; color:var(--fg); text-decoration:none; border-radius:4px; }
 nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); font-family:ui-monospace,monospace; }
+.mainline { border:2px solid var(--accent); border-radius:10px; padding:14px 18px; margin:1.5em 0; background:#f3f7fd; }
+.mainline h2 { margin-top:0; } .mainline ol { margin:0; padding-left:0; list-style:none; counter-reset:step; }
+.mainline li { counter-increment:step; position:relative; padding:6px 0 6px 40px; border-left:2px solid #b9cdee; margin-left:13px; }
+.mainline li::before { content:counter(step); position:absolute; left:-14px; top:4px; width:26px; height:26px; border-radius:50%;
+  background:var(--accent); color:#fff; font-weight:700; text-align:center; line-height:26px; font-size:.85em; }
+.mainline li a { font-weight:600; }
+.experiment.main { border-top-color: var(--accent); }
+.badge { display:inline-block; font-size:.78em; font-weight:700; padding:2px 9px; border-radius:12px; margin-right:6px; }
+.badge.main { background:var(--accent); color:#fff; } .badge.tour { background:#b8860b; color:#fff; }
+.badge.other { background:#e4e8ee; color:var(--muted); }
+.banner { background:#eef3fb; border-left:4px solid var(--accent); padding:8px 12px; margin:.6em 0 1em; border-radius:0 6px 6px 0; }
+nav.side a.main { font-weight:700; } nav.side a.main .dot { color:var(--accent); }
+nav.side a.tour .dot { color:#b8860b; } nav.side a.other { color:var(--muted); } nav.side .dot { margin-right:3px; }
+nav.side label { display:block; margin:-4px 0 10px; color:var(--muted); }
+nav.side input[type=checkbox] { width:auto; margin:0 6px 0 2px; padding:0; vertical-align:middle; }
 @media (max-width: 900px) { nav.side { display:none; } }
 </style>
 </head>
 <body>
-<div class="layout"><nav class="side"><input id="filter" placeholder="filtrar experiências…"><a href="#index"><b>Resumo e índice</b></a><a href="#2026-11-04-bitboards-top" data-text="2026-11-04-bitboards bitboards contra bfs (e rust contra numba)"><span class="date">2026-11-04</span> Bitboards contra BFS (e Rust contra Numba)</a><a href="#2026-11-04-incremental-space-top" data-text="2026-11-04-incremental-space space incremental: quantas vezes basta fazer s − 1?"><span class="date">2026-11-04</span> space incremental: quantas vezes basta fazer S − 1?</a><a href="#2026-11-04-rooms-and-solver-top" data-text="2026-11-04-rooms-and-solver salas e solver de enchimento"><span class="date">2026-11-04</span> Salas e solver de enchimento</a><a href="#2026-11-08-board-variants-top" data-text="2026-11-08-board-variants tabuleiros para gerar situações apertadas"><span class="date">2026-11-08</span> Tabuleiros para gerar situações apertadas</a><a href="#2026-11-08-mistake-finder-top" data-text="2026-11-08-mistake-finder detetor de erros"><span class="date">2026-11-08</span> Detetor de erros</a><a href="#2026-11-08-territory-forecast-top" data-text="2026-11-08-territory-forecast prever o território"><span class="date">2026-11-08</span> Prever o território</a><a href="#2026-11-08-training-budget-top" data-text="2026-11-08-training-budget quanta procura deve ter uma jogada de treino"><span class="date">2026-11-08</span> Quanta procura deve ter uma jogada de treino</a><a href="#2026-11-09-gen3-recipe-top" data-text="2026-11-09-gen3-recipe receita da geração 3"><span class="date">2026-11-09</span> Receita da geração 3</a><a href="#2026-11-09-tournament-day1-top" data-text="2026-11-09-tournament-day1 torneio, dia 1 (9 de novembro)"><span class="date">2026-11-09</span> Torneio, dia 1 (9 de novembro)</a><a href="#2026-11-10-leaf-value-top" data-text="2026-11-10-leaf-value valor aprendido nas folhas da procura"><span class="date">2026-11-10</span> Valor aprendido nas folhas da procura</a><a href="#2026-11-10-life-leaf-top" data-text="2026-11-10-life-leaf a folha pelo tempo de vida"><span class="date">2026-11-10</span> A folha pelo tempo de vida</a><a href="#2026-11-10-mm-vs-mcts-sizes-top" data-text="2026-11-10-mm-vs-mcts-sizes mm_fill e mm_ordering contra os mcts, em vários tamanhos de tabuleiro"><span class="date">2026-11-10</span> mm_fill e mm_ordering contra os MCTS, em vários tamanhos de tabuleiro</a><a href="#2026-11-10-puct-top" data-text="2026-11-10-puct a constante do puct"><span class="date">2026-11-10</span> A constante do PUCT</a><a href="#2026-11-10-root-cnn-top" data-text="2026-11-10-root-cnn uma cnn na raiz: prever quem fica com o quê (10–12 nov)"><span class="date">2026-11-10</span> Uma CNN na raiz: prever quem fica com o quê (10–12 Nov)</a><a href="#2026-11-10-root-veto-top" data-text="2026-11-10-root-veto uma verificação na raiz contra fechar-se a si próprio"><span class="date">2026-11-10</span> Uma verificação na raiz contra fechar-se a si próprio</a><a href="#2026-11-10-tournament-day2-top" data-text="2026-11-10-tournament-day2 torneio, dia 2 (10 de novembro)"><span class="date">2026-11-10</span> Torneio, dia 2 (10 de novembro)</a><a href="#2026-11-10-whole-board-net-top" data-text="2026-11-10-whole-board-net a primeira rede de tabuleiro inteiro (10–11 nov)"><span class="date">2026-11-10</span> A primeira rede de tabuleiro inteiro (10–11 Nov)</a><a href="#2026-11-10-window-size-top" data-text="2026-11-10-window-size tamanho da janela da rede de jogadas"><span class="date">2026-11-10</span> Tamanho da janela da rede de jogadas</a><a href="#2026-11-12-opponent-model-top" data-text="2026-11-12-opponent-model modelo dos adversários na procura"><span class="date">2026-11-12</span> Modelo dos adversários na procura</a><a href="#2026-11-13-foveated-mlp-top" data-text="2026-11-13-foveated-mlp a rede que vê mais longe: a mlp foveada (13–22 nov)"><span class="date">2026-11-13</span> A rede que vê mais longe: a MLP foveada (13–22 Nov)</a><a href="#2026-11-13-opponent-history-top" data-text="2026-11-13-opponent-history a história de cada adversário (13–14 nov)"><span class="date">2026-11-13</span> A história de cada adversário (13–14 Nov)</a><a href="#2026-11-14-alphazero-top" data-text="2026-11-14-alphazero alphazero em 32×32 com 4 riders (parado)"><span class="date">2026-11-14</span> AlphaZero em 32×32 com 4 riders (parado)</a><a href="#2026-11-17-kept-space-top" data-text="2026-11-17-kept-space o espaço que guardamos"><span class="date">2026-11-17</span> O espaço que guardamos</a><a href="#2026-11-17-mm-all-versions-top" data-text="2026-11-17-mm-all-versions todos os minimax desde o mm_paranoid_all"><span class="date">2026-11-17</span> Todos os minimax desde o mm_paranoid_all</a><a href="#2026-11-17-mm-opponent-table-top" data-text="2026-11-17-mm-opponent-table a tabela dos adversários no minimax"><span class="date">2026-11-17</span> A tabela dos adversários no minimax</a><a href="#2026-11-17-student-top" data-text="2026-11-17-student o aluno: um valor aprendido nas folhas da procura (17–20 nov, trabalho em curso)"><span class="date">2026-11-17</span> O aluno: um valor aprendido nas folhas da procura (17–20 Nov, trabalho em curso)</a><a href="#2026-11-17-tournaments-top" data-text="2026-11-17-tournaments torneios de 16 e 17 de novembro"><span class="date">2026-11-17</span> Torneios de 16 e 17 de novembro</a><a href="#2026-11-20-root-prior-top" data-text="2026-11-20-root-prior a mlp foveada na raiz e a árvore partilhada"><span class="date">2026-11-20</span> A MLP foveada na raiz e a árvore partilhada</a><a href="#2026-11-23-mm-deaths-top" data-text="2026-11-23-mm-deaths como acabam os minimax"><span class="date">2026-11-23</span> Como acabam os minimax</a><a href="#2026-11-23-mm-vs-mcts-1s-top" data-text="2026-11-23-mm-vs-mcts-1s os melhores minimax contra o mcts submetido, a 1 s"><span class="date">2026-11-23</span> Os melhores minimax contra o MCTS submetido, a 1 s</a><a href="#2026-11-24-margin-calibration-top" data-text="2026-11-24-margin-calibration a margem: corrigir a procura por simular adversários mais fracos do que os reais (24–25 nov)"><span class="date">2026-11-24</span> A margem: corrigir a procura por simular adversários mais fracos do que os reais (24–25 Nov)</a><a href="#2026-11-24-opponent-direction-top" data-text="2026-11-24-opponent-direction um modelo barato de para onde vão os outros riders (24 nov)"><span class="date">2026-11-24</span> Um modelo barato de para onde vão os outros riders (24 Nov)</a><a href="#2026-12-01-exploit-top" data-text="2026-12-01-exploit prever os adversários que jogam como o voronoi_greedy"><span class="date">2026-12-01</span> Prever os adversários que jogam como o voronoi_greedy</a><a href="#2026-12-01-realistic-field-top" data-text="2026-12-01-realistic-field um campo realista: as outras equipas imitadas a partir das transcrições (1–3 dez)"><span class="date">2026-12-01</span> Um campo realista: as outras equipas imitadas a partir das transcrições (1–3 Dez)</a><a href="#2026-12-02-cell-weights-top" data-text="2026-12-02-cell-weights aprender por jogo quanto vale cada célula da folha (2–3 dez)"><span class="date">2026-12-02</span> Aprender por jogo quanto vale cada célula da folha (2–3 Dez)</a><a href="#2026-12-02-field-reverification-top" data-text="2026-12-02-field-reverification voltar a medir, no campo realista, três variantes julgadas em campos de clones (2 dez)"><span class="date">2026-12-02</span> Voltar a medir, no campo realista, três variantes julgadas em campos de clones (2 Dez)</a><a href="#2026-12-03-root-seeds-top" data-text="2026-12-03-root-seeds vinte mlps na raiz em vez de uma (3–4 dez)"><span class="date">2026-12-03</span> Vinte MLPs na raiz em vez de uma (3–4 Dez)</a><a href="#2026-12-04-future-work-top" data-text="2026-12-04-future-work trabalho futuro: dois planos que ficaram por fazer (4 dez)"><span class="date">2026-12-04</span> Trabalho futuro: dois planos que ficaram por fazer (4 Dez)</a></nav><main><section id="index"><h1 id="index-experiências">Experiências</h1>
+<div class="layout"><nav class="side"><input id="filter" placeholder="filtrar experiências…"><label><input type="checkbox" id="only"> só a linha principal</label><a href="#index"><b>Resumo e índice</b></a><a class="other" href="#2026-11-04-bitboards-top" data-text="2026-11-04-bitboards bitboards contra bfs (e rust contra numba)"><span class="dot">·</span><span class="date">2026-11-04</span> Bitboards contra BFS (e Rust contra Numba)</a><a class="other" href="#2026-11-04-incremental-space-top" data-text="2026-11-04-incremental-space space incremental: quantas vezes basta fazer s − 1?"><span class="dot">·</span><span class="date">2026-11-04</span> space incremental: quantas vezes basta fazer S − 1?</a><a class="main" href="#2026-11-04-rooms-and-solver-top" data-text="2026-11-04-rooms-and-solver salas e solver de enchimento"><span class="dot">1.</span><span class="date">2026-11-04</span> Salas e solver de enchimento</a><a class="other" href="#2026-11-08-board-variants-top" data-text="2026-11-08-board-variants tabuleiros para gerar situações apertadas"><span class="dot">·</span><span class="date">2026-11-08</span> Tabuleiros para gerar situações apertadas</a><a class="other" href="#2026-11-08-mistake-finder-top" data-text="2026-11-08-mistake-finder detetor de erros"><span class="dot">·</span><span class="date">2026-11-08</span> Detetor de erros</a><a class="other" href="#2026-11-08-territory-forecast-top" data-text="2026-11-08-territory-forecast prever o território"><span class="dot">·</span><span class="date">2026-11-08</span> Prever o território</a><a class="other" href="#2026-11-08-training-budget-top" data-text="2026-11-08-training-budget quanta procura deve ter uma jogada de treino"><span class="dot">·</span><span class="date">2026-11-08</span> Quanta procura deve ter uma jogada de treino</a><a class="main" href="#2026-11-09-gen3-recipe-top" data-text="2026-11-09-gen3-recipe receita da geração 3"><span class="dot">2.</span><span class="date">2026-11-09</span> Receita da geração 3</a><a class="tour" href="#2026-11-09-tournament-day1-top" data-text="2026-11-09-tournament-day1 torneio, dia 1 (9 de novembro)"><span class="dot">★</span><span class="date">2026-11-09</span> Torneio, dia 1 (9 de novembro)</a><a class="other" href="#2026-11-10-leaf-value-top" data-text="2026-11-10-leaf-value valor aprendido nas folhas da procura"><span class="dot">·</span><span class="date">2026-11-10</span> Valor aprendido nas folhas da procura</a><a class="other" href="#2026-11-10-life-leaf-top" data-text="2026-11-10-life-leaf a folha pelo tempo de vida"><span class="dot">·</span><span class="date">2026-11-10</span> A folha pelo tempo de vida</a><a class="other" href="#2026-11-10-mm-vs-mcts-sizes-top" data-text="2026-11-10-mm-vs-mcts-sizes mm_fill e mm_ordering contra os mcts, em vários tamanhos de tabuleiro"><span class="dot">·</span><span class="date">2026-11-10</span> mm_fill e mm_ordering contra os MCTS, em vários tamanhos de tabuleiro</a><a class="other" href="#2026-11-10-puct-top" data-text="2026-11-10-puct a constante do puct"><span class="dot">·</span><span class="date">2026-11-10</span> A constante do PUCT</a><a class="other" href="#2026-11-10-root-cnn-top" data-text="2026-11-10-root-cnn uma cnn na raiz: prever quem fica com o quê (10–12 nov)"><span class="dot">·</span><span class="date">2026-11-10</span> Uma CNN na raiz: prever quem fica com o quê (10–12 Nov)</a><a class="other" href="#2026-11-10-root-veto-top" data-text="2026-11-10-root-veto uma verificação na raiz contra fechar-se a si próprio"><span class="dot">·</span><span class="date">2026-11-10</span> Uma verificação na raiz contra fechar-se a si próprio</a><a class="tour" href="#2026-11-10-tournament-day2-top" data-text="2026-11-10-tournament-day2 torneio, dia 2 (10 de novembro)"><span class="dot">★</span><span class="date">2026-11-10</span> Torneio, dia 2 (10 de novembro)</a><a class="other" href="#2026-11-10-whole-board-net-top" data-text="2026-11-10-whole-board-net a primeira rede de tabuleiro inteiro (10–11 nov)"><span class="dot">·</span><span class="date">2026-11-10</span> A primeira rede de tabuleiro inteiro (10–11 Nov)</a><a class="other" href="#2026-11-10-window-size-top" data-text="2026-11-10-window-size tamanho da janela da rede de jogadas"><span class="dot">·</span><span class="date">2026-11-10</span> Tamanho da janela da rede de jogadas</a><a class="main" href="#2026-11-12-opponent-model-top" data-text="2026-11-12-opponent-model modelo dos adversários na procura"><span class="dot">3.</span><span class="date">2026-11-12</span> Modelo dos adversários na procura</a><a class="main" href="#2026-11-13-foveated-mlp-top" data-text="2026-11-13-foveated-mlp a rede que vê mais longe: a mlp foveada (13–22 nov)"><span class="dot">4.</span><span class="date">2026-11-13</span> A rede que vê mais longe: a MLP foveada (13–22 Nov)</a><a class="other" href="#2026-11-13-opponent-history-top" data-text="2026-11-13-opponent-history a história de cada adversário (13–14 nov)"><span class="dot">·</span><span class="date">2026-11-13</span> A história de cada adversário (13–14 Nov)</a><a class="other" href="#2026-11-14-alphazero-top" data-text="2026-11-14-alphazero alphazero em 32×32 com 4 riders (parado)"><span class="dot">·</span><span class="date">2026-11-14</span> AlphaZero em 32×32 com 4 riders (parado)</a><a class="other" href="#2026-11-17-kept-space-top" data-text="2026-11-17-kept-space o espaço que guardamos"><span class="dot">·</span><span class="date">2026-11-17</span> O espaço que guardamos</a><a class="other" href="#2026-11-17-mm-all-versions-top" data-text="2026-11-17-mm-all-versions todos os minimax desde o mm_paranoid_all"><span class="dot">·</span><span class="date">2026-11-17</span> Todos os minimax desde o mm_paranoid_all</a><a class="other" href="#2026-11-17-mm-opponent-table-top" data-text="2026-11-17-mm-opponent-table a tabela dos adversários no minimax"><span class="dot">·</span><span class="date">2026-11-17</span> A tabela dos adversários no minimax</a><a class="other" href="#2026-11-17-student-top" data-text="2026-11-17-student o aluno: um valor aprendido nas folhas da procura (17–20 nov, trabalho em curso)"><span class="dot">·</span><span class="date">2026-11-17</span> O aluno: um valor aprendido nas folhas da procura (17–20 Nov, trabalho em curso)</a><a class="tour" href="#2026-11-17-tournaments-top" data-text="2026-11-17-tournaments torneios de 16 e 17 de novembro"><span class="dot">★</span><span class="date">2026-11-17</span> Torneios de 16 e 17 de novembro</a><a class="main" href="#2026-11-20-root-prior-top" data-text="2026-11-20-root-prior a mlp foveada na raiz e a árvore partilhada"><span class="dot">5.</span><span class="date">2026-11-20</span> A MLP foveada na raiz e a árvore partilhada</a><a class="other" href="#2026-11-23-mm-deaths-top" data-text="2026-11-23-mm-deaths como acabam os minimax"><span class="dot">·</span><span class="date">2026-11-23</span> Como acabam os minimax</a><a class="other" href="#2026-11-23-mm-vs-mcts-1s-top" data-text="2026-11-23-mm-vs-mcts-1s os melhores minimax contra o mcts submetido, a 1 s"><span class="dot">·</span><span class="date">2026-11-23</span> Os melhores minimax contra o MCTS submetido, a 1 s</a><a class="other" href="#2026-11-24-margin-calibration-top" data-text="2026-11-24-margin-calibration a margem: corrigir a procura por simular adversários mais fracos do que os reais (24–25 nov)"><span class="dot">·</span><span class="date">2026-11-24</span> A margem: corrigir a procura por simular adversários mais fracos do que os reais (24–25 Nov)</a><a class="other" href="#2026-11-24-opponent-direction-top" data-text="2026-11-24-opponent-direction um modelo barato de para onde vão os outros riders (24 nov)"><span class="dot">·</span><span class="date">2026-11-24</span> Um modelo barato de para onde vão os outros riders (24 Nov)</a><a class="other" href="#2026-12-01-exploit-top" data-text="2026-12-01-exploit prever os adversários que jogam como o voronoi_greedy"><span class="dot">·</span><span class="date">2026-12-01</span> Prever os adversários que jogam como o voronoi_greedy</a><a class="main" href="#2026-12-01-realistic-field-top" data-text="2026-12-01-realistic-field um campo realista: as outras equipas imitadas a partir das transcrições (1–3 dez)"><span class="dot">6.</span><span class="date">2026-12-01</span> Um campo realista: as outras equipas imitadas a partir das transcrições (1–3 Dez)</a><a class="other" href="#2026-12-02-cell-weights-top" data-text="2026-12-02-cell-weights aprender por jogo quanto vale cada célula da folha (2–3 dez)"><span class="dot">·</span><span class="date">2026-12-02</span> Aprender por jogo quanto vale cada célula da folha (2–3 Dez)</a><a class="other" href="#2026-12-02-field-reverification-top" data-text="2026-12-02-field-reverification voltar a medir, no campo realista, três variantes julgadas em campos de clones (2 dez)"><span class="dot">·</span><span class="date">2026-12-02</span> Voltar a medir, no campo realista, três variantes julgadas em campos de clones (2 Dez)</a><a class="main" href="#2026-12-03-root-seeds-top" data-text="2026-12-03-root-seeds vinte mlps na raiz em vez de uma (3–4 dez)"><span class="dot">7.</span><span class="date">2026-12-03</span> Vinte MLPs na raiz em vez de uma (3–4 Dez)</a><a class="main" href="#2026-12-04-future-work-top" data-text="2026-12-04-future-work trabalho futuro: dois planos que ficaram por fazer (4 dez)"><span class="dot">8.</span><span class="date">2026-12-04</span> Trabalho futuro: dois planos que ficaram por fazer (4 Dez)</a></nav><main><section id="index"><h1 id="index-experiências">Experiências</h1><div class="mainline"><h2>A linha principal</h2><p>As experiências que construíram o agente submetido, por ordem; as outras são ideias testadas que não entraram (marcadas a cinzento) e os dias do torneio (a dourado).</p><ol><li><a href="#2026-11-04-rooms-and-solver-top">Salas e solver de enchimento</a><br>o solver do fim de jogo: enche a região quando o rider fica isolado</li><li><a href="#2026-11-09-gen3-recipe-top">Receita da geração 3</a><br>Expert Iteration: a net1 guia a procura; as gerações seguintes não a passaram</li><li><a href="#2026-11-12-opponent-model-top">Modelo dos adversários na procura</a><br>os adversários simulados por uma tabela ajustada às outras equipas (1,13 lugares)</li><li><a href="#2026-11-13-foveated-mlp-top">A rede que vê mais longe: a MLP foveada (13–22 Nov)</a><br>uma rede que vê o tabuleiro distante, treinada no valor de cada jogada</li><li><a href="#2026-11-20-root-prior-top">A MLP foveada na raiz e a árvore partilhada</a><br>essa MLP na raiz, mais forte no início, e uma árvore para os 8 núcleos: submetido a 25 Nov</li><li><a href="#2026-12-01-realistic-field-top">Um campo realista: as outras equipas imitadas a partir das transcrições (1–3 Dez)</a><br>o campo que imita as 15 equipas: como medimos desde 1 Dez</li><li><a href="#2026-12-03-root-seeds-top">Vinte MLPs na raiz em vez de uma (3–4 Dez)</a><br>a média de 20 sementes na raiz (0,89 lugares): submetido a 4 Dez</li><li><a href="#2026-12-04-future-work-top">Trabalho futuro: dois planos que ficaram por fazer (4 Dez)</a><br>o que ficou por fazer: dados melhores para a MLP e o AlphaZero</li></ol></div>
 <p>Cada pasta é uma experiência: os scripts como correram, os resultados (pequenos, ou comprimidos), um <code>README.md</code> com a pergunta e os números, e quase sempre um <code>report.html</code> com as conclusões explicadas em partidas reais animadas (abrir no browser a partir do clone; o GitLab mostra o HTML como código). As animações usam <a href="gameview.py"><code>gameview.py</code></a>, que refaz qualquer partida guardada a partir das jogadas.</p>
 <h2 id="index-o-agente-submetido">O agente submetido</h2>
 <p><code>play()</code> (o <code>play.py</code> da raiz chama <code>submission/</code>, a cópia lançada por <code>python -m tron.release</code>) é o MCTS de <code>agents/mcts/sharp.py</code>. Procura durante 1,5 s numa só árvore que os 8 núcleos partilham. Na raiz, os palpites da <code>net1</code> misturam-se com a <strong>média de 20 MLPs foveadas</strong> (a janela 15×15, o tabuleiro distante em blocos e as cabeças mais próximas), com mais peso no início da partida (k 1,5 até ao turno 100, a descer até 0,5 no turno 400). Abaixo da raiz, os palpites vêm de uma dessas MLPs. As folhas avaliam-se pelo território. Os adversários simulados movem-se por uma tabela de P(em frente) ajustada às jogadas das outras equipas. Quando o rider fica isolado, deixa de procurar e enche a região com o solver.</p>
@@ -307,7 +322,7 @@ nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); fo
 <h2 id="index-regenerar-os-relatórios">Regenerar os relatórios</h2>
 <p><code>python &lt;pasta&gt;/report.py</code>; depois <code>python experiments/build_pages.py</code> refaz as páginas das pastas sem relatório e o <code>index.html</code>. As partidas vêm do arquivo <a href="../data/README.md"><code>data/games</code></a>.</p>
 </section>
-<section class="experiment" id="2026-11-04-bitboards-top"><div class="folder">2026-11-04-bitboards</div><h1>Bitboards contra BFS (e Rust contra Numba)</h1>
+<section class="experiment other" id="2026-11-04-bitboards-top"><div class="folder"><span class="badge other">testada, não entrou</span>2026-11-04-bitboards</div><h1>Bitboards contra BFS (e Rust contra Numba)</h1>
 
 <p><strong>Pergunta.</strong> Um tabuleiro em bits (uma linha de 128 células = 2 palavras de 64 bits) torna mais rápidos os dois cálculos que todos os agentes fazem a cada jogada, <code>space</code> (células alcançáveis) e <code>territory</code> (células a que cada rider chega primeiro)? E o Rust ganha ao Numba nos mesmos algoritmos?</p>
 <p><strong>Como.</strong> <code>boards.py</code> joga 10 jogos com seed (14 riders: 10 <code>greedy_space</code> + 4 <code>safe_random</code>) e guarda, nos turnos 10, 100, 300, 600, 1000 e 1500, as chamadas que um agente faz: para cada rider vivo e cada jogada livre, <code>space</code> e <code>territory</code> com a cabeça já na célula nova (1047 consultas). <code>bench.py</code>:</p>
@@ -479,7 +494,7 @@ nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); fo
 </ul>
 
 </section>
-<section class="experiment" id="2026-11-04-incremental-space-top"><div class="folder">2026-11-04-incremental-space</div><h1>space incremental: quantas vezes basta fazer S − 1?</h1>
+<section class="experiment other" id="2026-11-04-incremental-space-top"><div class="folder"><span class="badge other">testada, não entrou</span>2026-11-04-incremental-space</div><h1>space incremental: quantas vezes basta fazer S − 1?</h1>
 
 <p><strong>Pergunta.</strong> Um agente de procura calcula o espaço alcançável (<code>space</code>) em milhares de posições por jogada, cada uma com um flood fill (3–70 µs). Mas quase sempre uma jogada só tira uma célula à região: o espaço passa de S a S − 1. Só é preciso recontar quando a célula tomada pode partir a região em duas. Com que frequência acontece isso em jogos reais?</p>
 <p><strong>A verificação local.</strong> Olha-se para as 8 células à volta da célula tomada. Se as vizinhas livres (norte, sul, este, oeste) formam no máximo um grupo ligado à volta do anel, tirar a célula não pode partir nada: S − 1 é exato. Com dois ou mais grupos a região <em>pode</em> ter partido (os grupos ainda se podem ligar mais longe), e faz-se o flood fill. A verificação só erra no sentido seguro: um falso alarme custa uma recontagem a mais, nunca dá um número errado.</p>
@@ -543,8 +558,8 @@ nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); fo
 </ul>
 
 </section>
-<section class="experiment" id="2026-11-04-rooms-and-solver-top"><div class="folder">2026-11-04-rooms-and-solver</div><h1>Salas e solver de enchimento</h1>
-
+<section class="experiment main" id="2026-11-04-rooms-and-solver-top"><div class="folder"><span class="badge main">linha principal · 1</span>2026-11-04-rooms-and-solver</div><h1>Salas e solver de enchimento</h1>
+<div class="banner"><b>Na linha principal:</b> o solver do fim de jogo: enche a região quando o rider fica isolado</div>
 <p>Análise completa, com figuras e um leitor passo a passo: <a href="2026-11-04-rooms-and-solver/report.html"><code>report.html</code></a> (abrir no browser a partir do clone; o GitLab mostra o HTML como código).</p>
 <p><strong>Pergunta.</strong> Que forma têm as regiões isoladas, quão perto do ótimo as enche um solver simples, e quanto isso muda a classificação?</p>
 <p><strong>Fonte.</strong> 10 jogos com seed, 14 riders (10 <code>greedy_space</code> + 4 <code>safe_random</code>): 96 regiões, uma por rider no primeiro turno em que fica isolado. São agentes fracos; os números descrevem estes jogos.</p>
@@ -580,7 +595,7 @@ nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); fo
 <p>Agentes fracos e 10 jogos. Riders vivos no fim do jogo ficam fora das contas do agente. Abaixo do limite das cores não quer dizer abaixo do ótimo. O ótimo só está provado até 80 células.</p>
 
 <details class="report"><summary>Relatório completo, com as partidas animadas (<a href="2026-11-04-rooms-and-solver/report.html">abrir à parte</a>)</summary><iframe loading="lazy" data-src="2026-11-04-rooms-and-solver/report.html" title="Salas e solver de enchimento"></iframe></details></section>
-<section class="experiment" id="2026-11-08-board-variants-top"><div class="folder">2026-11-08-board-variants</div><h1>Tabuleiros para gerar situações apertadas</h1>
+<section class="experiment other" id="2026-11-08-board-variants-top"><div class="folder"><span class="badge other">testada, não entrou</span>2026-11-08-board-variants</div><h1>Tabuleiros para gerar situações apertadas</h1>
 
 <p>Tabela e uma partida inteira de cada tabuleiro: <a href="2026-11-08-board-variants/report.html"><code>report.html</code></a>.</p>
 <p><strong>Pergunta.</strong> Num 128² vazio com 17 riders, fechos e armadilhas são raros. Que tabuleiros de treino dão mais dessas situações pelo mesmo cálculo? (O agente é sempre julgado no 128² vazio.)</p>
@@ -599,7 +614,7 @@ nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); fo
 </ul>
 
 <details class="report"><summary>Relatório completo, com as partidas animadas (<a href="2026-11-08-board-variants/report.html">abrir à parte</a>)</summary><iframe loading="lazy" data-src="2026-11-08-board-variants/report.html" title="Tabuleiros para gerar situações apertadas"></iframe></details></section>
-<section class="experiment" id="2026-11-08-mistake-finder-top"><div class="folder">2026-11-08-mistake-finder</div><h1>Detetor de erros</h1>
+<section class="experiment other" id="2026-11-08-mistake-finder-top"><div class="folder"><span class="badge other">testada, não entrou</span>2026-11-08-mistake-finder</div><h1>Detetor de erros</h1>
 
 <p>Explicação completa, com a partida real ao lado da resgatada: <a href="2026-11-08-mistake-finder/report.html"><code>report.html</code></a>.</p>
 <p><strong>Pergunta.</strong> Quando a nossa rede fica fechada numa região pequena (&lt; 50 células), onde estava o erro, e havia fuga?</p>
@@ -620,7 +635,7 @@ nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); fo
 </ul>
 
 <details class="report"><summary>Relatório completo, com as partidas animadas (<a href="2026-11-08-mistake-finder/report.html">abrir à parte</a>)</summary><iframe loading="lazy" data-src="2026-11-08-mistake-finder/report.html" title="Detetor de erros"></iframe></details></section>
-<section class="experiment" id="2026-11-08-territory-forecast-top"><div class="folder">2026-11-08-territory-forecast</div><h1>Prever o território</h1>
+<section class="experiment other" id="2026-11-08-territory-forecast-top"><div class="folder"><span class="badge other">testada, não entrou</span>2026-11-08-territory-forecast</div><h1>Prever o território</h1>
 
 <p>Explicação completa, com uma partida de teste animada: <a href="2026-11-08-territory-forecast/report.html"><code>report.html</code></a>.</p>
 <p><strong>Pergunta.</strong> A procura avalia cada folha pelo território de agora (células de Voronoi). Uma rede consegue prever quem vai ficar com que parte do tabuleiro (daqui a 10, 30, 100, 300 turnos e no fim), e com isso ordenar melhor os riders, sobretudo na abertura?</p>
@@ -639,7 +654,7 @@ nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); fo
 </ul>
 
 <details class="report"><summary>Relatório completo, com as partidas animadas (<a href="2026-11-08-territory-forecast/report.html">abrir à parte</a>)</summary><iframe loading="lazy" data-src="2026-11-08-territory-forecast/report.html" title="Prever o território"></iframe></details></section>
-<section class="experiment" id="2026-11-08-training-budget-top"><div class="folder">2026-11-08-training-budget</div><h1>Quanta procura deve ter uma jogada de treino</h1>
+<section class="experiment other" id="2026-11-08-training-budget-top"><div class="folder"><span class="badge other">testada, não entrou</span>2026-11-08-training-budget</div><h1>Quanta procura deve ter uma jogada de treino</h1>
 
 <p>Tabelas e um exemplo: <a href="2026-11-08-training-budget/report.html"><code>report.html</code></a>.</p>
 <p><strong>Pergunta.</strong> As partidas de treino usam 800 iterações por jogada; o agente do torneio usa ~1 s em 8 árvores. Mais procura no treino muda a jogada que a rede aprende a imitar?</p>
@@ -658,8 +673,8 @@ nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); fo
 </ul>
 
 <details class="report"><summary>Relatório completo, com as partidas animadas (<a href="2026-11-08-training-budget/report.html">abrir à parte</a>)</summary><iframe loading="lazy" data-src="2026-11-08-training-budget/report.html" title="Quanta procura deve ter uma jogada de treino"></iframe></details></section>
-<section class="experiment" id="2026-11-09-gen3-recipe-top"><div class="folder">2026-11-09-gen3-recipe</div><h1>Receita da geração 3</h1>
-
+<section class="experiment main" id="2026-11-09-gen3-recipe-top"><div class="folder"><span class="badge main">linha principal · 2</span>2026-11-09-gen3-recipe</div><h1>Receita da geração 3</h1>
+<div class="banner"><b>Na linha principal:</b> Expert Iteration: a net1 guia a procura; as gerações seguintes não a passaram</div>
 <p>Explicação completa, com partidas animadas: <a href="2026-11-09-gen3-recipe/report.html"><code>report.html</code></a> (abrir no browser a partir do clone; o GitLab mostra o HTML como código).</p>
 <p><strong>Pergunta.</strong> Com que receita gerar as partidas de treino da geração 3 do ciclo de Expert Iteration (<code>agents/mcts/README.md</code>): que rede gera, quanta procura por jogada, que tabuleiros, e se os rótulos do detetor de erros entram no treino?</p>
 <p><strong>Método.</strong> Uma rede por alternativa, treinada com as mesmas definições (janela 15, MLP 256-128, 5 épocas, política só de procuras com 800+ iterações). As redes jogam <strong>na mesma partida</strong> (17 riders, 128², 1 s por jogada, um núcleo por lugar, <code>--stop-sealed</code>, jogadas guardadas), e compara-se o lugar médio por partida. Uma alternativa só substitui a referência se o <strong>limite inferior</strong> do intervalo de 95% da diferença for &gt; 0. As regras foram escritas antes dos resultados.</p>
@@ -769,7 +784,7 @@ nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); fo
 <p><code>choose_split.py</code> comparou cada divisão (árvores × iterações) com a maioria das suas próprias corridas, o que favorece muitas árvores rasas (concordam entre si). Contra uma referência forte (uma árvore de 50 000 iterações guiada pela rede, nas 265 posições em que as suas duas corridas concordam; <code>results/depth_vs_parallel.txt</code>) a ordem inverte-se: com as mesmas iterações, uma árvore escolhe melhor que muitas (1×1600 .939, 2×800 .905, 4×400 .890, 8×200 .858; 1×1600 − 8×200 = +0,081 [+0,050; +0,114]); 8×1600 fica igual a 1×1600 (−0,003). Daí a árvore partilhada pelos 8 núcleos (<code>../2026-11-20-root-prior</code>).</p>
 
 <details class="report"><summary>Relatório completo, com as partidas animadas (<a href="2026-11-09-gen3-recipe/report.html">abrir à parte</a>)</summary><iframe loading="lazy" data-src="2026-11-09-gen3-recipe/report.html" title="Receita da geração 3"></iframe></details></section>
-<section class="experiment" id="2026-11-09-tournament-day1-top"><div class="folder">2026-11-09-tournament-day1</div><h1>Torneio, dia 1 (9 de novembro)</h1>
+<section class="experiment tour" id="2026-11-09-tournament-day1-top"><div class="folder"><span class="badge tour">torneio oficial</span>2026-11-09-tournament-day1</div><h1>Torneio, dia 1 (9 de novembro)</h1>
 
 <p>As quatro partidas refeitas e animadas: <a href="2026-11-09-tournament-day1/report.html"><code>report.html</code></a>.</p>
 <ul>
@@ -780,7 +795,7 @@ nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); fo
 </ul>
 
 <details class="report"><summary>Relatório completo, com as partidas animadas (<a href="2026-11-09-tournament-day1/report.html">abrir à parte</a>)</summary><iframe loading="lazy" data-src="2026-11-09-tournament-day1/report.html" title="Torneio, dia 1 (9 de novembro)"></iframe></details></section>
-<section class="experiment" id="2026-11-10-leaf-value-top"><div class="folder">2026-11-10-leaf-value</div><h1>Valor aprendido nas folhas da procura</h1>
+<section class="experiment other" id="2026-11-10-leaf-value-top"><div class="folder"><span class="badge other">testada, não entrou</span>2026-11-10-leaf-value</div><h1>Valor aprendido nas folhas da procura</h1>
 
 <p><strong>Pergunta.</strong> A procura avalia cada posição a que chega (cada folha) pelo território de agora: as células livres a que cada rider chega primeiro, combinadas com o lugar por território. Este valor nunca aprende: de geração para geração só muda a rede que escolhe que jogadas experimentar primeiro. A rede 1 foi muito melhor do que a procura sem rede, as seguintes não se distinguiram dela (torneio interno, <code>experiments/ranking</code>). Um valor aprendido a partir das partidas consegue avaliar melhor as folhas, e com isso jogar melhor?</p>
 <p><strong>Resposta curta.</strong> Prevê melhor (21% menos erro, em todas as fases do jogo), mas <strong>não joga melhor</strong>: nas partidas emparelhadas a 1 s por jogada empata com o território, ou fica pior. A seguir: treinar a rede de jogadas em partidas jogadas com o valor aprendido (em curso), porque a rede atual aprendeu a seguir uma procura avaliada pelo território.</p>
@@ -960,7 +975,7 @@ nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); fo
 </ul>
 
 </section>
-<section class="experiment" id="2026-11-10-life-leaf-top"><div class="folder">2026-11-10-life-leaf</div><h1>A folha pelo tempo de vida</h1>
+<section class="experiment other" id="2026-11-10-life-leaf-top"><div class="folder"><span class="badge other">testada, não entrou</span>2026-11-10-life-leaf</div><h1>A folha pelo tempo de vida</h1>
 
 <p><strong>Pergunta.</strong> A folha do MCTS (<code>leaf_value</code>) ordena os riders pelo território de Voronoi de agora. Na execução semanal 1 fomos sempre o último a ficar isolado (turnos 544–1 373, regiões de 839–1 651 células), e quem nos passou à frente selou cedo regiões de 2 500–5 200; na partida 1 tínhamos o maior território no turno 200 (4 997) e acabámos fechados em 1 004. O torneio ordena pela sobrevivência, e quem está isolado vive quase exatamente as células da sua região. Uma folha que estima o <strong>tempo de vida</strong> de cada rider, e conta uma célula ainda disputada por menos do que uma selada, joga melhor?</p>
 <p><strong>A folha</strong> (<code>agents/mcts/standard.py</code>: <code>front_territory</code>, <code>life</code>, <code>life_value</code>; gémeo <code>nb_life_value</code>; <code>MCTS_LEAF=life</code>). Para cada rider, uma só pesquisa em largura a partir de todas as cabeças dá:</p>
@@ -1058,7 +1073,7 @@ nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); fo
 </ul>
 
 </section>
-<section class="experiment" id="2026-11-10-mm-vs-mcts-sizes-top"><div class="folder">2026-11-10-mm-vs-mcts-sizes</div><h1>mm_fill e mm_ordering contra os MCTS, em vários tamanhos de tabuleiro</h1>
+<section class="experiment other" id="2026-11-10-mm-vs-mcts-sizes-top"><div class="folder"><span class="badge other">testada, não entrou</span>2026-11-10-mm-vs-mcts-sizes</div><h1>mm_fill e mm_ordering contra os MCTS, em vários tamanhos de tabuleiro</h1>
 
 <p><strong>Perguntas.</strong> Onde está a linha minimax em relação ao MCTS, com e sem rede? Desde o <code>mm_paranoid</code> (0,27 frente à <code>net1</code> no ranking) nenhum minimax jogou diretamente contra o MCTS. E o <code>mm_ordering</code> é melhor do que o <code>mm_fill</code>? Contra 15 <code>greedy_space</code> (32 jogos) ficou 0,36 lugares atrás, dentro do ruído, apesar de chegar ~0,6 rondas mais fundo com o mesmo valor.</p>
 <p><strong>Método.</strong> Em cada jogo, 6 riders: <code>mm_fill</code>, <code>mm_ordering</code>, MCTS com <code>net0</code>, <code>net1</code>, <code>net2</code> e sem rede (UCB1), configurados como no ranking (<code>MCTS_PUCT=1.0</code>, <code>MCTS_OPPONENTS=7</code>, um núcleo por lugar). Jogos completos (cada agente faz o seu próprio enchimento), 1 s por jogada, 2000 turnos no máximo. Tabuleiros de 32², 48² e 64², intercalados: 1.º jogo em 32², 2.º em 48², 3.º em 64², 4.º em 32², …, 60 por tamanho, seeds 5 300 000 em diante. Com 6 riders, 64² dá ~680 células por rider (o torneio, 17 riders em 128², ~960); 32² e 48² são jogos mais curtos e apertados. Compara-se o lugar no mesmo jogo: lugar do outro − lugar do minimax, com intervalo de 95% por reamostragem de jogos.</p>
@@ -1178,7 +1193,7 @@ nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); fo
 </ul>
 
 </section>
-<section class="experiment" id="2026-11-10-puct-top"><div class="folder">2026-11-10-puct</div><h1>A constante do PUCT</h1>
+<section class="experiment other" id="2026-11-10-puct-top"><div class="folder"><span class="badge other">testada, não entrou</span>2026-11-10-puct</div><h1>A constante do PUCT</h1>
 
 <p><strong>Pergunta.</strong> A seleção com a rede (<code>select_puct</code>, <code>agents/mcts/standard.py</code>) escolhe a jogada com maior <code>q + c · prior · √N / (1 + n)</code>: o valor médio mais um bónus guiado pela rede. A constante <code>c</code> (<code>MCTS_PUCT</code>) está em 1,0 desde o início e nunca foi afinada. Com menos <code>c</code>, a procura confia mais nos valores que já mediu; com mais, segue mais a rede e explora as jogadas que ela sugere. Na forma do torneio (6 riders), 0,5 ou 2,0 jogam melhor do que 1,0?</p>
 <p>Os valores estão em [0, 1] (lugar normalizado), não em [−1, 1] como no AlphaZero, por isso o nosso 1,0 equivale a um bónus já relativamente grande. Não há uma resposta óbvia: mede-se.</p>
@@ -1234,7 +1249,7 @@ nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); fo
 <p>As partidas estão no arquivo, origem <code>puct/run1</code>; <code>results/run1_seats.json</code> tem, por lugar, o turno em que ficou isolado, os turnos vividos, a jogada mais lenta e os incidentes.</p>
 
 </section>
-<section class="experiment" id="2026-11-10-root-cnn-top"><div class="folder">2026-11-10-root-cnn</div><h1>Uma CNN na raiz: prever quem fica com o quê (10–12 Nov)</h1>
+<section class="experiment other" id="2026-11-10-root-cnn-top"><div class="folder"><span class="badge other">testada, não entrou</span>2026-11-10-root-cnn</div><h1>Uma CNN na raiz: prever quem fica com o quê (10–12 Nov)</h1>
 
 <p><strong>Pergunta.</strong> Uma rede convolucional que vê o tabuleiro inteiro consegue prever, melhor do que o território de agora, quem acaba isolado e em que posições difíceis (cortes, armadilhas, fugas) a jogada certa é outra? Se sim, os seus palpites entram na raiz da procura.</p>
 <p><strong>Resposta: não o suficiente para jogar melhor.</strong> Ordena os riders um pouco melhor do que o território e prevê melhor os fechos a 30 turnos, mas não acerta mais nas posições difíceis, e o seu sinal não chega à profundidade a que a procura decide. Nenhuma versão chegou a partidas.</p>
@@ -1290,7 +1305,7 @@ nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); fo
 </ul>
 
 <details class="report"><summary>Relatório completo, com as partidas animadas (<a href="2026-11-10-root-cnn/report.html">abrir à parte</a>)</summary><iframe loading="lazy" data-src="2026-11-10-root-cnn/report.html" title="Uma CNN na raiz: prever quem fica com o quê (10–12 Nov)"></iframe></details></section>
-<section class="experiment" id="2026-11-10-root-veto-top"><div class="folder">2026-11-10-root-veto</div><h1>Uma verificação na raiz contra fechar-se a si próprio</h1>
+<section class="experiment other" id="2026-11-10-root-veto-top"><div class="folder"><span class="badge other">testada, não entrou</span>2026-11-10-root-veto</div><h1>Uma verificação na raiz contra fechar-se a si próprio</h1>
 
 <p><strong>Pergunta.</strong> Nos dias 1 e 2 do torneio, várias derrotas começaram com o nosso rider a fechar-se numa região pequena. Uma verificação barata na raiz (uma vez por jogada) evita jogadas que nos cortam o espaço?</p>
 <p><strong>A verificação.</strong> Para cada uma das três jogadas: quantas células ainda alcançamos depois dela (a nossa célula nova acrescentada, mais nada mexido). Uma jogada <strong>corta</strong> se deixa menos de uma fração (0,5 ou 0,7) do que a melhor alternativa deixa. Duas versões:</p>
@@ -1384,7 +1399,7 @@ nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); fo
 <p><code>veto.py</code> (versão rígida, os três conjuntos), <code>root_prior.py</code> (versão suave), <code>fire_rate.py</code> (quantas vezes dispara); <code>results/</code>: os números de cada um.</p>
 
 </section>
-<section class="experiment" id="2026-11-10-tournament-day2-top"><div class="folder">2026-11-10-tournament-day2</div><h1>Torneio, dia 2 (10 de novembro)</h1>
+<section class="experiment tour" id="2026-11-10-tournament-day2-top"><div class="folder"><span class="badge tour">torneio oficial</span>2026-11-10-tournament-day2</div><h1>Torneio, dia 2 (10 de novembro)</h1>
 
 <p>As quatro partidas refeitas e animadas: <a href="2026-11-10-tournament-day2/report.html"><code>report.html</code></a>.</p>
 <ul>
@@ -1396,7 +1411,7 @@ nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); fo
 </ul>
 
 <details class="report"><summary>Relatório completo, com as partidas animadas (<a href="2026-11-10-tournament-day2/report.html">abrir à parte</a>)</summary><iframe loading="lazy" data-src="2026-11-10-tournament-day2/report.html" title="Torneio, dia 2 (10 de novembro)"></iframe></details></section>
-<section class="experiment" id="2026-11-10-whole-board-net-top"><div class="folder">2026-11-10-whole-board-net</div><h1>A primeira rede de tabuleiro inteiro (10–11 Nov)</h1>
+<section class="experiment other" id="2026-11-10-whole-board-net-top"><div class="folder"><span class="badge other">testada, não entrou</span>2026-11-10-whole-board-net</div><h1>A primeira rede de tabuleiro inteiro (10–11 Nov)</h1>
 
 <p><strong>Pergunta.</strong> Uma rede que vê o tabuleiro inteiro, com a primeira camada somada sobre as células ocupadas (como as redes NNUE do xadrez, barata de atualizar jogada a jogada), escolhe melhor do que a rede da janela 15×15?</p>
 <p><strong>Resposta: com a mesma vista, empata.</strong> Restrita ao raio 7, empata com a rede da janela no conjunto de referência (difíceis 0,345 contra 0,368: −0,023 [−0,084; +0,035]; ao acaso 0,750 contra 0,760). A arquitetura não perde nada; um ganho teria de vir do tabuleiro distante. A ideia seguiu por dois caminhos: a rede só na raiz com uma periferia grosseira (a MLP foveada, <code>2026-11-13-foveated-mlp</code>, hoje no agente) e o self-play puro (<code>2026-11-14-alphazero</code>).</p>
@@ -1408,7 +1423,7 @@ nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); fo
 </ul>
 
 </section>
-<section class="experiment" id="2026-11-10-window-size-top"><div class="folder">2026-11-10-window-size</div><h1>Tamanho da janela da rede de jogadas</h1>
+<section class="experiment other" id="2026-11-10-window-size-top"><div class="folder"><span class="badge other">testada, não entrou</span>2026-11-10-window-size</div><h1>Tamanho da janela da rede de jogadas</h1>
 
 <p><strong>Pergunta.</strong> A rede vê uma janela de 15×15 à volta da cabeça. No piloto (58 partidas) só se compararam 15 e 31, e 31 perdeu por sobreajuste. Com ~5× mais dados, uma janela maior (ou menor) ajuda?</p>
 <p><strong>Método.</strong> A mesma rede (MLP 256-128, 5 épocas, política só de procuras com 800+ iterações) treinada nas gerações 1 e 2 do ciclo (300 partidas) com a janela cortada a 11, 15, 21 e 31 (as partidas guardam 31×31). Duas medidas:</p>
@@ -1493,8 +1508,8 @@ nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); fo
 </ul>
 
 </section>
-<section class="experiment" id="2026-11-12-opponent-model-top"><div class="folder">2026-11-12-opponent-model</div><h1>Modelo dos adversários na procura</h1>
-
+<section class="experiment main" id="2026-11-12-opponent-model-top"><div class="folder"><span class="badge main">linha principal · 3</span>2026-11-12-opponent-model</div><h1>Modelo dos adversários na procura</h1>
+<div class="banner"><b>Na linha principal:</b> os adversários simulados por uma tabela ajustada às outras equipas (1,13 lugares)</div>
 <p>Partidas animadas e as tabelas das arenas: <a href="2026-11-12-opponent-model/report.html"><code>report.html</code></a> (abrir no browser a partir do clone; o GitLab mostra o HTML como código).</p>
 <p><strong>Pergunta.</strong> Dentro da procura, em cada iteração cada adversário dá um passo simulado. No agente de antes, a rede (<code>net1</code>) move os adversários a ≤ 7 células e os outros fazem um movimento livre qualquer, ao acaso. Que modelo prevê melhor o que os outros riders fazem, e com que modelo a procura joga melhor?</p>
 <p><strong>Resposta curta.</strong></p>
@@ -1919,8 +1934,8 @@ nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); fo
 <p>Sozinha, a tabela refeita prevê claramente melhor, e os dias recentes melhor ainda (as equipas mudam). Mas o agente ajusta a tabela a cada adversário durante a partida, e com isso a diferença quase desaparece (+0,002 a +0,003). Não foi mudada: o ganho previsto é pequeno e não está testado em partidas.</p>
 
 <details class="report"><summary>Relatório completo, com as partidas animadas (<a href="2026-11-12-opponent-model/report.html">abrir à parte</a>)</summary><iframe loading="lazy" data-src="2026-11-12-opponent-model/report.html" title="Modelo dos adversários na procura"></iframe></details></section>
-<section class="experiment" id="2026-11-13-foveated-mlp-top"><div class="folder">2026-11-13-foveated-mlp</div><h1>A rede que vê mais longe: a MLP foveada (13–22 Nov)</h1>
-
+<section class="experiment main" id="2026-11-13-foveated-mlp-top"><div class="folder"><span class="badge main">linha principal · 4</span>2026-11-13-foveated-mlp</div><h1>A rede que vê mais longe: a MLP foveada (13–22 Nov)</h1>
+<div class="banner"><b>Na linha principal:</b> uma rede que vê o tabuleiro distante, treinada no valor de cada jogada</div>
 <p><strong>Pergunta.</strong> A <code>net1</code> (a rede que dá os priors à procura) só vê 15×15 células à volta da cabeça. Uma rede que veja também o resto do tabuleiro, grosseiro ao longe, e as cabeças mais próximas, escolhe melhores jogadas?</p>
 <p><strong>Resposta.</strong> Sim, mas só depois de mudar os alvos de treino. Com os alvos de sempre (as visitas de uma procura de 800 iterações), a informação distante é aprendida e usada, mas não acerta. Com alvos tirados do <strong>valor</strong> de cada jogada (softmax((q − max q)/τ), τ = 0,01), a MLP foveada passa a acertar muito mais nas posições difíceis. É essa rede, com o tabuleiro distante em blocos 4×4 (<code>u4</code>), que o agente submetido usa na raiz (<code>agents/mcts/fovea_root.py</code>, <code>agents/mcts/weights/fovea_u4_drift.npz</code>; as partidas em <code>../2026-11-20-root-prior</code>).</p>
 <h2 id="2026-11-13-foveated-mlp-como-se-mede-o-conjunto-de-referência">Como se mede: o conjunto de referência</h2>
@@ -2009,7 +2024,7 @@ nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); fo
 <p>Os scripts correram numa pasta de dados com esta mesma disposição; os jogos de treino (as amostras do ciclo de treino, <code>loop_table/</code>, vários GB) e os modelos (.pt) não estão no repositório. <code>score_select.py</code> importa ainda o código da rede de tabuleiro inteiro (<code>wbcode/</code>, <code>../2026-11-10-whole-board-net</code>).</p>
 
 </section>
-<section class="experiment" id="2026-11-13-opponent-history-top"><div class="folder">2026-11-13-opponent-history</div><h1>A história de cada adversário (13–14 Nov)</h1>
+<section class="experiment other" id="2026-11-13-opponent-history-top"><div class="folder"><span class="badge other">testada, não entrou</span>2026-11-13-opponent-history</div><h1>A história de cada adversário (13–14 Nov)</h1>
 
 <p><strong>Pergunta.</strong> A procura move os adversários simulados por uma tabela de P(em frente) que só olha para a jogada anterior (<code>2026-11-12-opponent-model</code>). Olhar para mais história (quantas retas seguidas, o lado da última viragem) ou contar o que <strong>este</strong> adversário já fez nesta partida prevê melhor as jogadas, e joga melhor?</p>
 <p><strong>Resposta: prevê um pouco melhor, mas nas partidas não se separou da tabela.</strong></p>
@@ -2023,7 +2038,7 @@ nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); fo
 <p><code>history.py</code>, <code>counting.py</code> e <code>arena.sh</code>. As tabelas ajustadas estão em <code>agents/mcts/weights/</code>, e o ajuste em <code>agents/mcts/train/ladder.py</code>.</p>
 
 </section>
-<section class="experiment" id="2026-11-14-alphazero-top"><div class="folder">2026-11-14-alphazero</div><h1>AlphaZero em 32×32 com 4 riders (parado)</h1>
+<section class="experiment other" id="2026-11-14-alphazero-top"><div class="folder"><span class="badge other">testada, não entrou</span>2026-11-14-alphazero</div><h1>AlphaZero em 32×32 com 4 riders (parado)</h1>
 
 <p><strong>Pergunta:</strong> uma rede de tabuleiro inteiro treinada só por self-play (AlphaZero: procura + rede, sem território nem nenhuma heurística) aprende a jogar bem? O plano é crescer por fases: <strong>32×32 com 4 riders → 64×64 com 4 riders → 128×128 com 16 riders</strong>, cada fase a começar da rede da anterior.</p>
 <p><strong>Estado:</strong> parado. A melhor rede é a v140 do run6. As versões seguintes, treinadas quase só em 64×64, pioraram em 32×32 (+0,74 [+0,38; +1,09] lugares) e o run foi parado. Contra o MCTS de então (800 iterações): igual em 32×32 (+0,006 [−0,24; +0,24], 80 partidas), 0,71 lugares atrás em 64×64 (+0,71 [+0,28; +1,09], 40 partidas). Nada disto entrou no agente do torneio. O custo medido em 128×128 com 16 riders e o caminho para continuar estão em <code>2026-12-04-future-work</code>.</p>
@@ -2142,7 +2157,7 @@ nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); fo
 <p>Um run do zero: <code>scripts/run6_launch.sh</code> mostra os comandos de self-play, treino e promoção.</p>
 
 </section>
-<section class="experiment" id="2026-11-17-kept-space-top"><div class="folder">2026-11-17-kept-space</div><h1>O espaço que guardamos</h1>
+<section class="experiment other" id="2026-11-17-kept-space-top"><div class="folder"><span class="badge other">testada, não entrou</span>2026-11-17-kept-space</div><h1>O espaço que guardamos</h1>
 
 <p><strong>Pergunta.</strong> Nas partidas da equipa docente chegamos ao turno 200 com tanto território como as melhores equipas, mas isolamo-nos mais tarde e numa região mais pequena. Três mudanças na procura atacam as causas que se veem no código. Alguma delas, ou as três juntas, faz-nos guardar mais espaço e acabar mais à frente?</p>
 <h2 id="2026-11-17-kept-space-1-o-diagnóstico-statspy-staff-resultsstafftxt">1. O diagnóstico (<code>stats.py staff</code>, <code>results/staff.txt</code>)</h2>
@@ -2438,7 +2453,7 @@ nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); fo
 </ul>
 
 </section>
-<section class="experiment" id="2026-11-17-mm-all-versions-top"><div class="folder">2026-11-17-mm-all-versions</div><h1>Todos os minimax desde o mm_paranoid_all</h1>
+<section class="experiment other" id="2026-11-17-mm-all-versions-top"><div class="folder"><span class="badge other">testada, não entrou</span>2026-11-17-mm-all-versions</div><h1>Todos os minimax desde o mm_paranoid_all</h1>
 
 <p><strong>Pergunta.</strong> Como se comparam todas as versões do minimax desde o <code>mm_paranoid_all</code>, nas mesmas partidas? Em particular, as duas novas: o <code>mm_maxn</code> (max-n em vez de paranoico) e o <code>mm_offensive</code> (estratégia ofensiva dirigida).</p>
 <p><strong>Partidas</strong> (<code>run.py</code>, <code>game.py</code>): 128², 8 riders por partida, um lugar para cada versão:</p>
@@ -2559,7 +2574,7 @@ python experiments/2026-11-17-mm-all-versions/report.py</code></pre>
 </ul>
 
 </section>
-<section class="experiment" id="2026-11-17-mm-opponent-table-top"><div class="folder">2026-11-17-mm-opponent-table</div><h1>A tabela dos adversários no minimax</h1>
+<section class="experiment other" id="2026-11-17-mm-opponent-table-top"><div class="folder"><span class="badge other">testada, não entrou</span>2026-11-17-mm-opponent-table</div><h1>A tabela dos adversários no minimax</h1>
 
 <p><strong>Pergunta.</strong> A tabela P(seguir em frente) melhorou a procura do MCTS em +1,13 lugares (<code>../2026-11-12-opponent-model</code>). Melhora também os minimax?</p>
 <ul>
@@ -2684,7 +2699,7 @@ python experiments/2026-11-17-mm-opponent-table/report.py</code></pre>
 </ul>
 
 </section>
-<section class="experiment" id="2026-11-17-student-top"><div class="folder">2026-11-17-student</div><h1>O aluno: um valor aprendido nas folhas da procura (17–20 Nov, trabalho em curso)</h1>
+<section class="experiment other" id="2026-11-17-student-top"><div class="folder"><span class="badge other">testada, não entrou</span>2026-11-17-student</div><h1>O aluno: um valor aprendido nas folhas da procura (17–20 Nov, trabalho em curso)</h1>
 
 <p><strong>Pergunta.</strong> A procura avalia cada folha pelo território (as células a que chegamos primeiro). Uma rede treinada no que acontece nas partidas (o nosso lugar 100 e 300 turnos depois e no fim) avalia melhor as folhas?</p>
 <p><strong>Estado: não.</strong> Todas as versões ficaram atrás do MCTS de main em partidas; não está em nenhum agente submetido. O código de procura que o usa (<code>agents/mcts/student.py</code>, a opção <code>student=</code> do <code>_play</code>) está no repositório, desligado por omissão.</p>
@@ -2744,7 +2759,7 @@ python experiments/2026-11-17-mm-opponent-table/report.py</code></pre>
 <p>Os testes (<code>test_*.py</code>) que precisam de jogos ou modelos guardados fora do repositório saltam quando não os encontram.</p>
 
 <details class="report"><summary>Relatório completo, com as partidas animadas (<a href="2026-11-17-student/report.html">abrir à parte</a>)</summary><iframe loading="lazy" data-src="2026-11-17-student/report.html" title="O aluno: um valor aprendido nas folhas da procura (17–20 Nov, trabalho em curso)"></iframe></details></section>
-<section class="experiment" id="2026-11-17-tournaments-top"><div class="folder">2026-11-17-tournaments</div><h1>Torneios de 16 e 17 de novembro</h1>
+<section class="experiment tour" id="2026-11-17-tournaments-top"><div class="folder"><span class="badge tour">torneio oficial</span>2026-11-17-tournaments</div><h1>Torneios de 16 e 17 de novembro</h1>
 
 <p>As oito partidas refeitas e animadas: <a href="2026-11-17-tournaments/report.html"><code>report.html</code></a>.</p>
 <ul>
@@ -2757,8 +2772,8 @@ python experiments/2026-11-17-mm-opponent-table/report.py</code></pre>
 </ul>
 
 <details class="report"><summary>Relatório completo, com as partidas animadas (<a href="2026-11-17-tournaments/report.html">abrir à parte</a>)</summary><iframe loading="lazy" data-src="2026-11-17-tournaments/report.html" title="Torneios de 16 e 17 de novembro"></iframe></details></section>
-<section class="experiment" id="2026-11-20-root-prior-top"><div class="folder">2026-11-20-root-prior</div><h1>A MLP foveada na raiz e a árvore partilhada</h1>
-
+<section class="experiment main" id="2026-11-20-root-prior-top"><div class="folder"><span class="badge main">linha principal · 5</span>2026-11-20-root-prior</div><h1>A MLP foveada na raiz e a árvore partilhada</h1>
+<div class="banner"><b>Na linha principal:</b> essa MLP na raiz, mais forte no início, e uma árvore para os 8 núcleos: submetido a 25 Nov</div>
 <p><strong>Pergunta.</strong> A net1 só vê 15×15 células à volta da cabeça. Uma rede que vê também o tabuleiro distante e as cabeças mais próximas (a MLP foveada, <code>agents/mcts/fovea_root.py</code>) dá palpites melhores à procura? Quanto deve a procura confiar neles, e como usar os 8 núcleos do torneio?</p>
 <p>O resultado é o agente submetido, <code>agents/mcts/sharp.py</code>: o MCTS de main com a MLP na raiz (k 1,5 até ao turno 100, a descer até 0,5 no turno 400) e uma árvore que os 8 núcleos procuram ao mesmo tempo.</p>
 <p><strong>O relatório, com as partidas animadas e a vista do que a MLP vê turno a turno, é o <code>report.html</code></strong> (<code>python report.py</code>; a vista lê <code>results/mlp_SEED.*</code>, gravados por <code>mlp_record.py</code>).</p>
@@ -2819,7 +2834,7 @@ python experiments/2026-11-17-mm-opponent-table/report.py</code></pre>
 <p>As partidas estão no arquivo (<code>data/games</code>, fontes <code>root-prior/*</code>).</p>
 
 <details class="report"><summary>Relatório completo, com as partidas animadas (<a href="2026-11-20-root-prior/report.html">abrir à parte</a>)</summary><iframe loading="lazy" data-src="2026-11-20-root-prior/report.html" title="A MLP foveada na raiz e a árvore partilhada"></iframe></details></section>
-<section class="experiment" id="2026-11-23-mm-deaths-top"><div class="folder">2026-11-23-mm-deaths</div><h1>Como acabam os minimax</h1>
+<section class="experiment other" id="2026-11-23-mm-deaths-top"><div class="folder"><span class="badge other">testada, não entrou</span>2026-11-23-mm-deaths</div><h1>Como acabam os minimax</h1>
 
 <p><strong>Pergunta.</strong> Antes de mudar mais alguma coisa nos minimax: como é que perdem? Ficam fechados numa região pequena, chocam de cabeça, perdem células no enchimento, ou é um rider fora da equipa que os fecha?</p>
 <p><strong>Partidas.</strong> As 327 partidas 128² com 8 riders de <code>../2026-11-17-mm-all-versions</code> (200) e <code>../2026-11-17-mm-opponent-table</code> (127), repetidas a partir das jogadas guardadas: 2 616 riders. Os minimax jogaram a 0,25 s por jogada; os MCTS da segunda experiência a 800 iterações fixas, não o agente do torneio. As duas experiências foram jogadas com <code>stop_sealed</code>: um rider fechado na sua região (nenhum outro lá pode entrar) passa a ser movido pelo solver partilhado, e cada lugar guarda o turno do fecho.</p>
@@ -3068,7 +3083,7 @@ python experiments/2026-11-23-mm-deaths/report.py                          # as 
 </ul>
 
 </section>
-<section class="experiment" id="2026-11-23-mm-vs-mcts-1s-top"><div class="folder">2026-11-23-mm-vs-mcts-1s</div><h1>Os melhores minimax contra o MCTS submetido, a 1 s</h1>
+<section class="experiment other" id="2026-11-23-mm-vs-mcts-1s-top"><div class="folder"><span class="badge other">testada, não entrou</span>2026-11-23-mm-vs-mcts-1s</div><h1>Os melhores minimax contra o MCTS submetido, a 1 s</h1>
 
 <p><strong>Pergunta.</strong> Onde estão os melhores minimax (<code>mm_table</code>, <code>mm_brs</code>, <code>mm_paranoid_all</code>, <code>mm_maxn</code>) em relação ao MCTS que está submetido? Desde <code>2026-11-10-mm-vs-mcts-sizes</code> (onde o <code>mm_ordering</code> empatou com os MCTS com rede, em tabuleiros pequenos e com um núcleo por lugar), nenhum minimax jogou contra o agente do torneio tal como é submetido.</p>
 <p><strong>Método.</strong> Cada jogo tem 5 riders em 128²: o MCTS submetido (<code>agents.mcts.sharp</code>, o que o <code>play.py</code> da raiz importa, com todos os núcleos e configurado como no torneio) e os quatro minimax. Joga-se 1 s por jogada, até 2000 turnos, jogos completos (cada agente faz o seu próprio enchimento), com seeds a partir de 6 100 000. Os jogos correm <strong>um de cada vez</strong>, porque o MCTS usa os 8 núcleos e os minimax jogam à vez com ele. Compara-se o lugar no mesmo jogo: lugar do outro − lugar do minimax, com IC 95% por reamostragem de jogos.</p>
@@ -3087,7 +3102,7 @@ python experiments/2026-11-23-mm-deaths/report.py                          # as 
 <p>Ainda a correr.</p>
 
 </section>
-<section class="experiment" id="2026-11-24-margin-calibration-top"><div class="folder">2026-11-24-margin-calibration</div><h1>A margem: corrigir a procura por simular adversários mais fracos do que os reais (24–25 Nov)</h1>
+<section class="experiment other" id="2026-11-24-margin-calibration-top"><div class="folder"><span class="badge other">testada, não entrou</span>2026-11-24-margin-calibration</div><h1>A margem: corrigir a procura por simular adversários mais fracos do que os reais (24–25 Nov)</h1>
 
 <p><strong>A ideia (24 Nov).</strong> O nosso agente fechava-se cedo e defendia. A teoria: a procura move os adversários simulados com uma tabela (P(seguir em frente | jogada anterior, jogadas livres, parede à frente)), muito mais fraca do que a procura deles. Nas linhas da procura o adversário "falha" a jogada que nos cortaria, por isso a folha conta-nos células que um adversário real tomaria: a procura é otimista e não vê o espaço a fechar-se. A correção proposta foi uma <strong>margem</strong>: na folha, contar cada adversário alguns passos mais perto de cada célula. Quantos passos? Medir, e talvez conforme a posição e a profundidade.</p>
 <p><strong>Resposta: medida, não ajudou.</strong> O viés existe e mede-se bem (~0,45 passos por turno simulado, muito maior no fim do jogo); mas nenhuma versão da margem ganhou ao <code>sharp</code> em partidas, e a regra de paragem, fixada antes, terminou a linha a 25 Nov. Nenhuma entrou no agente.</p>
@@ -3334,7 +3349,7 @@ python experiments/2026-11-23-mm-deaths/report.py                          # as 
 <p>As partidas (<code>margin_match</code>, <code>mixed_match</code>, <code>three_match</code>, <code>cp_match</code>) não estão no repositório.</p>
 
 <details class="report"><summary>Relatório completo, com as partidas animadas (<a href="2026-11-24-margin-calibration/report.html">abrir à parte</a>)</summary><iframe loading="lazy" data-src="2026-11-24-margin-calibration/report.html" title="A margem: corrigir a procura por simular adversários mais fracos do que os reais (24–25 Nov)"></iframe></details></section>
-<section class="experiment" id="2026-11-24-opponent-direction-top"><div class="folder">2026-11-24-opponent-direction</div><h1>Um modelo barato de para onde vão os outros riders (24 Nov)</h1>
+<section class="experiment other" id="2026-11-24-opponent-direction-top"><div class="folder"><span class="badge other">testada, não entrou</span>2026-11-24-opponent-direction</div><h1>Um modelo barato de para onde vão os outros riders (24 Nov)</h1>
 
 <p><strong>Pergunta.</strong> A procura sorteia cada jogada dos adversários de uma tabela (<code>straight_staff_open.json</code>): P(em frente | jogada anterior, jogadas livres, parede à frente), com as viragens divididas ao meio. Os adversários simulados ficam para trás dos reais (<a href="2026-11-24-opponent-direction/../2026-11-24-margin-calibration"><code>2026-11-24-margin-calibration</code></a>). Um modelo clássico e rápido de cada jogada (sem rede) prevê melhor os riders reais, de forma que a procura o possa usar em todas as jogadas simuladas?</p>
 <p><strong>Resposta: diz quando um rider vira, quase nada para que lado.</strong> Com os factos baratos o ganho sobre a tabela é nulo; com a reta que o rider já leva, +0,03 nats por decisão; um objetivo lido do tabuleiro inteiro vale pouco mais do que uma moeda à profundidade das folhas.</p>
@@ -3418,7 +3433,7 @@ python experiments/2026-11-23-mm-deaths/report.py                          # as 
 <p>Nada disto entrou na procura: o ganho não pagava o custo. A previsão dos caminhos dos adversários voltou depois com uma CNN (a cabeça de trilhos, 25 Nov), e a previsão de cada equipa com clones e o <code>voronoi_greedy</code> (<a href="2026-11-24-opponent-direction/../2026-12-01-exploit"><code>2026-12-01-exploit</code></a>).</p>
 
 <details class="report"><summary>Relatório completo, com as partidas animadas (<a href="2026-11-24-opponent-direction/report.html">abrir à parte</a>)</summary><iframe loading="lazy" data-src="2026-11-24-opponent-direction/report.html" title="Um modelo barato de para onde vão os outros riders (24 Nov)"></iframe></details></section>
-<section class="experiment" id="2026-12-01-exploit-top"><div class="folder">2026-12-01-exploit</div><h1>Prever os adversários que jogam como o voronoi_greedy</h1>
+<section class="experiment other" id="2026-12-01-exploit-top"><div class="folder"><span class="badge other">testada, não entrou</span>2026-12-01-exploit</div><h1>Prever os adversários que jogam como o voronoi_greedy</h1>
 
 <p><strong>Pergunta.</strong> O MCTS simula os adversários com uma tabela geral (P(seguir em frente | virou na jogada anterior, jogadas livres, distância à parede)), igual para todos. Algumas equipas jogam quase sempre a jogada do <code>voronoi_greedy</code>. Se o agente reconhecer, durante o jogo, quem joga assim, e a pesquisa contar com isso, joga melhor?</p>
 <p><strong>O que se mede aqui.</strong> Os jogos do torneio diário (transcrições do Moodle) e, na secção 6, partidas num campo que imita as outras equipas. Uma jogada é <em>informativa</em> quando o <code>voronoi_greedy</code> ou o rider viram: seguir os dois em frente não distingue nada (na abertura todos seguem em frente).</p>
@@ -3695,8 +3710,8 @@ python experiments/2026-11-23-mm-deaths/report.py                          # as 
 </ul>
 
 <details class="report"><summary>Relatório completo, com as partidas animadas (<a href="2026-12-01-exploit/report.html">abrir à parte</a>)</summary><iframe loading="lazy" data-src="2026-12-01-exploit/report.html" title="Prever os adversários que jogam como o voronoi_greedy"></iframe></details></section>
-<section class="experiment" id="2026-12-01-realistic-field-top"><div class="folder">2026-12-01-realistic-field</div><h1>Um campo realista: as outras equipas imitadas a partir das transcrições (1–3 Dez)</h1>
-
+<section class="experiment main" id="2026-12-01-realistic-field-top"><div class="folder"><span class="badge main">linha principal · 6</span>2026-12-01-realistic-field</div><h1>Um campo realista: as outras equipas imitadas a partir das transcrições (1–3 Dez)</h1>
+<div class="banner"><b>Na linha principal:</b> o campo que imita as 15 equipas: como medimos desde 1 Dez</div>
 <p><strong>Pergunta.</strong> Até 1 de dezembro testávamos cada variante do nosso agente contra campos feitos dos nossos próprios agentes (cópias do MCTS submetido, das variantes em teste e dos minimax da equipa). No torneio não há nenhuma cópia nossa. Um resultado medido num campo assim vale para o torneio?</p>
 <p><strong>Resposta: não, e construímos um campo que vale.</strong> No mesmo dia, o agente submetido acabou em 6,96 ± 0,94 lugares numa ronda e em 8,81 ± 1,23 na seguinte (≈ 2,3 erros-padrão), só porque os lugares à volta mudaram: numa partida os lugares somam sempre o mesmo, e as variantes novas tiravam lugares ao agente de base (talvez por o contrariarem). Um contraste medido assim depende do campo. O campo novo tem <strong>um só lugar em teste e 15 lugares que imitam as 15 outras equipas</strong>, construídos a partir das transcrições oficiais (21 Nov–1 Dez), e foi calibrado até o agente submetido ficar onde fica no torneio.</p>
 <p>O relatório (<code>python report.py</code>), com uma partida inteira do campo e os gráficos: <a href="2026-12-01-realistic-field/report.html"><code>report.html</code></a>.</p>
@@ -3788,7 +3803,7 @@ python experiments/2026-11-23-mm-deaths/report.py                          # as 
 <span id="2026-12-01-realistic-field-cb1-4"><a href="#2026-12-01-realistic-field-2026-12-01-realistic-field-cb1-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> paired_summ.py jogos_variante jogos_base  <span class="co"># uma variante contra a base, por semente</span></span></code></pre></div>
 
 <details class="report"><summary>Relatório completo, com as partidas animadas (<a href="2026-12-01-realistic-field/report.html">abrir à parte</a>)</summary><iframe loading="lazy" data-src="2026-12-01-realistic-field/report.html" title="Um campo realista: as outras equipas imitadas a partir das transcrições (1–3 Dez)"></iframe></details></section>
-<section class="experiment" id="2026-12-02-cell-weights-top"><div class="folder">2026-12-02-cell-weights</div><h1>Aprender por jogo quanto vale cada célula da folha (2–3 Dez)</h1>
+<section class="experiment other" id="2026-12-02-cell-weights-top"><div class="folder"><span class="badge other">testada, não entrou</span>2026-12-02-cell-weights</div><h1>Aprender por jogo quanto vale cada célula da folha (2–3 Dez)</h1>
 
 <p><strong>Pergunta.</strong> A folha do MCTS conta, para cada rider, as células de Voronoi que alcança primeiro: cada célula vale 1, e uma célula a igual distância de dois riders não é de ninguém. Os números são intuição. Uma célula disputada não deveria valer alguma coisa a quem está um pouco mais longe? Uma célula longe não deveria valer menos do que uma perto? Em vez de escolher, a ideia foi <strong>aprender os pesos com os resultados das partidas</strong>, a jogar no tamanho real (128×128, 16 riders), com exploração.</p>
 <p><strong>Resposta: em 79 pares de partidas não se detetou nenhum efeito dos pesos.</strong> O teste de declive deu p = 0,853, e os pesos andaram à volta do ponto de partida, que é a folha do agente submetido. Parado a 3 Dez. Nada mudou no agente.</p>
@@ -3955,7 +3970,7 @@ python experiments/2026-11-23-mm-deaths/report.py                          # as 
 <div class="sourceCode" id="2026-12-02-cell-weights-cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="2026-12-02-cell-weights-cb1-1"><a href="#2026-12-02-cell-weights-2026-12-02-cell-weights-cb1-1" aria-hidden="true" tabindex="-1"></a><span class="va">CODE</span><span class="op">=&lt;</span>árvore <span class="ex">com</span> a folha pesada<span class="op">&gt;</span> PY=<span class="op">&lt;</span>python<span class="op">&gt;</span> CORES=<span class="st">&quot;0 1 2 3&quot;</span> python es_driver.py run <span class="at">--k</span> 9</span></code></pre></div>
 
 <details class="report"><summary>Relatório completo, com as partidas animadas (<a href="2026-12-02-cell-weights/report.html">abrir à parte</a>)</summary><iframe loading="lazy" data-src="2026-12-02-cell-weights/report.html" title="Aprender por jogo quanto vale cada célula da folha (2–3 Dez)"></iframe></details></section>
-<section class="experiment" id="2026-12-02-field-reverification-top"><div class="folder">2026-12-02-field-reverification</div><h1>Voltar a medir, no campo realista, três variantes julgadas em campos de clones (2 Dez)</h1>
+<section class="experiment other" id="2026-12-02-field-reverification-top"><div class="folder"><span class="badge other">testada, não entrou</span>2026-12-02-field-reverification</div><h1>Voltar a medir, no campo realista, três variantes julgadas em campos de clones (2 Dez)</h1>
 
 <p><strong>Pergunta.</strong> Três variantes do MCTS tinham sido julgadas em campos feitos dos nossos próprios agentes: o peso do lugar 0,75 na folha, a MLP da raiz "ensinada" nos erros, e a folha <code>life</code>. Esses campos mudam o resultado (ver <a href="2026-12-02-field-reverification/../2026-12-01-realistic-field"><code>2026-12-01-realistic-field</code></a>). No campo que imita as outras equipas, alguma delas ganha ao agente submetido (<code>sharp</code>)?</p>
 <p><strong>Resposta: nenhuma.</strong> Nenhum intervalo exclui o zero, e as três foram paradas antes do fim previsto:</p>
@@ -4069,8 +4084,8 @@ python experiments/2026-11-23-mm-deaths/report.py                          # as 
 <p>Os lugares das variantes (<code>deployed</code>, <code>rw75</code>, <code>taught</code>, <code>life</code>) estão em <code>field_seats.py</code> de <code>2026-12-01-realistic-field</code>; os pesos da MLP ensinada (<code>teach_pun.npz</code>) não estão no repositório.</p>
 
 <details class="report"><summary>Relatório completo, com as partidas animadas (<a href="2026-12-02-field-reverification/report.html">abrir à parte</a>)</summary><iframe loading="lazy" data-src="2026-12-02-field-reverification/report.html" title="Voltar a medir, no campo realista, três variantes julgadas em campos de clones (2 Dez)"></iframe></details></section>
-<section class="experiment" id="2026-12-03-root-seeds-top"><div class="folder">2026-12-03-root-seeds</div><h1>Vinte MLPs na raiz em vez de uma (3–4 Dez)</h1>
-
+<section class="experiment main" id="2026-12-03-root-seeds-top"><div class="folder"><span class="badge main">linha principal · 7</span>2026-12-03-root-seeds</div><h1>Vinte MLPs na raiz em vez de uma (3–4 Dez)</h1>
+<div class="banner"><b>Na linha principal:</b> a média de 20 sementes na raiz (0,89 lugares): submetido a 4 Dez</div>
 <p><strong>Pergunta.</strong> A MLP foveada que dá os palpites à raiz (<code>agents/mcts/fovea_root.py</code>) é uma rede treinada com uma semente. Redes treinadas da mesma forma com outras sementes erram em posições diferentes. Se a raiz usar a <strong>média das probabilidades de 20 redes irmãs</strong> (a submetida e 19 treinadas como ela, só a semente muda), o agente joga melhor?</p>
 <p><strong>Resposta: sim, cerca de 0,9 lugares por partida, em 163 partidas emparelhadas.</strong> Abaixo da raiz fica a MLP submetida sozinha: 20 redes em cada nó custariam 20 vezes mais por nó e gastariam o orçamento de iterações. Na raiz custam 20 chamadas de ~0,2 ms por jogada.</p>
 <h2 id="2026-12-03-root-seeds-como-se-mediu">Como se mediu</h2>
@@ -4161,8 +4176,8 @@ python experiments/2026-11-23-mm-deaths/report.py                          # as 
 </ul>
 
 </section>
-<section class="experiment" id="2026-12-04-future-work-top"><div class="folder">2026-12-04-future-work</div><h1>Trabalho futuro: dois planos que ficaram por fazer (4 Dez)</h1>
-
+<section class="experiment main" id="2026-12-04-future-work-top"><div class="folder"><span class="badge main">linha principal · 8</span>2026-12-04-future-work</div><h1>Trabalho futuro: dois planos que ficaram por fazer (4 Dez)</h1>
+<div class="banner"><b>Na linha principal:</b> o que ficou por fazer: dados melhores para a MLP e o AlphaZero</div>
 <p>O agente que entregamos é o MCTS submetido com a média de 20 MLPs na raiz (<code>experiments/2026-12-03-root-seeds</code>, −0,89 ± 0,72 lugares em 163 partidas emparelhadas). Dois planos maiores ficaram parados. Não por terem falhado, mas porque cada um exige dias de computação antes da primeira resposta, e o primeiro resultado útil chegaria depois da entrega. Ficam aqui com o que medimos e por onde continuariam.</p>
 <h2 id="2026-12-04-future-work-1-dados-melhores-para-a-mlp-da-raiz">1. Dados melhores para a MLP da raiz</h2>
 <h3 id="2026-12-04-future-work-o-que-medimos">O que medimos</h3>
@@ -4221,9 +4236,14 @@ python experiments/2026-11-23-mm-deaths/report.py                          # as 
 </section></main></div><script>
 document.querySelectorAll('details.report').forEach(d => d.addEventListener('toggle', () => {
   const f = d.querySelector('iframe'); if (d.open && !f.src) f.src = f.dataset.src; }));
-document.getElementById('filter').addEventListener('input', e => {
-  const q = e.target.value.toLowerCase();
-  document.querySelectorAll('nav.side a[data-text]').forEach(a => a.style.display = a.dataset.text.includes(q) ? '' : 'none'); });
+function filt() {
+  const q = document.getElementById('filter').value.toLowerCase(), only = document.getElementById('only').checked;
+  document.querySelectorAll('nav.side a[data-text]').forEach(a =>
+    a.style.display = a.dataset.text.includes(q) && (!only || a.classList.contains('main')) ? '' : 'none');
+  document.querySelectorAll('section.experiment').forEach(s =>
+    s.style.display = !only || s.classList.contains('main') ? '' : 'none'); }
+document.getElementById('filter').addEventListener('input', filt);
+document.getElementById('only').addEventListener('change', filt);
 </script>
 </body>
 </html>

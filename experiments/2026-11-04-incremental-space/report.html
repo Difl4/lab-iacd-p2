@@ -29,6 +29,21 @@ nav.side { position:sticky; top:0; height:100vh; overflow:auto; width:300px; fle
 nav.side input { width:100%; padding:6px 8px; margin-bottom:10px; border:1px solid var(--line); border-radius:6px; }
 nav.side a { display:block; padding:3px 6px; color:var(--fg); text-decoration:none; border-radius:4px; }
 nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); font-family:ui-monospace,monospace; }
+.mainline { border:2px solid var(--accent); border-radius:10px; padding:14px 18px; margin:1.5em 0; background:#f3f7fd; }
+.mainline h2 { margin-top:0; } .mainline ol { margin:0; padding-left:0; list-style:none; counter-reset:step; }
+.mainline li { counter-increment:step; position:relative; padding:6px 0 6px 40px; border-left:2px solid #b9cdee; margin-left:13px; }
+.mainline li::before { content:counter(step); position:absolute; left:-14px; top:4px; width:26px; height:26px; border-radius:50%;
+  background:var(--accent); color:#fff; font-weight:700; text-align:center; line-height:26px; font-size:.85em; }
+.mainline li a { font-weight:600; }
+.experiment.main { border-top-color: var(--accent); }
+.badge { display:inline-block; font-size:.78em; font-weight:700; padding:2px 9px; border-radius:12px; margin-right:6px; }
+.badge.main { background:var(--accent); color:#fff; } .badge.tour { background:#b8860b; color:#fff; }
+.badge.other { background:#e4e8ee; color:var(--muted); }
+.banner { background:#eef3fb; border-left:4px solid var(--accent); padding:8px 12px; margin:.6em 0 1em; border-radius:0 6px 6px 0; }
+nav.side a.main { font-weight:700; } nav.side a.main .dot { color:var(--accent); }
+nav.side a.tour .dot { color:#b8860b; } nav.side a.other { color:var(--muted); } nav.side .dot { margin-right:3px; }
+nav.side label { display:block; margin:-4px 0 10px; color:var(--muted); }
+nav.side input[type=checkbox] { width:auto; margin:0 6px 0 2px; padding:0; vertical-align:middle; }
 @media (max-width: 900px) { nav.side { display:none; } }
 </style>
 </head>

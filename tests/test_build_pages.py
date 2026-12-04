@@ -41,3 +41,14 @@ def test_a_page_written_before_is_rewritten_but_never_an_own_report(tmp_path):
     assert B.write_folder_pages(tmp_path) == ["2026-01-01-a"]
     assert "Primeira, mudada" in (a / "report.html").read_text()
     assert "o relatório da própria pasta" in (b / "report.html").read_text()
+
+
+def test_the_main_line_is_marked_in_order_and_the_rest_is_not(tmp_path, monkeypatch):
+    from experiments import build_pages as B
+    _experiments(tmp_path)
+    monkeypatch.setattr(B, "MAIN_LINE", [("2026-01-02-b", "o que deu"), ("2026-99-99-missing", "não existe")])
+    B.write_index(tmp_path)
+    index = (tmp_path / "index.html").read_text()
+    assert 'class="experiment main" id="2026-01-02-b-top"' in index and "linha principal · 1" in index
+    assert 'class="experiment other" id="2026-01-01-a-top"' in index
+    assert index.count("<li>") == 1 and "o que deu" in index and "não existe" not in index

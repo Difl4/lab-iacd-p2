@@ -10,6 +10,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
 from experiments.gameview import page  # noqa: E402
+from experiments.mapview import MAPVIEW_CSS, MAPVIEW_JS, figure, load  # noqa: E402
 
 R = HERE / "results"
 MODELS = [("fit_decisions_v2.txt", "10 factos baratos à volta do rider"),
@@ -49,6 +50,27 @@ def main():
 <p>Ajustados em 9–13 Nov, avaliados em 16–24 Nov; intervalos de 95% por partida. A tabela divide as viragens ao meio
 (lado certo 0,500). Os dez factos à volta do rider não ganham nada; a reta que o rider já leva diz <b>quando</b> vai
 virar, e o lado certo só sobe para 0,61. O que decide para onde vai um rider real é a sua própria procura.</p>"""
+    views = sorted((HERE.parent / "2026-11-24-margin-calibration" / "results").glob("view_*.json"))
+    if views:
+        layers = [("tab", "a tabela da procura (% das linhas)", "var(--k4)", "fill"),
+                  ("dir", "o modelo de direção (% das linhas)", "var(--k2)", "fill"),
+                  ("real", "onde os riders foram de facto", "var(--them)", "dot")]
+        figs = ""
+        for f in views:
+            game, turns = load(f.with_suffix(""))
+            for u in turns.values():
+                u["note"] = ""
+            figs += figure(game, layers, turns, caption=(
+                f"Partida oficial {game['source'][:10]} n.º {game['source'][11:13]} ({len(game['names'])} riders; o "
+                f"nosso a dourado). Em cada turno, os {game['d']} turnos seguintes jogados {game['samples']} vezes "
+                "com os outros riders sorteados de cada modelo (a gravação é a da margem: "
+                "<code>2026-11-24-margin-calibration/forecast_view.py</code>)."))
+        body += (MAPVIEW_CSS + """
+<h2>Para onde cada modelo manda os riders, turno a turno</h2>
+<p>A roxo, as células por onde a tabela da procura faz passar cada rider nos 10 turnos seguintes; a verde-azulado,
+o modelo de direção; os pontos vermelhos são o caminho real. Os dois modelos espalham-se em cruz à volta da cabeça
+(sobretudo em frente, depois viragens para os dois lados); o modelo de direção segue mais a direito quando o rider já
+vinha a direito, mas nenhum sabe para que lado o rider vai virar.</p>""" + figs + MAPVIEW_JS)
     meta = "24 de novembro de 2026 · 56 partidas oficiais (9–24 Nov) · repetido a 3 Dez com as decisões guardadas"
     extra = "<style>.chart{max-width:100%;height:auto;margin:8px 0}.chart text:not([fill]){fill:var(--fg)}</style>"
     (HERE / "report.html").write_text(page("Para onde vão os outros riders: um modelo barato", meta, extra + body))

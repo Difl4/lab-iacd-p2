@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="generator" content="experiments/build_pages.py">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>O espaço que guardamos</title>
+<style>
+:root { --fg:#1d2433; --muted:#5b6578; --line:#dfe3ea; --bg:#ffffff; --side:#f5f7fa; --accent:#2c5fb3; }
+* { box-sizing: border-box; }
+body { margin:0; font:16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--fg); background:var(--bg); }
+main { max-width: 980px; margin: 0 auto; padding: 24px 32px 80px; }
+h1 { font-size: 1.7em; margin: 1.2em 0 .4em; } h2 { font-size: 1.3em; margin-top: 1.6em; }
+h3 { font-size: 1.1em; } a { color: var(--accent); }
+code { background:#f0f2f6; padding:.05em .3em; border-radius:4px; font-size:.92em; }
+pre { background:#f0f2f6; padding:12px; overflow:auto; border-radius:6px; } pre code { background:none; padding:0; }
+table { border-collapse: collapse; margin: 1em 0; font-size: .92em; display:block; overflow-x:auto; }
+th, td { border:1px solid var(--line); padding:5px 9px; text-align:left; vertical-align:top; }
+th { background: var(--side); }
+img { max-width: 100%; }
+.experiment { border-top: 3px solid var(--line); margin-top: 3em; padding-top: .5em; }
+.folder { color: var(--muted); font-family: ui-monospace, monospace; font-size: .85em; }
+details.report { margin: 1.5em 0; border:1px solid var(--line); border-radius:8px; }
+details.report > summary { cursor:pointer; padding:10px 14px; font-weight:600; background:var(--side); border-radius:8px; }
+details.report iframe { width:100%; height:85vh; border:0; border-top:1px solid var(--line); }
+.layout { display:flex; }
+nav.side { position:sticky; top:0; height:100vh; overflow:auto; width:300px; flex:none; background:var(--side);
+           border-right:1px solid var(--line); padding:16px 12px; font-size:.86em; }
+nav.side input { width:100%; padding:6px 8px; margin-bottom:10px; border:1px solid var(--line); border-radius:6px; }
+nav.side a { display:block; padding:3px 6px; color:var(--fg); text-decoration:none; border-radius:4px; }
+nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); font-family:ui-monospace,monospace; }
+@media (max-width: 900px) { nav.side { display:none; } }
+</style>
+</head>
+<body>
+<main><p><a href="../index.html">← todas as experiências</a></p>
+<h1 id="o-espaço-que-guardamos">O espaço que guardamos</h1>
+<p><strong>Pergunta.</strong> Nas partidas da equipa docente chegamos ao turno 200 com tanto território como as melhores equipas, mas isolamo-nos mais tarde e numa região mais pequena. Três mudanças na procura atacam as causas que se veem no código. Alguma delas, ou as três juntas, faz-nos guardar mais espaço e acabar mais à frente?</p>
+<h2 id="1-o-diagnóstico-statspy-staff-resultsstafftxt">1. O diagnóstico (<code>stats.py staff</code>, <code>results/staff.txt</code>)</h2>
+<p>As 28 partidas da equipa docente no arquivo (9 a 17 nov.), refeitas. Para cada rider: o território (células a que chega primeiro) no turno 200, o turno em que fica isolado, as células da região nesse turno, e <strong>guardado</strong> = região ao isolar / território no turno 200 (só os riders isolados depois do turno 200). Medianas:</p>
+<table>
+<thead>
+<tr>
+<th>equipa</th>
+<th>riders</th>
+<th>lugar médio</th>
+<th>território no t. 200</th>
+<th>isolado no turno</th>
+<th>região</th>
+<th>guardado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ihavenomouthbutimustscream</code></td>
+<td>24</td>
+<td>3,98</td>
+<td>1 104</td>
+<td>221</td>
+<td>1 267</td>
+<td><strong>0,93</strong></td>
+</tr>
+<tr>
+<td><code>MotoGPt</code></td>
+<td>20</td>
+<td>4,90</td>
+<td>910</td>
+<td>206</td>
+<td>922</td>
+<td>0,70</td>
+</tr>
+<tr>
+<td><strong>nós</strong></td>
+<td>28</td>
+<td>5,23</td>
+<td><strong>1 192</strong></td>
+<td><strong>333</strong></td>
+<td>635</td>
+<td><strong>0,56</strong></td>
+</tr>
+<tr>
+<td><code>tron-labs</code></td>
+<td>20</td>
+<td>5,67</td>
+<td>992</td>
+<td>240</td>
+<td>678</td>
+<td>0,64</td>
+</tr>
+<tr>
+<td><code>aarv_the_legacy</code></td>
+<td>28</td>
+<td>6,21</td>
+<td>751</td>
+<td>144</td>
+<td>588</td>
+<td>0,91</td>
+</tr>
+</tbody>
+</table>
+<p>Temos o maior território no turno 200 de todas as equipas e somos os últimos a ficar isolados, mas guardamos pouco mais de metade. A equipa mais forte guarda 0,93. Nas 8 partidas de 16 e 17 nov. fomos sempre nós que nos isolámos (<code>../2026-11-17-tournaments</code>). Amostra pequena por equipa (20–28 riders), mas o padrão é o mesmo em todos os dias.</p>
+<p>O que no código explica isto:</p>
+<ol type="1">
+<li><strong>A folha não distingue o disputado do selado.</strong> <code>leaf_value</code> conta uma célula a que chegamos primeiro como nossa, mesmo que um adversário ainda a possa tomar. A folha <code>life</code> (<code>MCTS_LEAF=life</code>, <code>../2026-11-10-life-leaf</code>) conta a disputada por metade; foi medida só com 6 riders contra nós próprios e o <code>greedy_space</code>, que não selam cedo.</li>
+<li><strong>Ninguém nos ataca na simulação.</strong> A tabela prevê bem o que os outros fazem <em>em média</em>; nenhum adversário simulado tenta cortar-nos, por isso o território disputado parece seguro.</li>
+<li><strong>A procura vê ~12–16 jogadas à frente</strong> (10 árvores × 7 000 iterações numa posição de 12 nov.), e o detetor de erros põe o turno decisivo de um auto-fecho, em mediana, 25 turnos antes do fecho (<code>../2026-11-08-mistake-finder</code>).</li>
+</ol>
+<h2 id="2-o-que-mudou-no-agente-tudo-desligado-por-omissão">2. O que mudou no agente (tudo desligado por omissão)</h2>
+<table>
+<thead>
+<tr>
+<th>opção</th>
+<th>o quê</th>
+<th>onde</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>MCTS_HOSTILE=k:q</code></td>
+<td>os <code>k</code> adversários mais próximos por células livres (na raiz) trocam, com probabilidade <code>q</code> em cada passo simulado, a jogada do seu modelo pela jogada livre que mais aproxima a cabeça da nossa (distância no toro)</td>
+<td><code>standard.hostile_moves</code></td>
+</tr>
+<tr>
+<td><code>MCTS_ROLLOUT=d</code></td>
+<td>uma linha que sai da árvore viva joga mais <code>d</code> passos antes de a folha ser avaliada: os adversários como na árvore, nós uma jogada livre que não entra num beco, ao acaso</td>
+<td><code>standard.rollout_move</code></td>
+</tr>
+<tr>
+<td>folha <code>life</code> mais rápida</td>
+<td><code>nb_front_territory</code> numa só pesquisa em largura: a fronteira é marcada durante o enchimento, distância e dono numa só matriz</td>
+<td><code>optimized.nb_front_territory</code></td>
+</tr>
+<tr>
+<td>geração</td>
+<td><code>generate.py --leaf life --hostile K Q --rollout D</code>: partidas de treino jogadas pela procura com estas opções, para uma rede que imite a mesma procura</td>
+<td><code>agents/mcts/train/generate.py</code></td>
+</tr>
+</tbody>
+</table>
+<p>Desligadas, as opções não tiram nenhum número aleatório a mais: a árvore é exatamente a de antes (testado). Os dois gémeos dão as mesmas árvores com cada opção e com a tabela dos adversários; a fronteira de uma só passagem é igual à do gémeo legível em 935 posições (<code>tests/test_mcts_kept_space.py</code>). Cada lugar lê as suas (<code>MCTS_HOSTILE_B</code>, ...).</p>
+<p><strong>Custo</strong> por iteração e por árvore, 10 árvores em paralelo, numa posição de 12 nov. com a <code>net1</code> e a tabela (<code>cost.py</code>, portátil ligado à corrente; a bateria em modo de poupança dobra os tempos e torna-os ruidosos):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>turno 60 (15 riders)</th>
+<th>turno 150 (12 riders)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>o agente submetido</td>
+<td>122–131 µs</td>
+<td>93–106 µs</td>
+</tr>
+<tr>
+<td>folha <code>life</code></td>
+<td>212 µs</td>
+<td>161 µs</td>
+</tr>
+<tr>
+<td>hostil 1:0,5</td>
+<td>124 µs</td>
+<td>92 µs</td>
+</tr>
+<tr>
+<td>rollout 8</td>
+<td>136 µs</td>
+<td>105 µs</td>
+</tr>
+<tr>
+<td>rollout 16</td>
+<td>158 µs</td>
+<td>101 µs</td>
+</tr>
+</tbody>
+</table>
+<p>O hostil é quase de graça; o rollout de 8 custa ~10%. A folha <code>life</code> custa ~1,6× a do território, ou seja, ~40% menos iterações em 1 s. A função que a calcula (<code>nb_front_territory</code>), medida sozinha contra a versão anterior no mesmo processo (melhor de 3 × 3 000 chamadas, a bateria): 218 → 178 µs no turno 60 e 178 → 147 µs no turno 150, de ~2,35× para ~1,9× o <code>nb_territory</code>.</p>
+<h2 id="3-a-arena-runpy-gamepy-reportpy">3. A arena (<code>run.py</code>, <code>game.py</code>, <code>report.py</code>)</h2>
+<p>17 riders em 128², como no torneio. Cinco variantes nossas, dois lugares cada, todas com a <code>net1</code>, a tabela das outras equipas e a contagem por adversário, <strong>800 iterações por jogada</strong>, um núcleo por lugar:</p>
+<table>
+<thead>
+<tr>
+<th>lugar</th>
+<th>variante</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A (<code>play</code>)</td>
+<td>o agente submetido</td>
+</tr>
+<tr>
+<td>B (<code>play_b</code>)</td>
+<td>A + folha <code>life</code></td>
+</tr>
+<tr>
+<td>C (<code>play_c</code>)</td>
+<td>A + o adversário mais próximo hostil, metade das vezes (<code>1:0.5</code>)</td>
+</tr>
+<tr>
+<td>D (<code>play_d</code>)</td>
+<td>A + rollout de 8 passos</td>
+</tr>
+<tr>
+<td>E (<code>play_e</code>)</td>
+<td>A + <code>life</code> + hostil + rollout + o corte na raiz (<code>MCTS_ROOT_CUT=0.2</code>, <code>../2026-11-10-root-veto</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>e 7 riders que não são nossos: 3 <code>voronoi_greedy</code> (erguem paredes contra os vizinhos e selam cedo, como as outras equipas) e os minimax <code>mm_brs_table</code>, <code>mm_table</code>, <code>mm_ordering</code> e <code>mm_paranoid_all</code>, a 0,25 s por jogada. Os lugares rodam com a semente. Cada partida acaba quando todos estão isolados (<code>--stop-sealed</code>: o solver comum enche e estima).</p>
+<p><strong>Limites:</strong> 10 dos 17 lugares são nossos (no torneio somos 1 de 17); os minimax jogam com um terço do seu tempo; 800 iterações fixas em vez de 1 s, por isso a folha <code>life</code> e o rollout não pagam aqui o seu custo em iterações. Uma variante que ganhe aqui tem de ser confirmada a 1 s.</p>
+<p><strong>Regra, fixada antes dos resultados.</strong> 200 partidas (sementes 9 600 000–9 600 199). Por partida, a diferença de uma variante = lugar médio dos dois lugares de A − o dos dois dela (&gt; 0: a variante ficou à frente), intervalo de 95% por reamostragem de partidas. Uma variante passa à confirmação a 1 s se o limite inferior for &gt; 0. Medidas secundárias, sem decisão: o território no turno 200, o turno do isolamento, a região e o guardado de cada variante (<code>stats.py</code>). Uma leitura intermédia às 48 partidas, que não decide nada.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">nohup</span> caffeinate <span class="at">-i</span> python experiments/2026-11-17-kept-space/run.py <span class="at">--games</span> 200 <span class="at">--par</span> 8 <span class="op">&gt;</span> /dev/null <span class="dv">2</span><span class="op">&gt;&amp;</span><span class="dv">1</span> <span class="kw">&amp;</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">tail</span> <span class="at">-f</span> experiments/2026-11-17-kept-space/results/run.log</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> experiments/2026-11-17-kept-space/report.py               <span class="co"># o resultado até agora</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">touch</span> experiments/2026-11-17-kept-space/results/STOP             <span class="co"># parar com calma (as partidas a meio acabam)</span></span></code></pre></div>
+<p>O código é copiado para <code>~/.cache/lab-iacd-p2/kept-space</code> na primeira execução; <code>--fresh-code</code> copia de novo. Uma partida durante a qual a máquina adormeceu não é guardada e volta à fila. <strong>Ligar o portátil à corrente</strong>: a bateria e a tampa fechada adormecem o Mac apesar do <code>caffeinate -i</code>, e então nenhuma partida chega ao fim (a primeira tentativa, a 17 nov. às 10h53, perdeu as 27 que começou assim). Com 8 partidas em paralelo, conta-se ~15 min por partida.</p>
+<h2 id="resultados">Resultados</h2>
+<p><strong>Parada por futilidade às 127 de 200 partidas</strong> (22 nov., sementes 9 600 000–9 600 126, <code>results/STOP</code>). A decisão de parar foi tomada numa leitura às 100 partidas; as 27 a mais são as que já estavam a meio e as que acabaram entretanto, e entram todas abaixo. <code>python experiments/2026-11-17-kept-space/report.py</code>:</p>
+<table>
+<thead>
+<tr>
+<th>variante</th>
+<th>lugar médio</th>
+<th>contra A</th>
+<th>IC 95%</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>B: folha <code>life</code></td>
+<td>7,96</td>
+<td>+0,13</td>
+<td>[−0,70; +0,93]</td>
+</tr>
+<tr>
+<td><strong>A: o agente submetido</strong></td>
+<td><strong>8,09</strong></td>
+<td>—</td>
+<td></td>
+</tr>
+<tr>
+<td>C: o mais próximo hostil (1:0,5)</td>
+<td>8,59</td>
+<td>−0,50</td>
+<td>[−1,33; +0,30]</td>
+</tr>
+<tr>
+<td>E: B + C + D + root cut 0,2</td>
+<td>9,23</td>
+<td><strong>−1,14</strong></td>
+<td><strong>[−1,96; −0,30]</strong></td>
+</tr>
+<tr>
+<td>D: rollout de 8 passos</td>
+<td>9,68</td>
+<td><strong>−1,59</strong></td>
+<td><strong>[−2,31; −0,89]</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Nenhuma variante passa a regra. 0 incidentes; a jogada mais lenta, 0,37 s.</p>
+<p>O espaço guardado (<code>stats.py</code>, medianas por rider; "guardado" = região em que fica isolado / território no turno 200):</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>território no turno 200</th>
+<th>isolado no turno</th>
+<th>região</th>
+<th>guardado</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td>762</td>
+<td>366</td>
+<td>401</td>
+<td>0,53</td>
+</tr>
+<tr>
+<td>B <code>life</code></td>
+<td>761</td>
+<td>336</td>
+<td>460</td>
+<td><strong>0,63</strong></td>
+</tr>
+<tr>
+<td>C hostil</td>
+<td>779</td>
+<td>380</td>
+<td>364</td>
+<td>0,53</td>
+</tr>
+<tr>
+<td>D rollout</td>
+<td>670</td>
+<td>390</td>
+<td>287</td>
+<td>0,45</td>
+</tr>
+<tr>
+<td>E tudo</td>
+<td>646</td>
+<td>373</td>
+<td>341</td>
+<td>0,54</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>A arena reproduz o problema:</strong> A guarda 0,53 do território do turno 200 (0,56 nas partidas da equipa docente).</li>
+<li><strong>O rollout (D) piora, e é o único resultado claro:</strong> regiões mais pequenas (287 contra 401 células) com as mesmas iterações. Hipótese, não medida: a jogada do rollout (<code>standard.rollout_move</code>) é fraca, as linhas morrem por acaso e a folha fica pessimista e com mais ruído. O E perde sobretudo por ter o rollout; não diz nada do root cut sozinho.</li>
+<li><strong>A folha <code>life</code> (B) guarda mais</strong> (0,63 contra 0,53, região +59 células), isola-se 30 turnos mais cedo, e o lugar fica igual: o mesmo padrão de <code>../2026-11-10-life-leaf</code>.</li>
+<li><strong>O adversário hostil (C) não guarda mais</strong> (0,53): a procura não parece estar a dar o território disputado como seguro por ter adversários demasiado brandos.</li>
+</ul>
+<p><strong>Porque parámos.</strong> Com o ruído destas partidas (erro-padrão da diferença ~0,42 lugares às 127, ~0,33 às 200), passar a regra pede uma média final acima de ~+0,65. Para o B, isso obrigava as 73 partidas que faltavam a dar em média +1,55 ou mais: ~0,5% de probabilidade se o efeito real for o observado (+0,13), ~3% se fosse +0,5. Para o C (−0,50) seria ainda menos; D e E já estão claramente abaixo de A. As partidas que faltavam (~2 h 40 de máquina) não podiam mudar a decisão. Parar por futilidade não aumenta os falsos positivos da regra: só pode fazer perder uma variante que passaria, e aqui essa probabilidade é pequena.</p>
+<p><strong>O A desta arena já não é o agente submetido.</strong> No mesmo dia (22 nov.) o <code>play.py</code> da raiz passou a importar o <code>agents.mcts.sharp</code> (uma só árvore partilhada pelos núcleos e as probabilidades da raiz da MLP foveada, <code>../2026-11-20-root-prior</code>). A arena compara as variantes com o <code>agents.mcts.play</code> de antes; nada aqui diz como se comportariam por cima do <code>sharp</code>.</p>
+<p><strong>A seguir.</strong> O root cut na raiz nunca jogou sozinho (só no E, ao lado do rollout). No <code>../2026-11-10-root-veto</code> corrigiu 15–19 de 40 erros confirmados sem falsos alarmes: uma arena A contra <code>MCTS_ROOT_CUT</code> sozinho é o próximo teste.</p>
+<h2 id="ficheiros">Ficheiros</h2>
+<ul>
+<li><code>stats.py</code>: o espaço guardado por rider, nas partidas da equipa docente (<code>staff</code>) ou nas da arena (<code>arena</code>).</li>
+<li><code>game.py</code>, <code>run.py</code>: uma partida e a fila de partidas (copiados de <code>../2026-11-17-mm-opponent-table</code>).</li>
+<li><code>report.py</code>: as diferenças emparelhadas contra A e o espaço guardado por variante.</li>
+<li><code>cost.py</code>: o custo por iteração de cada opção (secção 2).</li>
+<li><code>results/staff.txt</code>: a tabela da secção 1, completa.</li>
+</ul>
+
+<p><a href="../index.html">← todas as experiências</a></p></main>
+</body>
+</html>

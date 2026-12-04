@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="generator" content="experiments/build_pages.py">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>space incremental: quantas vezes basta fazer S − 1?</title>
+<style>
+:root { --fg:#1d2433; --muted:#5b6578; --line:#dfe3ea; --bg:#ffffff; --side:#f5f7fa; --accent:#2c5fb3; }
+* { box-sizing: border-box; }
+body { margin:0; font:16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--fg); background:var(--bg); }
+main { max-width: 980px; margin: 0 auto; padding: 24px 32px 80px; }
+h1 { font-size: 1.7em; margin: 1.2em 0 .4em; } h2 { font-size: 1.3em; margin-top: 1.6em; }
+h3 { font-size: 1.1em; } a { color: var(--accent); }
+code { background:#f0f2f6; padding:.05em .3em; border-radius:4px; font-size:.92em; }
+pre { background:#f0f2f6; padding:12px; overflow:auto; border-radius:6px; } pre code { background:none; padding:0; }
+table { border-collapse: collapse; margin: 1em 0; font-size: .92em; display:block; overflow-x:auto; }
+th, td { border:1px solid var(--line); padding:5px 9px; text-align:left; vertical-align:top; }
+th { background: var(--side); }
+img { max-width: 100%; }
+.experiment { border-top: 3px solid var(--line); margin-top: 3em; padding-top: .5em; }
+.folder { color: var(--muted); font-family: ui-monospace, monospace; font-size: .85em; }
+details.report { margin: 1.5em 0; border:1px solid var(--line); border-radius:8px; }
+details.report > summary { cursor:pointer; padding:10px 14px; font-weight:600; background:var(--side); border-radius:8px; }
+details.report iframe { width:100%; height:85vh; border:0; border-top:1px solid var(--line); }
+.layout { display:flex; }
+nav.side { position:sticky; top:0; height:100vh; overflow:auto; width:300px; flex:none; background:var(--side);
+           border-right:1px solid var(--line); padding:16px 12px; font-size:.86em; }
+nav.side input { width:100%; padding:6px 8px; margin-bottom:10px; border:1px solid var(--line); border-radius:6px; }
+nav.side a { display:block; padding:3px 6px; color:var(--fg); text-decoration:none; border-radius:4px; }
+nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); font-family:ui-monospace,monospace; }
+@media (max-width: 900px) { nav.side { display:none; } }
+</style>
+</head>
+<body>
+<main><p><a href="../index.html">← todas as experiências</a></p>
+<h1 id="space-incremental-quantas-vezes-basta-fazer-s--1"><code>space</code> incremental: quantas vezes basta fazer S − 1?</h1>
+<p><strong>Pergunta.</strong> Um agente de procura calcula o espaço alcançável (<code>space</code>) em milhares de posições por jogada, cada uma com um flood fill (3–70 µs). Mas quase sempre uma jogada só tira uma célula à região: o espaço passa de S a S − 1. Só é preciso recontar quando a célula tomada pode partir a região em duas. Com que frequência acontece isso em jogos reais?</p>
+<p><strong>A verificação local.</strong> Olha-se para as 8 células à volta da célula tomada. Se as vizinhas livres (norte, sul, este, oeste) formam no máximo um grupo ligado à volta do anel, tirar a célula não pode partir nada: S − 1 é exato. Com dois ou mais grupos a região <em>pode</em> ter partido (os grupos ainda se podem ligar mais longe), e faz-se o flood fill. A verificação só erra no sentido seguro: um falso alarme custa uma recontagem a mais, nunca dá um número errado.</p>
+<pre><code>sem divisão: um só grupo à volta de X      pode dividir: dois grupos separados
+
+  . . .                                       # . #
+  # X .                                       # X #
+  # # .                                       # . #</code></pre>
+<p><strong>Como.</strong> <code>split_rate.py</code> joga os mesmos 10 jogos com seed da experiência dos bitboards (14 riders: 10 <code>greedy_space</code> + 4 <code>safe_random</code>) e aplica a verificação a cada célula tomada, <strong>uma de cada vez</strong>: num turno mudam até 14 células, e duas tomadas lado a lado no mesmo turno podem partir uma região que nenhuma parte sozinha. Uma em cada 10 respostas "não divide" é confirmada com um flood fill no tabuleiro depois da jogada.</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> split_rate.py        <span class="co"># results/&lt;máquina&gt;.json</span></span></code></pre></div>
+<h2 id="resultados">Resultados</h2>
+<table>
+<thead>
+<tr>
+<th>turnos</th>
+<th>células tomadas</th>
+<th>precisam de recontagem</th>
+<th>S − 1 exato</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1–99</td>
+<td>12 356</td>
+<td>1,5%</td>
+<td>98,5%</td>
+</tr>
+<tr>
+<td>100–299</td>
+<td>18 623</td>
+<td>1,0%</td>
+<td>99,0%</td>
+</tr>
+<tr>
+<td>300–999</td>
+<td>41 142</td>
+<td>0,2%</td>
+<td>99,8%</td>
+</tr>
+<tr>
+<td>1000+</td>
+<td>17 075</td>
+<td>0,2%</td>
+<td>99,8%</td>
+</tr>
+<tr>
+<td><strong>todos</strong></td>
+<td><strong>89 196</strong></td>
+<td><strong>0,6%</strong></td>
+<td><strong>99,4%</strong></td>
+</tr>
+</tbody>
+</table>
+<p>Auditoria: 8865 respostas "não divide" confirmadas por flood fill, 0 erradas. (A primeira versão julgava todas as células do turno no tabuleiro anterior ao turno e errou 3 vezes em 8867: é por isso que as células se aplicam uma a uma.)</p>
+<h2 id="conclusões">Conclusões</h2>
+<ul>
+<li>99,4% das células tomadas nestes jogos dispensam o flood fill; a recontagem desce de 1,5% (turnos 1–99) para 0,2% (a partir do turno 300).</li>
+<li>Para saber se a célula é da nossa região, guarda-se o número da região de cada célula e o tamanho de cada região.</li>
+<li>Não serve para <code>territory</code>.</li>
+<li>Limites: agentes fracos; a taxa conta todas as células tomadas, não só as da nossa região, e é um limite superior (alguns alarmes não são divisões reais).</li>
+</ul>
+
+<p><a href="../index.html">← todas as experiências</a></p></main>
+</body>
+</html>

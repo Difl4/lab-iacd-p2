@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="generator" content="experiments/build_pages.py">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Uma verificação na raiz contra fechar-se a si próprio</title>
+<style>
+:root { --fg:#1d2433; --muted:#5b6578; --line:#dfe3ea; --bg:#ffffff; --side:#f5f7fa; --accent:#2c5fb3; }
+* { box-sizing: border-box; }
+body { margin:0; font:16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--fg); background:var(--bg); }
+main { max-width: 980px; margin: 0 auto; padding: 24px 32px 80px; }
+h1 { font-size: 1.7em; margin: 1.2em 0 .4em; } h2 { font-size: 1.3em; margin-top: 1.6em; }
+h3 { font-size: 1.1em; } a { color: var(--accent); }
+code { background:#f0f2f6; padding:.05em .3em; border-radius:4px; font-size:.92em; }
+pre { background:#f0f2f6; padding:12px; overflow:auto; border-radius:6px; } pre code { background:none; padding:0; }
+table { border-collapse: collapse; margin: 1em 0; font-size: .92em; display:block; overflow-x:auto; }
+th, td { border:1px solid var(--line); padding:5px 9px; text-align:left; vertical-align:top; }
+th { background: var(--side); }
+img { max-width: 100%; }
+.experiment { border-top: 3px solid var(--line); margin-top: 3em; padding-top: .5em; }
+.folder { color: var(--muted); font-family: ui-monospace, monospace; font-size: .85em; }
+details.report { margin: 1.5em 0; border:1px solid var(--line); border-radius:8px; }
+details.report > summary { cursor:pointer; padding:10px 14px; font-weight:600; background:var(--side); border-radius:8px; }
+details.report iframe { width:100%; height:85vh; border:0; border-top:1px solid var(--line); }
+.layout { display:flex; }
+nav.side { position:sticky; top:0; height:100vh; overflow:auto; width:300px; flex:none; background:var(--side);
+           border-right:1px solid var(--line); padding:16px 12px; font-size:.86em; }
+nav.side input { width:100%; padding:6px 8px; margin-bottom:10px; border:1px solid var(--line); border-radius:6px; }
+nav.side a { display:block; padding:3px 6px; color:var(--fg); text-decoration:none; border-radius:4px; }
+nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); font-family:ui-monospace,monospace; }
+@media (max-width: 900px) { nav.side { display:none; } }
+</style>
+</head>
+<body>
+<main><p><a href="../index.html">← todas as experiências</a></p>
+<h1 id="uma-verificação-na-raiz-contra-fechar-se-a-si-próprio">Uma verificação na raiz contra fechar-se a si próprio</h1>
+<p><strong>Pergunta.</strong> Nos dias 1 e 2 do torneio, várias derrotas começaram com o nosso rider a fechar-se numa região pequena. Uma verificação barata na raiz (uma vez por jogada) evita jogadas que nos cortam o espaço?</p>
+<p><strong>A verificação.</strong> Para cada uma das três jogadas: quantas células ainda alcançamos depois dela (a nossa célula nova acrescentada, mais nada mexido). Uma jogada <strong>corta</strong> se deixa menos de uma fração (0,5 ou 0,7) do que a melhor alternativa deixa. Duas versões:</p>
+<ul>
+<li><strong>Rígida (veto):</strong> a procura corre como hoje; se a jogada escolhida corta, joga-se a que deixa mais espaço.</li>
+<li><strong>Suave (na procura):</strong> antes de procurar, as jogadas que cortam começam com menos probabilidade a priori na raiz (× 0,5 ou × 0,2); a procura ainda as pode escolher se as achar melhores.</li>
+</ul>
+<h2 id="resultados">Resultados</h2>
+<p>Três conjuntos: os fechos do nosso agente nos dias 1 e 2 (7); os erros confirmados do detetor de erros (40 posições decisivas onde um jogador forte escapou; <code>../2026-11-08-mistake-finder</code>); as 150 posições disputadas da experiência da janela, com a jogada do agente do torneio (<code>../2026-11-10-window-size</code>).</p>
+<table>
+<thead>
+<tr>
+<th>versão</th>
+<th>erros corrigidos (de 40)</th>
+<th>sempre a fuga do jogador forte</th>
+<th>falsos alarmes (de 150)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>rígida, 0,3</td>
+<td>12</td>
+<td>sim</td>
+<td>0</td>
+</tr>
+<tr>
+<td>rígida, 0,5</td>
+<td>15</td>
+<td>sim</td>
+<td>0</td>
+</tr>
+<tr>
+<td>rígida, 0,7</td>
+<td><strong>17</strong></td>
+<td>sim</td>
+<td>0</td>
+</tr>
+</tbody>
+</table>
+<p>Com a procura do agente do torneio (<code>net1</code>, 8 × 4 000 iterações):</p>
+<table>
+<thead>
+<tr>
+<th>probabilidade a priori das jogadas que cortam</th>
+<th>escapa (de 40)</th>
+<th>joga a jogada do agente (de 150)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>× 1 (a procura de hoje)</td>
+<td>14</td>
+<td>148</td>
+</tr>
+<tr>
+<td>× 0,5</td>
+<td>16</td>
+<td>148</td>
+</tr>
+<tr>
+<td>× 0,2</td>
+<td><strong>19</strong></td>
+<td>148</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Nos 7 fechos do torneio nenhuma versão muda nada:</strong> no turno do fecho todas as alternativas já estavam fechadas ou eram piores. O erro veio antes (no detetor de erros, o turno decisivo fica em mediana 25 turnos antes do fecho).</li>
+<li><strong>As armadilhas lentas ficam por apanhar:</strong> dos 40 erros, ~23 não cortam o espaço logo na jogada decisiva.</li>
+<li><strong>Quantas vezes dispara</strong> (<code>fire_rate.py</code>, 723 969 jogadas disputadas das nossas sementes MCTS em 96 partidas): 0,5 a 0,65 por 1 000 jogadas. Depois de disparar, 78% desses riders ficaram isolados nos 30 turnos seguintes e acabaram pior do que a média (lugar 8,7–9,0 contra ~8,2). É associação, não prova de que a jogada foi o erro.</li>
+</ul>
+<h2 id="a-seguir">A seguir</h2>
+<ol type="1">
+<li><strong>Partidas emparelhadas:</strong> a versão suave (× 0,2) entra como 5.ª variante na execução combinada de 10 de novembro (<code>net1</code> + território + verificação, contra a <code>net1</code> + território).</li>
+</ol>
+<h3 id="mais-informação-global-na-procura-opções-por-ordem-de-custo">Mais informação global na procura (opções, por ordem de custo)</h3>
+<p><strong>Para nós, na raiz:</strong></p>
+<ul>
+<li><strong>O valor aprendido também na raiz (sem treino):</strong> avaliar a posição depois de cada uma das nossas três jogadas com o valor aprendido (<code>agents/mcts/value.py</code>, tampões locais) e moldar com isso as probabilidades a priori da raiz. Usa todos os factos do valor (tampões, margens, os factos dos adversários), não só o espaço que sobra. 3 avaliações por jogada, &lt; 1 ms. Primeira candidata para a próxima execução emparelhada.</li>
+<li><strong>Um modelo na raiz treinado (ideia do Tiago):</strong> vê o estado global do tabuleiro (a janela + os factos do valor aprendido, nossos e dos adversários) e dá as probabilidades a priori da raiz em todas as jogadas. Treina-se a prever a jogada de uma procura forte (<code>../2026-11-10-window-size/reference.py</code> dá esses alvos, ~2 s por posição com 8 núcleos) e mede-se como aqui.</li>
+<li><strong>Mais tarde, uma CNN por rider na raiz:</strong> um mapa de importância do tabuleiro visto por esse rider, e os k pontos que a rede pequena de cada nó olha em pormenor (<code>../2026-11-10-window-size</code>, "Para o futuro").</li>
+</ul>
+<p><strong>Para os adversários simulados.</strong> Hoje só vêem a sua janela 15×15 (a <code>net1</code> move os que estão a ≤ 7 células; os outros jogam ao acaso entre as jogadas livres); o valor aprendido e a verificação servem só o nosso rider. Dar-lhes informação global custa mais, porque se movem em cada passo de cada linha da procura, não uma vez por jogada:</p>
+<ul>
+<li><strong>Reaproveitar os factos do passo anterior:</strong> quase de graça, um passo desatualizados.</li>
+<li><strong>Calcular os factos de cada adversário próximo uma vez na raiz</strong> e mantê-los na árvore toda: barato, desatualizados à medida que a linha avança.</li>
+<li><strong>O modelo da raiz a prever também as jogadas deles:</strong> calculado uma vez por jogada, para cada adversário próximo (em geral 0–3).</li>
+</ul>
+<p>Faz sentido depois de o valor aprendido mostrar que ajuda o nosso rider: uma imagem mais realista de como os adversários jogam torna a procura mais fiel.</p>
+<h2 id="ficheiros">Ficheiros</h2>
+<p><code>veto.py</code> (versão rígida, os três conjuntos), <code>root_prior.py</code> (versão suave), <code>fire_rate.py</code> (quantas vezes dispara); <code>results/</code>: os números de cada um.</p>
+
+<p><a href="../index.html">← todas as experiências</a></p></main>
+</body>
+</html>

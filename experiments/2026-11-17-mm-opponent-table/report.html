@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="generator" content="experiments/build_pages.py">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A tabela dos adversários no minimax</title>
+<style>
+:root { --fg:#1d2433; --muted:#5b6578; --line:#dfe3ea; --bg:#ffffff; --side:#f5f7fa; --accent:#2c5fb3; }
+* { box-sizing: border-box; }
+body { margin:0; font:16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--fg); background:var(--bg); }
+main { max-width: 980px; margin: 0 auto; padding: 24px 32px 80px; }
+h1 { font-size: 1.7em; margin: 1.2em 0 .4em; } h2 { font-size: 1.3em; margin-top: 1.6em; }
+h3 { font-size: 1.1em; } a { color: var(--accent); }
+code { background:#f0f2f6; padding:.05em .3em; border-radius:4px; font-size:.92em; }
+pre { background:#f0f2f6; padding:12px; overflow:auto; border-radius:6px; } pre code { background:none; padding:0; }
+table { border-collapse: collapse; margin: 1em 0; font-size: .92em; display:block; overflow-x:auto; }
+th, td { border:1px solid var(--line); padding:5px 9px; text-align:left; vertical-align:top; }
+th { background: var(--side); }
+img { max-width: 100%; }
+.experiment { border-top: 3px solid var(--line); margin-top: 3em; padding-top: .5em; }
+.folder { color: var(--muted); font-family: ui-monospace, monospace; font-size: .85em; }
+details.report { margin: 1.5em 0; border:1px solid var(--line); border-radius:8px; }
+details.report > summary { cursor:pointer; padding:10px 14px; font-weight:600; background:var(--side); border-radius:8px; }
+details.report iframe { width:100%; height:85vh; border:0; border-top:1px solid var(--line); }
+.layout { display:flex; }
+nav.side { position:sticky; top:0; height:100vh; overflow:auto; width:300px; flex:none; background:var(--side);
+           border-right:1px solid var(--line); padding:16px 12px; font-size:.86em; }
+nav.side input { width:100%; padding:6px 8px; margin-bottom:10px; border:1px solid var(--line); border-radius:6px; }
+nav.side a { display:block; padding:3px 6px; color:var(--fg); text-decoration:none; border-radius:4px; }
+nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); font-family:ui-monospace,monospace; }
+@media (max-width: 900px) { nav.side { display:none; } }
+</style>
+</head>
+<body>
+<main><p><a href="../index.html">← todas as experiências</a></p>
+<h1 id="a-tabela-dos-adversários-no-minimax">A tabela dos adversários no minimax</h1>
+<p><strong>Pergunta.</strong> A tabela P(seguir em frente) melhorou a procura do MCTS em +1,13 lugares (<code>../2026-11-12-opponent-model</code>). Melhora também os minimax?</p>
+<ul>
+<li><code>mm_table</code>: o <code>mm_ordering</code>, com os riders fora da equipa a mover-se pela tabela em vez de ficarem parados.</li>
+<li><code>mm_brs_table</code>: o <code>mm_brs</code>, com BRS+ pela tabela e as respostas improváveis (&lt; 5%) cortadas.</li>
+</ul>
+<p>Os dois têm também o tempo adaptável (1 s − 50 ms − 2× o maior atraso, em vez de 0,75 s).</p>
+<h2 id="1-profundidade-depthpy">1. Profundidade (<code>depth.py</code>)</h2>
+<p>30 posições de partidas 128² com 8 riders <code>greedy_space</code> (de 15 em 15 turnos, enquanto vivem ≥ 4 e o rider 0 não está isolado). Cada agente procura com o seu tempo; conta a última profundidade completa.</p>
+<table>
+<thead>
+<tr>
+<th>agente</th>
+<th>tempo</th>
+<th>profundidade média</th>
+<th>mediana</th>
+<th>mín–máx</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mm_ordering</code></td>
+<td>0,75 s</td>
+<td>3,47</td>
+<td>3</td>
+<td>3–4</td>
+</tr>
+<tr>
+<td><code>mm_table</code></td>
+<td>0,95 s</td>
+<td>3,57</td>
+<td>4</td>
+<td>3–4</td>
+</tr>
+<tr>
+<td><code>mm_brs</code></td>
+<td>0,75 s</td>
+<td>2,00</td>
+<td>2</td>
+<td>2–2</td>
+</tr>
+<tr>
+<td><code>mm_brs_table</code></td>
+<td>0,95 s</td>
+<td>3,60</td>
+<td>4</td>
+<td>3–5</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>No <code>mm_table</code> o tempo a mais quase só paga o custo de mover os outros riders.</li>
+<li>No <code>mm_brs_table</code> o ganho é grande (+1,6 rondas), e vem sobretudo do corte: à mesma profundidade avalia menos de metade das posições.</li>
+<li>Nenhuma jogada passou de 1 s numa segunda medição (máximo 0,95 s). Numa primeira houve uma de 1,016 s no <code>mm_table</code>, que não se repetiu.</li>
+</ul>
+<h2 id="2-partidas-runpy-gamepy">2. Partidas (<code>run.py</code>, <code>game.py</code>)</h2>
+<p>128², 8 riders por partida: <code>mm_ordering</code>, <code>mm_table</code>, <code>mm_brs</code>, <code>mm_brs_table</code>, <code>mm_paranoid_all</code>, 2 × MCTS (o do <code>main</code>: <code>net1</code> + tabela, 800 iterações fixas) e <code>greedy_space</code>. <strong>Todos os minimax a 0,25 s por jogada</strong>, para caber numa manhã e para que só o modelo dos adversários mude (o tempo adaptável fica medido só na secção 1).</p>
+<pre><code>nohup caffeinate -i python experiments/2026-11-17-mm-opponent-table/run.py &gt; /dev/null 2&gt;&amp;1 &amp;
+python experiments/2026-11-17-mm-opponent-table/report.py</code></pre>
+<p>Retoma onde parou; <code>touch results/STOP</code> deixa acabar os jogos a meio e não começa mais nenhum.</p>
+<p><strong>Resultados (127 jogos, fechada a 23 nov.).</strong> 58 jogos do primeiro computador (sementes a partir de 5 700 000) e 69 do segundo (a partir de 5 800 000). A experiência fechou-se sem chegar aos jogos previstos: a pergunta já tinha resposta e as versões seguintes (<code>../2026-11-17-mm-all-versions</code>) repetem a comparação com mais jogos. Lugar médio, 1 = ganhou, 8 = último:</p>
+<table>
+<thead>
+<tr>
+<th>agente</th>
+<th>lugar médio (IC 95%)</th>
+<th>vitórias</th>
+<th>turnos sobrevividos</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mm_brs</code></td>
+<td>3,81 [3,48; 4,15]</td>
+<td>15,7%</td>
+<td>1514</td>
+</tr>
+<tr>
+<td>MCTS (por lugar)</td>
+<td>3,93 [3,66; 4,20]</td>
+<td>20,9%</td>
+<td>1486</td>
+</tr>
+<tr>
+<td><code>mm_table</code></td>
+<td>4,19 [3,83; 4,54]</td>
+<td>15,0%</td>
+<td>1450</td>
+</tr>
+<tr>
+<td><code>mm_paranoid_all</code></td>
+<td>4,22 [3,86; 4,57]</td>
+<td>16,5%</td>
+<td>1425</td>
+</tr>
+<tr>
+<td><code>mm_ordering</code></td>
+<td>4,37 [3,95; 4,77]</td>
+<td>22,0%</td>
+<td>1429</td>
+</tr>
+<tr>
+<td><code>mm_brs_table</code></td>
+<td>4,39 [4,01; 4,74]</td>
+<td>16,5%</td>
+<td>1406</td>
+</tr>
+<tr>
+<td><code>greedy_space</code></td>
+<td>7,17 [6,94; 7,39]</td>
+<td>0,0%</td>
+<td>680</td>
+</tr>
+</tbody>
+</table>
+<p>Emparelhado por jogo (&gt; 0: o primeiro à frente):</p>
+<ul>
+<li><strong>A tabela não melhora o <code>mm_ordering</code>.</strong> <code>mm_table</code> contra <code>mm_ordering</code>: +0,19 [−0,39; +0,80] (66 à frente, 56 atrás); contra o <code>mm_paranoid_all</code> +0,04 [−0,50; +0,58]. Mover os riders fora da equipa pela tabela não muda o lugar, ao contrário do MCTS (+1,13). Hipótese, não medida: no minimax esses riders só contam nas folhas, ao fim de 3–4 rondas, e quase nunca chegam a mudar o território da equipa.</li>
+<li><strong>O <code>mm_brs_table</code> fica atrás do <code>mm_brs</code></strong>: −0,57 [−1,11; −0,03] (53 à frente, 70 atrás), apesar de procurar 1,6 rondas mais fundo. Hipótese, não medida: o corte das respostas improváveis deixa de ver as viragens raras que nos fecham. O teste seria o BRS+ pela tabela sem o corte (<code>CUT = 0</code>).</li>
+<li><strong>Contra o MCTS</strong> (800 iterações fixas, não o agente do torneio a 1 s) os minimax a 0,25 s não se distinguem: <code>mm_table</code> −0,04 [−0,60; +0,55] e −0,48 [−1,02; +0,07] contra os dois lugares MCTS.</li>
+<li>Nenhuma jogada passou de 1 s (máximo 586 ms, num MCTS), 0 incidentes.</li>
+</ul>
+
+<p><a href="../index.html">← todas as experiências</a></p></main>
+</body>
+</html>

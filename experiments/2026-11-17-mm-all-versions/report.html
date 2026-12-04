@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="generator" content="experiments/build_pages.py">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Todos os minimax desde o mm_paranoid_all</title>
+<style>
+:root { --fg:#1d2433; --muted:#5b6578; --line:#dfe3ea; --bg:#ffffff; --side:#f5f7fa; --accent:#2c5fb3; }
+* { box-sizing: border-box; }
+body { margin:0; font:16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--fg); background:var(--bg); }
+main { max-width: 980px; margin: 0 auto; padding: 24px 32px 80px; }
+h1 { font-size: 1.7em; margin: 1.2em 0 .4em; } h2 { font-size: 1.3em; margin-top: 1.6em; }
+h3 { font-size: 1.1em; } a { color: var(--accent); }
+code { background:#f0f2f6; padding:.05em .3em; border-radius:4px; font-size:.92em; }
+pre { background:#f0f2f6; padding:12px; overflow:auto; border-radius:6px; } pre code { background:none; padding:0; }
+table { border-collapse: collapse; margin: 1em 0; font-size: .92em; display:block; overflow-x:auto; }
+th, td { border:1px solid var(--line); padding:5px 9px; text-align:left; vertical-align:top; }
+th { background: var(--side); }
+img { max-width: 100%; }
+.experiment { border-top: 3px solid var(--line); margin-top: 3em; padding-top: .5em; }
+.folder { color: var(--muted); font-family: ui-monospace, monospace; font-size: .85em; }
+details.report { margin: 1.5em 0; border:1px solid var(--line); border-radius:8px; }
+details.report > summary { cursor:pointer; padding:10px 14px; font-weight:600; background:var(--side); border-radius:8px; }
+details.report iframe { width:100%; height:85vh; border:0; border-top:1px solid var(--line); }
+.layout { display:flex; }
+nav.side { position:sticky; top:0; height:100vh; overflow:auto; width:300px; flex:none; background:var(--side);
+           border-right:1px solid var(--line); padding:16px 12px; font-size:.86em; }
+nav.side input { width:100%; padding:6px 8px; margin-bottom:10px; border:1px solid var(--line); border-radius:6px; }
+nav.side a { display:block; padding:3px 6px; color:var(--fg); text-decoration:none; border-radius:4px; }
+nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); font-family:ui-monospace,monospace; }
+@media (max-width: 900px) { nav.side { display:none; } }
+</style>
+</head>
+<body>
+<main><p><a href="../index.html">← todas as experiências</a></p>
+<h1 id="todos-os-minimax-desde-o-mm_paranoid_all">Todos os minimax desde o mm_paranoid_all</h1>
+<p><strong>Pergunta.</strong> Como se comparam todas as versões do minimax desde o <code>mm_paranoid_all</code>, nas mesmas partidas? Em particular, as duas novas: o <code>mm_maxn</code> (max-n em vez de paranoico) e o <code>mm_offensive</code> (estratégia ofensiva dirigida).</p>
+<p><strong>Partidas</strong> (<code>run.py</code>, <code>game.py</code>): 128², 8 riders por partida, um lugar para cada versão:</p>
+<table>
+<thead>
+<tr>
+<th>agente</th>
+<th>o que acrescenta</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mm_paranoid_all</code></td>
+<td>paranoico contra os 2 mais próximos, todas as cabeças no território</td>
+</tr>
+<tr>
+<td><code>mm_fill</code></td>
+<td>+ enchimento quando fica isolado</td>
+</tr>
+<tr>
+<td><code>mm_ordering</code></td>
+<td>+ ordenação pelas melhores jogadas da profundidade anterior</td>
+</tr>
+<tr>
+<td><code>mm_table</code></td>
+<td>+ os riders fora da equipa movem-se pela tabela, relógio adaptável</td>
+</tr>
+<tr>
+<td><code>mm_brs</code></td>
+<td>Best-Reply Search sobre todos os adversários vivos</td>
+</tr>
+<tr>
+<td><code>mm_brs_table</code></td>
+<td><code>mm_brs</code> + BRS+ pela tabela + respostas improváveis cortadas</td>
+</tr>
+<tr>
+<td><code>mm_maxn</code></td>
+<td><code>mm_table</code> com max-n em vez de paranoico</td>
+</tr>
+<tr>
+<td><code>mm_offensive</code></td>
+<td><code>mm_maxn</code>, com os nossos níveis a atacar o líder da equipa</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Todos a 0,25 s por jogada</strong>, como em <code>../2026-11-17-mm-opponent-table</code>, para caber em poucas horas e para que só o algoritmo mude. Atenção: o <code>mm_maxn</code> e o <code>mm_offensive</code> não têm alfa-beta, por isso a 0,25 s veem menos rondas do que os outros, mais do que veriam a 1 s. Sementes a partir de 5 900 000. O enchimento final é jogado pelo solver partilhado (<code>stop_sealed</code>), como na experiência anterior.</p>
+<pre><code>nohup caffeinate -i python experiments/2026-11-17-mm-all-versions/run.py &gt; /dev/null 2&gt;&amp;1 &amp;
+python experiments/2026-11-17-mm-all-versions/report.py</code></pre>
+<p>Retoma onde parou; <code>touch results/STOP</code> deixa acabar os jogos a meio e não começa mais nenhum.</p>
+<p><strong>Verificação antes de lançar:</strong> uma partida em 32² (semente 1) com as 8 versões, todas a ~250 ms por jogada, 0 incidentes. Uma partida não diz nada sobre quem é melhor.</p>
+<p><strong>Resultados (200 jogos, terminado a 18 nov.).</strong> Lugar médio, 1 = ganhou, 8 = último:</p>
+<table>
+<thead>
+<tr>
+<th>agente</th>
+<th>lugar médio (IC 95%)</th>
+<th>vitórias</th>
+<th>turnos sobrevividos</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mm_brs</code></td>
+<td>3,84 [3,58; 4,09]</td>
+<td>14,0%</td>
+<td>1554</td>
+</tr>
+<tr>
+<td><code>mm_table</code></td>
+<td>3,88 [3,62; 4,15]</td>
+<td>17,5%</td>
+<td>1542</td>
+</tr>
+<tr>
+<td><code>mm_paranoid_all</code></td>
+<td>4,00 [3,76; 4,25]</td>
+<td>11,5%</td>
+<td>1497</td>
+</tr>
+<tr>
+<td><code>mm_ordering</code></td>
+<td>4,08 [3,80; 4,34]</td>
+<td>16,5%</td>
+<td>1460</td>
+</tr>
+<tr>
+<td><code>mm_maxn</code></td>
+<td>4,08 [3,83; 4,33]</td>
+<td>11,0%</td>
+<td>1474</td>
+</tr>
+<tr>
+<td><code>mm_brs_table</code></td>
+<td>4,10 [3,83; 4,38]</td>
+<td>15,5%</td>
+<td>1452</td>
+</tr>
+<tr>
+<td><code>mm_fill</code></td>
+<td>4,14 [3,85; 4,41]</td>
+<td>12,5%</td>
+<td>1464</td>
+</tr>
+<tr>
+<td><code>mm_offensive</code></td>
+<td>7,87 [7,77; 7,96]</td>
+<td>0,0%</td>
+<td>186</td>
+</tr>
+</tbody>
+</table>
+<p>Emparelhado por jogo (&gt; 0: o primeiro à frente):</p>
+<ul>
+<li><strong>Os sete primeiros não se distinguem.</strong> Todos os intervalos se sobrepõem. A 0,25 s por jogada, nenhuma das versões desde o <code>mm_paranoid_all</code> se mostra melhor do que as outras.</li>
+<li><strong><code>mm_maxn</code></strong> contra <code>mm_paranoid_all</code> −0,08 [−0,47; +0,31], <code>mm_fill</code> +0,05 [−0,35; +0,46], <code>mm_ordering</code> −0,01 [−0,43; +0,41], <code>mm_table</code> −0,20 [−0,60; +0,20], <code>mm_brs</code> −0,24 [−0,62; +0,14], <code>mm_brs_table</code> +0,02 [−0,40; +0,42]. Trocar o paranoico pelo max-n não o torna nem melhor nem pior, mesmo sem alfa-beta. Com menos jogos pareceu à frente (24 jogos) e depois atrás do <code>mm_brs</code> (48 jogos); era ruído.</li>
+<li><strong><code>mm_offensive</code></strong> fica atrás de todos em 191 a 199 dos 200 jogos (−3,73 a −4,03), nunca ganhou e morre por volta do turno 186. É a direção do jogador OMIX de Zuckerman et al. (§4.1, Exp. 3), mas muito mais forte. Hipótese, não medida: nos nossos níveis ignora o próprio espaço e fecha-se a perseguir o líder. A versão com fonte para o corrigir seria o MP-Mix completo, que só ataca acima do limiar <code>To</code>.</li>
+<li>Nenhuma jogada passou de 1 s (máximo 745 ms, no <code>mm_fill</code>), 0 incidentes, 0 jogos falhados.</li>
+</ul>
+
+<p><a href="../index.html">← todas as experiências</a></p></main>
+</body>
+</html>

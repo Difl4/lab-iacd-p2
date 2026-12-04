@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="generator" content="experiments/build_pages.py">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A folha pelo tempo de vida</title>
+<style>
+:root { --fg:#1d2433; --muted:#5b6578; --line:#dfe3ea; --bg:#ffffff; --side:#f5f7fa; --accent:#2c5fb3; }
+* { box-sizing: border-box; }
+body { margin:0; font:16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--fg); background:var(--bg); }
+main { max-width: 980px; margin: 0 auto; padding: 24px 32px 80px; }
+h1 { font-size: 1.7em; margin: 1.2em 0 .4em; } h2 { font-size: 1.3em; margin-top: 1.6em; }
+h3 { font-size: 1.1em; } a { color: var(--accent); }
+code { background:#f0f2f6; padding:.05em .3em; border-radius:4px; font-size:.92em; }
+pre { background:#f0f2f6; padding:12px; overflow:auto; border-radius:6px; } pre code { background:none; padding:0; }
+table { border-collapse: collapse; margin: 1em 0; font-size: .92em; display:block; overflow-x:auto; }
+th, td { border:1px solid var(--line); padding:5px 9px; text-align:left; vertical-align:top; }
+th { background: var(--side); }
+img { max-width: 100%; }
+.experiment { border-top: 3px solid var(--line); margin-top: 3em; padding-top: .5em; }
+.folder { color: var(--muted); font-family: ui-monospace, monospace; font-size: .85em; }
+details.report { margin: 1.5em 0; border:1px solid var(--line); border-radius:8px; }
+details.report > summary { cursor:pointer; padding:10px 14px; font-weight:600; background:var(--side); border-radius:8px; }
+details.report iframe { width:100%; height:85vh; border:0; border-top:1px solid var(--line); }
+.layout { display:flex; }
+nav.side { position:sticky; top:0; height:100vh; overflow:auto; width:300px; flex:none; background:var(--side);
+           border-right:1px solid var(--line); padding:16px 12px; font-size:.86em; }
+nav.side input { width:100%; padding:6px 8px; margin-bottom:10px; border:1px solid var(--line); border-radius:6px; }
+nav.side a { display:block; padding:3px 6px; color:var(--fg); text-decoration:none; border-radius:4px; }
+nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); font-family:ui-monospace,monospace; }
+@media (max-width: 900px) { nav.side { display:none; } }
+</style>
+</head>
+<body>
+<main><p><a href="../index.html">← todas as experiências</a></p>
+<h1 id="a-folha-pelo-tempo-de-vida">A folha pelo tempo de vida</h1>
+<p><strong>Pergunta.</strong> A folha do MCTS (<code>leaf_value</code>) ordena os riders pelo território de Voronoi de agora. Na execução semanal 1 fomos sempre o último a ficar isolado (turnos 544–1 373, regiões de 839–1 651 células), e quem nos passou à frente selou cedo regiões de 2 500–5 200; na partida 1 tínhamos o maior território no turno 200 (4 997) e acabámos fechados em 1 004. O torneio ordena pela sobrevivência, e quem está isolado vive quase exatamente as células da sua região. Uma folha que estima o <strong>tempo de vida</strong> de cada rider, e conta uma célula ainda disputada por menos do que uma selada, joga melhor?</p>
+<p><strong>A folha</strong> (<code>agents/mcts/standard.py</code>: <code>front_territory</code>, <code>life</code>, <code>life_value</code>; gémeo <code>nb_life_value</code>; <code>MCTS_LEAF=life</code>). Para cada rider, uma só pesquisa em largura a partir de todas as cabeças dá:</p>
+<ul>
+<li>as células a que chega primeiro (o território de sempre);</li>
+<li>a fronteira: dessas células (e da cabeça), as que tocam uma célula livre que não é dele. Fronteira 0 = selado, exatamente quando <code>fill.isolated</code> o diz (testado).</li>
+</ul>
+<p>Tempo de vida estimado: selado, o limite das cores da região (<code>min(n, 2 · min(pares, ímpares) + 1)</code>), que o enchimento atinge quase sempre; ainda em contacto, <code>0,5 · território + 100</code>. O valor da folha é o de <code>leaf_value</code> com estes tempos no lugar do território.</p>
+<h2 id="os-pesos-escolhidos-nas-partidas-guardadas">Os pesos, escolhidos nas partidas guardadas</h2>
+<p><code>fit.py</code> e <code>rank_fit.py</code>, sobre as 539 partidas de 128² sem obstáculos de <code>data/games</code> (535 de 17 riders, 4 da execução semanal), uma posição a cada 50 turnos (136 231 riders-posição). Teste = as 55 partidas de semente divisível por 10. Mede-se a fração de pares de riders (mesma partida, mesmo turno) que a estimativa ordena bem: o que vive mais tem a estimativa maior. Resultados em <code>results/fit.txt</code>.</p>
+<table>
+<thead>
+<tr>
+<th>estimativa (partidas de teste, 91 821 pares)</th>
+<th>pares bem ordenados</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>território (a folha atual)</td>
+<td>0,7068</td>
+</tr>
+<tr>
+<td>reta de mínimos quadrados: 0,231 · território + 2,08 · fronteira + 250</td>
+<td>0,7019</td>
+</tr>
+<tr>
+<td>território, com o limite das cores quando selado</td>
+<td>0,7069</td>
+</tr>
+<tr>
+<td><strong>0,5 · território + 100 em contacto, limite das cores selado</strong> (melhor da grelha no treino)</td>
+<td><strong>0,7113</strong></td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>Isolado, um rider vive em mediana 0,99 do limite das cores: o enchimento é quase perfeito.</li>
+<li>A reta de mínimos quadrados ordena <strong>pior</strong>: a inclinação sai achatada pelo ruído. Como a folha só compara riders, os pesos escolhem-se pela ordem: uma grelha de <code>k · território + f · fronteira + c</code>, a melhor nas partidas de treino, medida nas de teste.</li>
+<li>O peso da fronteira quase não conta (−2 a +2 mudam 0,0007 no treino); ficou de fora, para a fórmula ser simples. O sinal contraria a ideia inicial: mais fronteira anda com mais espaço aberto, não com mais risco.</li>
+<li>O ganho na previsão é pequeno (+0,0045). O que decide são as partidas.</li>
+</ul>
+<h2 id="partidas-emparelhadas-regra-fixada-antes-dos-resultados">Partidas emparelhadas (regra fixada antes dos resultados)</h2>
+<p><code>paired6.sh</code> (uma partida: <code>one_game.sh</code>): a forma do torneio, 6 riders em 128², com 2 lugares de A (o agente por omissão: <code>net1</code>, adversários a ≤ 7 casas pela rede, folha do território), 2 de B (o mesmo com <code>MCTS_LEAF_B=life</code>) e 2 <code>greedy_space</code>, lugares rodados pela semente. Um núcleo por lugar, <strong>0,25 s por jogada</strong> (<code>MCTS_BUDGET_S</code>; o torneio dá 1 s com todos os núcleos), <code>--stop-sealed</code>, limite de 3 000 turnos (o guião não diz o número; a partida mais longa da equipa docente teve 2 688). Por partida, a diferença = lugar médio de A − lugar médio de B (&gt; 0: B melhor).</p>
+<p><strong>Regra:</strong> 48 partidas (sementes 9 910 000–9 910 047). B passa a ser a folha por omissão se o limite inferior do intervalo de 95% da diferença for &gt; 0. Senão, fica como opção (<code>MCTS_LEAF=life</code>) e o agente por omissão não muda.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="va">CODE</span><span class="op">=</span>. <span class="va">PY</span><span class="op">=</span>python <span class="va">OUT</span><span class="op">=</span>experiments/2026-11-10-life-leaf/results/run1 <span class="va">FIRST</span><span class="op">=</span>9910000 <span class="va">COUNT</span><span class="op">=</span>48 <span class="va">PAR</span><span class="op">=</span>8 <span class="va">BUDGET</span><span class="op">=</span>0.25 <span class="dt">\</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>  <span class="va">EXTRA_B</span><span class="op">=</span><span class="st">&quot;MCTS_LEAF_B=life&quot;</span> <span class="fu">bash</span> experiments/2026-11-10-life-leaf/paired6.sh</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> data/import_games.py paired life-leaf/run1 experiments/2026-11-10-life-leaf/results/run1/seed_<span class="pp">*</span>.json <span class="dt">\</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>  <span class="at">--nets</span> play=territory play_b=life <span class="at">--note</span> <span class="st">&quot;...&quot;</span>            <span class="co"># as partidas para o arquivo</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> experiments/2026-11-10-life-leaf/report.py          <span class="co"># o resultado, lido do arquivo</span></span></code></pre></div>
+<h2 id="resultados-48-partidas-196-958-jogadas-0-incidentes-jogada-mais-lenta-046-s">Resultados (48 partidas, 196 958 jogadas, 0 incidentes, jogada mais lenta 0,46 s)</h2>
+<p><strong>Pela regra, a folha por omissão não muda</strong>: B − A = −0,01 lugares [−0,42; +0,41] (lugar médio A 2,62, B 2,63, <code>greedy_space</code> 5,24). <code>MCTS_LEAF=life</code> fica como opção.</p>
+<p>A folha faz o que devia, mas isso não dá lugares contra estes adversários. Diferenças emparelhadas por partida (média dos 2 lugares de cada variante):</p>
+<table>
+<thead>
+<tr>
+<th>B − A</th>
+<th>diferença [IC 95%]</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>turno em que fica isolado</td>
+<td><strong>−145 [−232; −58]</strong></td>
+</tr>
+<tr>
+<td>turnos vividos depois de isolado</td>
+<td>+134 [−71; +338]</td>
+</tr>
+<tr>
+<td>turnos vividos no total</td>
+<td>−11 [−194; +172]</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>B sela <strong>mais cedo</strong> (mediana no turno 563, contra 768) e uma região que dura mais (mediana 1 411 turnos depois do fecho, contra 1 242). O tempo de vida total fica igual: o que ganha na região perde-o por deixar o contacto cedo.</li>
+<li>12 das 48 partidas chegaram ao limite de 3 000 turnos com vários vivos, que empatam (15 lugares de A, 10 de B). O limite muda resultados: falta saber o do torneio.</li>
+<li>A folha custava ~2× a atual nesta execução (384 contra 189 µs por folha, medidos com a máquina ocupada): a tempo igual, B fez cerca de metade das iterações. Depois, sem <code>%</code> na pesquisa em largura (como <code>nb_territory</code>), custa 1,48× (323 contra 218 µs, máquina livre); as partidas foram jogadas com a versão mais lenta.</li>
+</ul>
+<p><strong>Limites.</strong> Os adversários são cópias nossas e <code>greedy_space</code>, não as equipas que na execução semanal selaram cedo regiões de 2 500–5 200 células; 0,25 s com um núcleo, não 1 s com todos. A pergunta que fica: contra adversários que selam cedo, selar mais cedo também ajuda? Precisa de um adversário assim (proposta: um agente que sela).</p>
+<p>Ver uma partida na janela: <code>python experiments/2026-11-10-life-leaf/show.py SEMENTE</code>.</p>
+<h2 id="execução-2-contra-adversários-que-selam-cedo-regra-fixada-antes-dos-resultados">Execução 2: contra adversários que selam cedo (regra fixada antes dos resultados)</h2>
+<p>A mesma comparação, com os 2 <code>greedy_space</code> trocados por 2 <code>agents/voronoi_greedy</code> (o bot de Voronoi a uma jogada, que ergue paredes e sela cedo regiões grandes, como as outras equipas na execução semanal 1). Agora com a folha sem <code>%</code> (1,48× o custo da atual). 48 partidas, sementes 9 930 000–9 930 047; a mesma regra: B passa a ser a folha por omissão se o limite inferior do intervalo de 95% de (lugar de A − lugar de B) for &gt; 0.</p>
+<div class="sourceCode" id="cb2"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="va">CODE</span><span class="op">=</span>. <span class="va">PY</span><span class="op">=</span>python <span class="va">OUT</span><span class="op">=</span>experiments/2026-11-10-life-leaf/results/run2 <span class="va">FIRST</span><span class="op">=</span>9930000 <span class="va">COUNT</span><span class="op">=</span>48 <span class="va">PAR</span><span class="op">=</span>8 <span class="va">BUDGET</span><span class="op">=</span>0.25 <span class="dt">\</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>  <span class="va">SEATS</span><span class="op">=</span><span class="st">&quot;agents.mcts.play:play agents.mcts.play:play_b agents.mcts.play:play agents.mcts.play:play_b agents.voronoi_greedy.play:play agents.voronoi_greedy.play:play&quot;</span> <span class="dt">\</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>  <span class="va">EXTRA_B</span><span class="op">=</span><span class="st">&quot;MCTS_LEAF_B=life&quot;</span> <span class="fu">bash</span> experiments/2026-11-10-life-leaf/paired6.sh</span></code></pre></div>
+<p>Resultado: por correr.</p>
+<h2 id="ficheiros">Ficheiros</h2>
+<ul>
+<li><code>fit.py</code> (repete as partidas guardadas e ajusta a reta), <code>rank_fit.py</code> (a grelha pela ordem), <code>results/fit.txt</code>. <code>results/rows.npz</code> (as posições) fica fora do git: <code>python fit.py</code> refá-lo em cerca de 1 minuto.</li>
+<li><code>paired6.sh</code> e <code>one_game.sh</code>: o banco de ensaio de 6 riders (serve a outras variantes: <code>EXTRA_B</code>, <code>EXTRA_C</code>, <code>SEATS</code>).</li>
+<li>As partidas: no arquivo, origem <code>life-leaf/run1</code>. <code>results/run1_seats.json</code>: por lugar, o turno em que ficou isolado, os turnos vividos, a jogada mais lenta e os incidentes (o arquivo não os guarda).</li>
+<li><code>report.py</code> (o resultado), <code>show.py SEMENTE</code> (uma partida na janela).</li>
+</ul>
+
+<p><a href="../index.html">← todas as experiências</a></p></main>
+</body>
+</html>

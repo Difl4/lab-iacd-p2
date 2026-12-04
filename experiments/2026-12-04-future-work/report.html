@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="generator" content="experiments/build_pages.py">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trabalho futuro: dois planos que ficaram por fazer (4 Dez)</title>
+<style>
+:root { --fg:#1d2433; --muted:#5b6578; --line:#dfe3ea; --bg:#ffffff; --side:#f5f7fa; --accent:#2c5fb3; }
+* { box-sizing: border-box; }
+body { margin:0; font:16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--fg); background:var(--bg); }
+main { max-width: 980px; margin: 0 auto; padding: 24px 32px 80px; }
+h1 { font-size: 1.7em; margin: 1.2em 0 .4em; } h2 { font-size: 1.3em; margin-top: 1.6em; }
+h3 { font-size: 1.1em; } a { color: var(--accent); }
+code { background:#f0f2f6; padding:.05em .3em; border-radius:4px; font-size:.92em; }
+pre { background:#f0f2f6; padding:12px; overflow:auto; border-radius:6px; } pre code { background:none; padding:0; }
+table { border-collapse: collapse; margin: 1em 0; font-size: .92em; display:block; overflow-x:auto; }
+th, td { border:1px solid var(--line); padding:5px 9px; text-align:left; vertical-align:top; }
+th { background: var(--side); }
+img { max-width: 100%; }
+.experiment { border-top: 3px solid var(--line); margin-top: 3em; padding-top: .5em; }
+.folder { color: var(--muted); font-family: ui-monospace, monospace; font-size: .85em; }
+details.report { margin: 1.5em 0; border:1px solid var(--line); border-radius:8px; }
+details.report > summary { cursor:pointer; padding:10px 14px; font-weight:600; background:var(--side); border-radius:8px; }
+details.report iframe { width:100%; height:85vh; border:0; border-top:1px solid var(--line); }
+.layout { display:flex; }
+nav.side { position:sticky; top:0; height:100vh; overflow:auto; width:300px; flex:none; background:var(--side);
+           border-right:1px solid var(--line); padding:16px 12px; font-size:.86em; }
+nav.side input { width:100%; padding:6px 8px; margin-bottom:10px; border:1px solid var(--line); border-radius:6px; }
+nav.side a { display:block; padding:3px 6px; color:var(--fg); text-decoration:none; border-radius:4px; }
+nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); font-family:ui-monospace,monospace; }
+@media (max-width: 900px) { nav.side { display:none; } }
+</style>
+</head>
+<body>
+<main><p><a href="../index.html">← todas as experiências</a></p>
+<h1 id="trabalho-futuro-dois-planos-que-ficaram-por-fazer-4-dez">Trabalho futuro: dois planos que ficaram por fazer (4 Dez)</h1>
+<p>O agente que entregamos é o MCTS submetido com a média de 20 MLPs na raiz (<code>experiments/2026-12-03-root-seeds</code>, −0,89 ± 0,72 lugares em 163 partidas emparelhadas). Dois planos maiores ficaram parados. Não por terem falhado, mas porque cada um exige dias de computação antes da primeira resposta, e o primeiro resultado útil chegaria depois da entrega. Ficam aqui com o que medimos e por onde continuariam.</p>
+<h2 id="1-dados-melhores-para-a-mlp-da-raiz">1. Dados melhores para a MLP da raiz</h2>
+<h3 id="o-que-medimos">O que medimos</h3>
+<ul>
+<li><strong>Os rótulos são quase moedas ao ar.</strong> A MLP aprende a jogada da procura de 800 iterações. Em 70% das decisões a diferença de valor entre as duas melhores jogadas é menor do que 0,03: aí a procura escolhe quase ao acaso, e a rede aprende ruído.</li>
+<li><strong>A rede aprende os rótulos claros, mas generaliza mal.</strong> Nas decisões claras (diferença ≥ 0,10), a rede submetida acerta 0,882 em partidas não vistas. Mais partidas ajudam: treinada até ao fim em 100 partidas fica em 0,772–0,823, em 340 em 0,842–0,871, com 1 180 em 0,871–0,891.</li>
+<li><strong>A variância entre sementes pesa mais do que parecia.</strong> 20 redes iguais, só com sementes diferentes, juntas ganham 0,89 lugares. Uma só rede treinada para copiar a média delas (concorda com ela em 94% das decisões) perdeu o ganho todo quando posta dentro da procura.</li>
+<li><strong>O conjunto de referência não prevê as partidas.</strong> Ele compara a rede com a jogada de uma procura funda da net1. A MLP ensinada nas posições difíceis passou de 0,28 a 0,52 fugas certas nele, e no campo ficou em −0,33 ± 1,21 lugares (68 pares). As 20 sementes ganharam só +0,025 nele, e 0,89 lugares no campo. Nenhuma melhoria nele passou para as partidas.</li>
+</ul>
+<h3 id="o-plano">O plano</h3>
+<p>Cada passo só avança se o anterior passar a sua porta.</p>
+<ol type="1">
+<li><strong>Uma medida por resultado.</strong> Repor uma partida real (nossa no campo, ou uma transcrição oficial) até uma decisão nossa, forçar cada uma das três jogadas e deixar todos os riders jogarem até o nosso ficar isolado ou morrer, com duas sementes por jogada. A jogada boa é a que faz o rider durar mais, contra os riders que enfrentamos de facto. <strong>Porta:</strong> os resultados têm de ordenar os agentes como o campo os ordenou (submetido, 20 sementes, MLP ensinada, rw75).</li>
+<li><strong>Rótulos à profundidade de jogo.</strong> Rotular as posições com a procura do agente submetido tal como joga no torneio (1,5 s em 8 núcleos), não com a de 800 iterações. Primeiro 10 partidas. <strong>Porta:</strong> duas sementes da procura concordam em ≥ 95% das decisões não empatadas.</li>
+<li><strong>Re-rotular as ~565 mil decisões pouco claras, treinar de novo, e partidas no campo.</strong></li>
+<li><strong>Um corretor</strong> treinado onde o resultado e a procura discordam, só se o passo 1 os encontrar com frequência.</li>
+</ol>
+<h3 id="onde-ficou-o-passo-1">Onde ficou o passo 1</h3>
+<p>228 ramos em 47 decisões (partidas do campo e transcrições oficiais):</p>
+<ul>
+<li>Em cerca de 1 decisão em 5, uma jogada é claramente pior do que outra: o método distingue jogadas.</li>
+<li>Um ramo varia 244–397 turnos entre sementes, por isso cada jogada precisa de várias.</li>
+<li>Nas partidas do campo, repetir a jogada realmente feita dá ~250 turnos a menos do que a partida real deu. Testámos se vem de os riders começarem cada ramo quase sem memória da partida: <em>resultado abaixo quando chegar</em>.</li>
+</ul>
+<h3 id="custo">Custo</h3>
+<p>~4 000 horas-núcleo no total: 5–6 dias dos nossos dois PCs sem parar. Alugar CPU (algumas centenas de vCPU) passaria a computação para horas, mas as portas são sequenciais e a primeira (a medida por resultado) tem de passar antes.</p>
+<h2 id="2-alphazero-de-tabuleiro-inteiro">2. AlphaZero de tabuleiro inteiro</h2>
+<p>Detalhes em <code>experiments/2026-11-14-alphazero</code>.</p>
+<h3 id="onde-ficou">Onde ficou</h3>
+<ul>
+<li>Self-play puro (procura + rede, nenhuma heurística), a crescer por tamanhos: 32×32 com 4 riders, depois 64×64.</li>
+<li>Na 32×32 aprendeu: a v40 do run6 já era 0,65 lugares melhor do que a melhor rede do run4.</li>
+<li>Contra o nosso MCTS de então (800 iterações): <strong>igual em 32×32</strong> (+0,006 [−0,24; +0,24], 80 partidas) e <strong>0,71 lugares atrás em 64×64</strong> (+0,71 [+0,28; +1,09], 40 partidas).</li>
+<li>Parado com a melhor rede na v140. As versões seguintes, treinadas quase só em 64×64, pioraram em 32×32 (+0,74).</li>
+</ul>
+<h3 id="o-obstáculo-o-custo-em-128128-com-16-riders">O obstáculo: o custo em 128×128 com 16 riders</h3>
+<p>Medido com a rede do run6:</p>
+<ul>
+<li><strong>Self-play:</strong> na GPU, 13,6 ms por posição a 128 contra 1,06 a 32. Uma partida de 128/16 leva ~2 h: ~0,5 partidas por hora com a GPU do PC de secretária inteira.</li>
+<li><strong>Avaliação:</strong> uma porta entre duas versões a 128/16 (32 partidas) levaria ~100 h.</li>
+<li><strong>Em jogo, no CPU:</strong> uma folha para 16 riders custa 1,27 s, acima do tempo de uma jogada.</li>
+</ul>
+<p>Ou seja, a rede de tabuleiro inteiro centrada em cada rider não escala para o torneio.</p>
+<h3 id="por-onde-continuaria">Por onde continuaria</h3>
+<ul>
+<li>Entrada foveada a 128: uma janela em resolução total e a periferia grosseira, como a MLP da raiz.</li>
+<li>Uma só passagem pelo tabuleiro por folha, com uma cabeça por rider (16× menos a 128/16).</li>
+<li>A rede só na raiz em jogo, como prior do MCTS, com a folha barata.</li>
+<li>Menos riders modelados na árvore.</li>
+<li>Os PCs da equipa em self-play através do servidor que já existe (<code>sp_server.py</code> / <code>sp_client.py</code>).</li>
+</ul>
+<p>Porque parou: cada versão precisa de muitas partidas para ser julgada, e chegar a 128/16 exigia primeiro estas mudanças à rede. Era um compromisso de semanas sem garantia de passar o MCTS a tempo do torneio.</p>
+<h2 id="o-que-os-dois-planos-ensinam">O que os dois planos ensinam</h2>
+<p>Medir no jogo é a única coisa que tem previsto o jogo. As medidas fora dele (o conjunto de referência, a concordância com uma procura) foram baratas e erraram nos dois sentidos. Qualquer continuação deve começar por uma medida barata que reproduza o que as partidas já mostraram.</p>
+
+<p><a href="../index.html">← todas as experiências</a></p></main>
+</body>
+</html>

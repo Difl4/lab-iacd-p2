@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="generator" content="experiments/build_pages.py">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A primeira rede de tabuleiro inteiro (10–11 Nov)</title>
+<style>
+:root { --fg:#1d2433; --muted:#5b6578; --line:#dfe3ea; --bg:#ffffff; --side:#f5f7fa; --accent:#2c5fb3; }
+* { box-sizing: border-box; }
+body { margin:0; font:16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--fg); background:var(--bg); }
+main { max-width: 980px; margin: 0 auto; padding: 24px 32px 80px; }
+h1 { font-size: 1.7em; margin: 1.2em 0 .4em; } h2 { font-size: 1.3em; margin-top: 1.6em; }
+h3 { font-size: 1.1em; } a { color: var(--accent); }
+code { background:#f0f2f6; padding:.05em .3em; border-radius:4px; font-size:.92em; }
+pre { background:#f0f2f6; padding:12px; overflow:auto; border-radius:6px; } pre code { background:none; padding:0; }
+table { border-collapse: collapse; margin: 1em 0; font-size: .92em; display:block; overflow-x:auto; }
+th, td { border:1px solid var(--line); padding:5px 9px; text-align:left; vertical-align:top; }
+th { background: var(--side); }
+img { max-width: 100%; }
+.experiment { border-top: 3px solid var(--line); margin-top: 3em; padding-top: .5em; }
+.folder { color: var(--muted); font-family: ui-monospace, monospace; font-size: .85em; }
+details.report { margin: 1.5em 0; border:1px solid var(--line); border-radius:8px; }
+details.report > summary { cursor:pointer; padding:10px 14px; font-weight:600; background:var(--side); border-radius:8px; }
+details.report iframe { width:100%; height:85vh; border:0; border-top:1px solid var(--line); }
+.layout { display:flex; }
+nav.side { position:sticky; top:0; height:100vh; overflow:auto; width:300px; flex:none; background:var(--side);
+           border-right:1px solid var(--line); padding:16px 12px; font-size:.86em; }
+nav.side input { width:100%; padding:6px 8px; margin-bottom:10px; border:1px solid var(--line); border-radius:6px; }
+nav.side a { display:block; padding:3px 6px; color:var(--fg); text-decoration:none; border-radius:4px; }
+nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); font-family:ui-monospace,monospace; }
+@media (max-width: 900px) { nav.side { display:none; } }
+</style>
+</head>
+<body>
+<main><p><a href="../index.html">← todas as experiências</a></p>
+<h1 id="a-primeira-rede-de-tabuleiro-inteiro-1011-nov">A primeira rede de tabuleiro inteiro (10–11 Nov)</h1>
+<p><strong>Pergunta.</strong> Uma rede que vê o tabuleiro inteiro, com a primeira camada somada sobre as células ocupadas (como as redes NNUE do xadrez, barata de atualizar jogada a jogada), escolhe melhor do que a rede da janela 15×15?</p>
+<p><strong>Resposta: com a mesma vista, empata.</strong> Restrita ao raio 7, empata com a rede da janela no conjunto de referência (difíceis 0,345 contra 0,368: −0,023 [−0,084; +0,035]; ao acaso 0,750 contra 0,760). A arquitetura não perde nada; um ganho teria de vir do tabuleiro distante. A ideia seguiu por dois caminhos: a rede só na raiz com uma periferia grosseira (a MLP foveada, <code>2026-11-13-foveated-mlp</code>, hoje no agente) e o self-play puro (<code>2026-11-14-alphazero</code>).</p>
+<h2 id="ficheiros">Ficheiros</h2>
+<ul>
+<li><code>samples.py</code>: o índice das amostras (cada procura das gerações, ligada à sua partida no arquivo).</li>
+<li><code>train.py</code>: o treino (planos esparsos no referencial do rider, a primeira camada somada, cabeças de jogada, valor e, opcionalmente, o território a 10/30/100 turnos).</li>
+<li><code>compare_ref.py</code>: a jogada da rede contra a do agente do torneio nas 150 posições de <code>2026-11-10-window-size</code>.</li>
+</ul>
+
+<p><a href="../index.html">← todas as experiências</a></p></main>
+</body>
+</html>

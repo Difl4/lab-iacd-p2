@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="generator" content="experiments/build_pages.py">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bitboards contra BFS (e Rust contra Numba)</title>
+<style>
+:root { --fg:#1d2433; --muted:#5b6578; --line:#dfe3ea; --bg:#ffffff; --side:#f5f7fa; --accent:#2c5fb3; }
+* { box-sizing: border-box; }
+body { margin:0; font:16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--fg); background:var(--bg); }
+main { max-width: 980px; margin: 0 auto; padding: 24px 32px 80px; }
+h1 { font-size: 1.7em; margin: 1.2em 0 .4em; } h2 { font-size: 1.3em; margin-top: 1.6em; }
+h3 { font-size: 1.1em; } a { color: var(--accent); }
+code { background:#f0f2f6; padding:.05em .3em; border-radius:4px; font-size:.92em; }
+pre { background:#f0f2f6; padding:12px; overflow:auto; border-radius:6px; } pre code { background:none; padding:0; }
+table { border-collapse: collapse; margin: 1em 0; font-size: .92em; display:block; overflow-x:auto; }
+th, td { border:1px solid var(--line); padding:5px 9px; text-align:left; vertical-align:top; }
+th { background: var(--side); }
+img { max-width: 100%; }
+.experiment { border-top: 3px solid var(--line); margin-top: 3em; padding-top: .5em; }
+.folder { color: var(--muted); font-family: ui-monospace, monospace; font-size: .85em; }
+details.report { margin: 1.5em 0; border:1px solid var(--line); border-radius:8px; }
+details.report > summary { cursor:pointer; padding:10px 14px; font-weight:600; background:var(--side); border-radius:8px; }
+details.report iframe { width:100%; height:85vh; border:0; border-top:1px solid var(--line); }
+.layout { display:flex; }
+nav.side { position:sticky; top:0; height:100vh; overflow:auto; width:300px; flex:none; background:var(--side);
+           border-right:1px solid var(--line); padding:16px 12px; font-size:.86em; }
+nav.side input { width:100%; padding:6px 8px; margin-bottom:10px; border:1px solid var(--line); border-radius:6px; }
+nav.side a { display:block; padding:3px 6px; color:var(--fg); text-decoration:none; border-radius:4px; }
+nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); font-family:ui-monospace,monospace; }
+@media (max-width: 900px) { nav.side { display:none; } }
+</style>
+</head>
+<body>
+<main><p><a href="../index.html">← todas as experiências</a></p>
+<h1 id="bitboards-contra-bfs-e-rust-contra-numba">Bitboards contra BFS (e Rust contra Numba)</h1>
+<p><strong>Pergunta.</strong> Um tabuleiro em bits (uma linha de 128 células = 2 palavras de 64 bits) torna mais rápidos os dois cálculos que todos os agentes fazem a cada jogada, <code>space</code> (células alcançáveis) e <code>territory</code> (células a que cada rider chega primeiro)? E o Rust ganha ao Numba nos mesmos algoritmos?</p>
+<p><strong>Como.</strong> <code>boards.py</code> joga 10 jogos com seed (14 riders: 10 <code>greedy_space</code> + 4 <code>safe_random</code>) e guarda, nos turnos 10, 100, 300, 600, 1000 e 1500, as chamadas que um agente faz: para cada rider vivo e cada jogada livre, <code>space</code> e <code>territory</code> com a cabeça já na célula nova (1047 consultas). <code>bench.py</code>:</p>
+<ol type="1">
+<li>verifica primeiro que <strong>todas as implementações dão exatamente o mesmo resultado em todas as consultas</strong> (Python só numa amostra fixa de 25 por fase);</li>
+<li>mede o tempo por chamada: 15 rondas, com as implementações por ordem aleatória em cada ronda (uma variação de frequência do CPU afeta todas por igual); mediana e intervalo interquartil;</li>
+<li>um só núcleo (<code>taskset -c 4</code>), <code>NUMBA_NUM_THREADS=1</code>, compilação fora da medição.</li>
+</ol>
+<p>Implementações: o <code>nb_space</code>/<code>nb_territory</code> atuais; o mesmo BFS sem <code>%</code> (a volta ao toro por comparação); bitboard a visitar as 128 linhas em cada onda; bitboard a visitar só as linhas junto à fronteira; o fallback atual em Python puro; e um bitboard em Python puro (o tabuleiro inteiro como um inteiro de 16384 bits). Rust: os mesmos algoritmos em <code>rust/src/lib.rs</code>, chamados por <code>ctypes</code> (e uma função vazia para medir o custo da chamada).</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> boards.py                                   <span class="co"># results/queries.npz (não versionado; ~15 s)</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="kw">(</span><span class="bu">cd</span> rust <span class="kw">&amp;&amp;</span> <span class="ex">cargo</span> build <span class="at">--release</span><span class="kw">)</span>                 <span class="co"># opcional: sem isto, o Rust fica de fora</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="va">NUMBA_NUM_THREADS</span><span class="op">=</span>1 <span class="ex">taskset</span> <span class="at">-c</span> 4 python bench.py   <span class="co"># results/&lt;máquina&gt;.json e .csv</span></span></code></pre></div>
+<h2 id="resultados">Resultados</h2>
+<p>Ryzen 7 8845HS, modo performance, Python 3.13.16, NumPy 2.5.4, Numba 0.68.1, rustc 1.99.1 (<code>target-cpu=native</code>, como o Numba), commit <code>f0b8f96</code> (+ esta pasta). Microssegundos por chamada (mediana de 15 rondas; intervalo interquartil e rondas em bruto em <code>results/</code>). Cada linha inclui o custo de chamar a partir do Python: 0,11 µs no Numba, 0,31 µs no Rust via <code>ctypes</code>.</p>
+<table>
+<thead>
+<tr>
+<th><code>space</code></th>
+<th>turno 10</th>
+<th>100</th>
+<th>300</th>
+<th>600</th>
+<th>1000</th>
+<th>1500</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Numba BFS atual</td>
+<td>149</td>
+<td>132</td>
+<td>17.3</td>
+<td>10.1</td>
+<td>7.7</td>
+<td>6.1</td>
+</tr>
+<tr>
+<td>Numba BFS sem <code>%</code></td>
+<td>71</td>
+<td>65</td>
+<td>8.7</td>
+<td>5.1</td>
+<td>4.0</td>
+<td>3.1</td>
+</tr>
+<tr>
+<td>Numba bitboard, linhas da fronteira</td>
+<td>62</td>
+<td>80</td>
+<td>12.8</td>
+<td>7.0</td>
+<td>5.8</td>
+<td>4.5</td>
+</tr>
+<tr>
+<td>Rust BFS</td>
+<td>44</td>
+<td>41</td>
+<td>5.7</td>
+<td>3.6</td>
+<td>2.9</td>
+<td>2.4</td>
+</tr>
+<tr>
+<td>Rust bitboard</td>
+<td>47</td>
+<td>62</td>
+<td>10.3</td>
+<td>5.8</td>
+<td>4.9</td>
+<td>3.9</td>
+</tr>
+<tr>
+<td>Python BFS (fallback atual)</td>
+<td>7379</td>
+<td>6542</td>
+<td>851</td>
+<td>508</td>
+<td>395</td>
+<td>288</td>
+</tr>
+<tr>
+<td>Python bitboard (inteiro grande)</td>
+<td>671</td>
+<td>1050</td>
+<td>368</td>
+<td>243</td>
+<td>246</td>
+<td>177</td>
+</tr>
+</tbody>
+</table>
+<table>
+<thead>
+<tr>
+<th><code>territory</code></th>
+<th>turno 10</th>
+<th>100</th>
+<th>300</th>
+<th>600</th>
+<th>1000</th>
+<th>1500</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Numba BFS atual</td>
+<td>220</td>
+<td>190</td>
+<td>116</td>
+<td>65</td>
+<td>36</td>
+<td>20</td>
+</tr>
+<tr>
+<td>Numba BFS sem <code>%</code></td>
+<td>158</td>
+<td>134</td>
+<td>78</td>
+<td>44</td>
+<td>22</td>
+<td>11</td>
+</tr>
+<tr>
+<td>Numba bitboard, linhas da fronteira</td>
+<td>138</td>
+<td>167</td>
+<td>105</td>
+<td>60</td>
+<td>35</td>
+<td>20</td>
+</tr>
+<tr>
+<td>Rust BFS</td>
+<td>115</td>
+<td>102</td>
+<td>61</td>
+<td>33</td>
+<td>19</td>
+<td>11</td>
+</tr>
+<tr>
+<td>Rust bitboard</td>
+<td>111</td>
+<td>130</td>
+<td>82</td>
+<td>50</td>
+<td>33</td>
+<td>21</td>
+</tr>
+<tr>
+<td>Python BFS (fallback atual)</td>
+<td>39111</td>
+<td>34656</td>
+<td>21454</td>
+<td>12825</td>
+<td>6554</td>
+<td>3680</td>
+</tr>
+</tbody>
+</table>
+<h2 id="conclusões">Conclusões</h2>
+<ul>
+<li><strong>Bitboards: rejeitados.</strong> Em Numba e em Rust só ganham no turno 10; a partir do turno 100 ficam a 0,5–0,8× do BFS na mesma linguagem. Uma inundação em bits faz uma onda por passo de distância, e nestes tabuleiros as regiões a partir do turno 100 são longas e estreitas.</li>
+<li><strong>Tirar o <code>%</code> do BFS: 2× no <code>space</code>, 1,4–1,8× no <code>territory</code></strong>, com o mesmo resultado. Aplicado em <code>tron/optimized/features.py</code> (<code>_neighbour</code>); <code>tests/test_kernel_speed.py</code> impede que volte. As linhas "atual" acima são o código antes dessa mudança.</li>
+<li><strong>Rust contra Numba, o mesmo BFS: 1,3–1,6× no <code>space</code>, 1,0–1,4× no <code>territory</code>.</strong> O Rust não corre no <code>play.py</code>, por isso cada função existiria em duas linguagens.</li>
+<li><strong>Sem Numba, o bitboard em Python ganha ao BFS em Python: 11× no turno 10, 1,6–6× depois.</strong> Empacotar o tabuleiro custa 3 µs.</li>
+<li>Limites: tabuleiros de agentes fracos; bitboard com 128 colunas fixas; microbenchmark de kernels, não medição de jogos.</li>
+</ul>
+
+<p><a href="../index.html">← todas as experiências</a></p></main>
+</body>
+</html>

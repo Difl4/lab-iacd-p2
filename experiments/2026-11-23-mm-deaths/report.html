@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="generator" content="experiments/build_pages.py">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Como acabam os minimax</title>
+<style>
+:root { --fg:#1d2433; --muted:#5b6578; --line:#dfe3ea; --bg:#ffffff; --side:#f5f7fa; --accent:#2c5fb3; }
+* { box-sizing: border-box; }
+body { margin:0; font:16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--fg); background:var(--bg); }
+main { max-width: 980px; margin: 0 auto; padding: 24px 32px 80px; }
+h1 { font-size: 1.7em; margin: 1.2em 0 .4em; } h2 { font-size: 1.3em; margin-top: 1.6em; }
+h3 { font-size: 1.1em; } a { color: var(--accent); }
+code { background:#f0f2f6; padding:.05em .3em; border-radius:4px; font-size:.92em; }
+pre { background:#f0f2f6; padding:12px; overflow:auto; border-radius:6px; } pre code { background:none; padding:0; }
+table { border-collapse: collapse; margin: 1em 0; font-size: .92em; display:block; overflow-x:auto; }
+th, td { border:1px solid var(--line); padding:5px 9px; text-align:left; vertical-align:top; }
+th { background: var(--side); }
+img { max-width: 100%; }
+.experiment { border-top: 3px solid var(--line); margin-top: 3em; padding-top: .5em; }
+.folder { color: var(--muted); font-family: ui-monospace, monospace; font-size: .85em; }
+details.report { margin: 1.5em 0; border:1px solid var(--line); border-radius:8px; }
+details.report > summary { cursor:pointer; padding:10px 14px; font-weight:600; background:var(--side); border-radius:8px; }
+details.report iframe { width:100%; height:85vh; border:0; border-top:1px solid var(--line); }
+.layout { display:flex; }
+nav.side { position:sticky; top:0; height:100vh; overflow:auto; width:300px; flex:none; background:var(--side);
+           border-right:1px solid var(--line); padding:16px 12px; font-size:.86em; }
+nav.side input { width:100%; padding:6px 8px; margin-bottom:10px; border:1px solid var(--line); border-radius:6px; }
+nav.side a { display:block; padding:3px 6px; color:var(--fg); text-decoration:none; border-radius:4px; }
+nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); font-family:ui-monospace,monospace; }
+@media (max-width: 900px) { nav.side { display:none; } }
+</style>
+</head>
+<body>
+<main><p><a href="../index.html">← todas as experiências</a></p>
+<h1 id="como-acabam-os-minimax">Como acabam os minimax</h1>
+<p><strong>Pergunta.</strong> Antes de mudar mais alguma coisa nos minimax: como é que perdem? Ficam fechados numa região pequena, chocam de cabeça, perdem células no enchimento, ou é um rider fora da equipa que os fecha?</p>
+<p><strong>Partidas.</strong> As 327 partidas 128² com 8 riders de <code>../2026-11-17-mm-all-versions</code> (200) e <code>../2026-11-17-mm-opponent-table</code> (127), repetidas a partir das jogadas guardadas: 2 616 riders. Os minimax jogaram a 0,25 s por jogada; os MCTS da segunda experiência a 800 iterações fixas, não o agente do torneio. As duas experiências foram jogadas com <code>stop_sealed</code>: um rider fechado na sua região (nenhum outro lá pode entrar) passa a ser movido pelo solver partilhado, e cada lugar guarda o turno do fecho.</p>
+<pre><code>python experiments/2026-11-23-mm-deaths/deaths.py results/riders.jsonl     # ~5 s em 8 núcleos
+python experiments/2026-11-23-mm-deaths/report.py                          # as tabelas (results/report.txt)</code></pre>
+<p><strong>Como se classifica</strong> (<code>deaths.py</code>):</p>
+<ul>
+<li><strong>fechado por nós:</strong> só a nossa jogada fecha a última passagem (o teste do <code>selfseal_scan.py</code> de <code>../2026-11-08-mistake-finder</code>). Para estes fechos, as outras jogadas legais no turno anterior, com os outros parados: que região tem cada uma, e se essa também fica fechada.</li>
+<li><strong>fechado pela equipa / por um rider de fora:</strong> a cabeça desse rider ainda tocava a nossa região no turno anterior. Uma cabeça encostada mantém a região aberta, por isso o fecho dá-se quando esse rider segue em frente e o seu rasto tapa a passagem. Equipa = os 2 adversários vivos mais próximos, os mesmos contra quem os minimax procuram.</li>
+<li><strong>choque de cabeças:</strong> morreu a entrar numa célula em que outro rider entrou no mesmo turno.</li>
+<li><strong>choque:</strong> morreu a entrar num rasto sem outro rider envolvido.</li>
+</ul>
+<h2 id="resultados">Resultados</h2>
+<p><strong>Como acaba cada rider</strong> (parte dos seus riders; lugar médio entre parênteses):</p>
+<table>
+<thead>
+<tr>
+<th>agente</th>
+<th>riders</th>
+<th>fechado por nós</th>
+<th>pela equipa</th>
+<th>por um de fora</th>
+<th>choque de cabeças</th>
+<th>choque</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mm_paranoid_all</code></td>
+<td>327</td>
+<td>68% (4,4)</td>
+<td>22% (3,6)</td>
+<td>10% (3,0)</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>mm_fill</code></td>
+<td>200</td>
+<td>60% (4,5)</td>
+<td>32% (3,6)</td>
+<td>8% (3,2)</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>mm_ordering</code></td>
+<td>327</td>
+<td>67% (4,4)</td>
+<td>21% (3,9)</td>
+<td>12% (3,3)</td>
+<td>—</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>mm_table</code></td>
+<td>327</td>
+<td>60% (4,3)</td>
+<td>28% (3,8)</td>
+<td>11% (3,0)</td>
+<td>0%</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>mm_brs</code></td>
+<td>327</td>
+<td>60% (4,1)</td>
+<td>26% (3,7)</td>
+<td>12% (2,8)</td>
+<td>1% (4,2)</td>
+<td>1% (6,7)</td>
+</tr>
+<tr>
+<td><code>mm_brs_table</code></td>
+<td>327</td>
+<td>66% (4,4)</td>
+<td>26% (3,7)</td>
+<td>6% (3,6)</td>
+<td>2% (5,9)</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>mm_maxn</code></td>
+<td>200</td>
+<td>62% (4,2)</td>
+<td>22% (3,9)</td>
+<td>12% (2,8)</td>
+<td>4% (7,2)</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>mm_offensive</code></td>
+<td>200</td>
+<td>6% (6,6)</td>
+<td>2% (8,0)</td>
+<td>1% (4,5)</td>
+<td>4% (7,5)</td>
+<td>88% (8,0)</td>
+</tr>
+<tr>
+<td>MCTS (800 it.)</td>
+<td>254</td>
+<td>33% (4,1)</td>
+<td>47% (4,0)</td>
+<td>19% (3,4)</td>
+<td>0%</td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>greedy_space</code></td>
+<td>127</td>
+<td>31% (7,5)</td>
+<td>60% (7,2)</td>
+<td>9% (5,8)</td>
+<td>—</td>
+<td>—</td>
+</tr>
+</tbody>
+</table>
+<p><strong>Os fechos por nós</strong> (minimax sem o <code>mm_offensive</code>: 1 294 de 2 035 riders):</p>
+<table>
+<thead>
+<tr>
+<th>agente</th>
+<th>fechos por nós</th>
+<th>turno (mediana)</th>
+<th>região (mediana)</th>
+<th>havia uma jogada aberta</th>
+<th>região dessa jogada (mediana)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mm_paranoid_all</code></td>
+<td>222</td>
+<td>339</td>
+<td>1 036</td>
+<td>94%</td>
+<td>4 788</td>
+</tr>
+<tr>
+<td><code>mm_ordering</code></td>
+<td>219</td>
+<td>344</td>
+<td>1 077</td>
+<td>96%</td>
+<td>3 863</td>
+</tr>
+<tr>
+<td><code>mm_table</code></td>
+<td>197</td>
+<td>357</td>
+<td>1 200</td>
+<td>94%</td>
+<td>4 268</td>
+</tr>
+<tr>
+<td><code>mm_brs</code></td>
+<td>197</td>
+<td>344</td>
+<td>1 207</td>
+<td>92%</td>
+<td>3 994</td>
+</tr>
+<tr>
+<td><code>mm_maxn</code></td>
+<td>124</td>
+<td>339</td>
+<td>1 222</td>
+<td>90%</td>
+<td>3 510</td>
+</tr>
+<tr>
+<td>MCTS (800 it.)</td>
+<td>85</td>
+<td>516</td>
+<td>988</td>
+<td>94%</td>
+<td>1 226</td>
+</tr>
+</tbody>
+</table>
+<p><strong>O lugar segue a região no fecho</strong> (todos os minimax fechados):</p>
+<table>
+<thead>
+<tr>
+<th>região no fecho</th>
+<th>riders</th>
+<th>lugar médio</th>
+<th>fechados por nós</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>&lt; 250</td>
+<td>95</td>
+<td>7,09</td>
+<td>73%</td>
+</tr>
+<tr>
+<td>250–500</td>
+<td>174</td>
+<td>6,50</td>
+<td>79%</td>
+</tr>
+<tr>
+<td>500–1 000</td>
+<td>481</td>
+<td>5,63</td>
+<td>74%</td>
+</tr>
+<tr>
+<td>1 000–1 500</td>
+<td>496</td>
+<td>4,19</td>
+<td>70%</td>
+</tr>
+<tr>
+<td>1 500–2 000</td>
+<td>316</td>
+<td>2,58</td>
+<td>62%</td>
+</tr>
+<tr>
+<td>≥ 2 000</td>
+<td>468</td>
+<td>1,84</td>
+<td>43%</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>Os minimax acabam quase todos fechados numa região</strong>: 96–100% dos riders de cada versão (sem o <code>mm_offensive</code>). Choques de cabeças: 18 em 2 035 riders. Choques num rasto: 3. Para os nossos minimax, os choques de cabeças não são um problema.</li>
+<li><strong>O enchimento também não é.</strong> O solver enche 99,6–99,7% do limite superior (<code>nb_usable</code>) da região, em média 2–3 células perdidas por rider. Não há aqui nada a ganhar.</li>
+<li><strong>Em 60–68% dos casos fechamo-nos com a nossa própria jogada</strong>, por volta do turno 340, numa região mediana de ~1 100 células. Em 90–96% desses fechos havia outra jogada que, com os outros parados, ficava numa região aberta, em mediana 3 500–5 700 células. Em 984 dos 1 294 fechos (76%) fechámo-nos do lado mais pequeno. O MCTS fecha-se a si próprio em 33% dos casos e mais tarde (turno 516).</li>
+<li><strong>É o tamanho da região no fecho que decide o lugar</strong>: de 7,1 abaixo de 250 células a 1,8 acima de 2 000. 31% dos minimax fechados chegam vivos ao turno 2000: uma região de ~1 650 células fechada no turno 350 já chega para isso.</li>
+<li><strong>Fechados por um rider fora da equipa</strong>: 6–12%. Com o lugar médio mais baixo (melhor) de todas as formas de acabar (2,8–3,6), porque quem nos fecha de longe costuma deixar-nos uma região grande. Não é aqui que se perde.</li>
+</ul>
+<p><strong>O que isto quer dizer para a lista de tarefas.</strong> Os minimax perdem na escolha da região quando o tabuleiro se parte, por volta do turno 300–400: aceitam fechar-se do lado mais pequeno. Isso aponta para a avaliação (o território de Voronoi conta como nossas células disputadas que depois não ficam connosco, e não vê que a jogada nos fecha) e para a profundidade. Não aponta para os choques de cabeças nem para o enchimento.</p>
+<p><strong>Limites.</strong> "Havia uma jogada aberta" é um teste de uma jogada com os outros parados, não uma prova de fuga: a região aberta pode estar disputada e fechar-se logo a seguir. A prova seria o teste de fuga do detetor de erros (<code>../2026-11-08-mistake-finder/mistake_loop.py</code>: o rider jogado por um professor forte a partir de turnos cada vez mais atrás). Não corremos esse teste aqui: o <code>proof.py</code> de que o script depende não está no repositório, e o teste custa ~1 s por jogada simulada, centenas de segundos por fecho. Os minimax jogaram a 0,25 s e os MCTS a 800 iterações, não ao tempo do torneio.</p>
+<h2 id="ficheiros">Ficheiros</h2>
+<ul>
+<li><code>deaths.py</code>: repete as partidas e escreve uma linha por rider e partida.</li>
+<li><code>report.py</code>: as tabelas.</li>
+<li><code>results/riders.jsonl</code>: as 2 616 linhas; <code>results/report.txt</code>: a saída do <code>report.py</code>.</li>
+</ul>
+
+<p><a href="../index.html">← todas as experiências</a></p></main>
+</body>
+</html>

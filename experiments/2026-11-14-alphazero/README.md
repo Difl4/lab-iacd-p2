@@ -1,10 +1,14 @@
-# AlphaZero em 32×32 com 4 riders (a decorrer)
+# AlphaZero em 32×32 com 4 riders (parado)
 
 **Pergunta:** uma rede de tabuleiro inteiro treinada só por self-play (AlphaZero: procura + rede, sem território
 nem nenhuma heurística) aprende a jogar bem? O plano é crescer por fases: **32×32 com 4 riders → 64×64 com 4
 riders → 128×128 com 16 riders**, cada fase a começar da rede da anterior.
 
-**Estado:** a fase 32×32 está a correr (run6). Ainda não há nada disto no agente do torneio.
+**Estado:** parado. A melhor rede é a v140 do run6. As versões seguintes, treinadas quase só em 64×64, pioraram
+em 32×32 (+0,74 [+0,38; +1,09] lugares) e o run foi parado. Contra o MCTS de então (800 iterações): igual em
+32×32 (+0,006 [−0,24; +0,24], 80 partidas), 0,71 lugares atrás em 64×64 (+0,71 [+0,28; +1,09], 40 partidas).
+Nada disto entrou no agente do torneio. O custo medido em 128×128 com 16 riders e o caminho para continuar estão
+em `2026-12-04-future-work`.
 
 ## Como funciona
 

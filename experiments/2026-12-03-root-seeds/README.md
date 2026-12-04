@@ -46,6 +46,18 @@ Copiar bem a média fora do jogo não fez dela um palpite melhor dentro da procu
 **As posições de referência não o previam.** Nas 162 posições decisivas do conjunto de referência, a média de 20
 sementes acerta mais 0,025 lances do que uma semente (dentro do ruído). Só as partidas mostraram o ganho.
 
+**O lugar de partida não explica os resultados.** A vantagem das 20 sementes não muda com o lugar de partida (16
+lugares com 5 ou mais partidas: teste de permutação p = 0,63). As duas partidas da mesma semente (mesmo início,
+mesmos adversários, agente quase igual) quase não se correlacionam (r = +0,09): o resultado decide-se durante a
+partida. Por isso, as partidas em que o submetido acabou invulgarmente bem (lugares 1–3) dão às 20 sementes, na mesma
+semente, +3,0 lugares piores, e as em que acabou mal dão −4,3: é regressão à média, não um efeito do início.
+
+## Tempo
+
+`play.py` lançado (`python -m tron.release`), 8 núcleos, 2 partidas de 16 riders até o nosso morrer (2 968
+jogadas): nenhum incidente, jogada mais longa 1,451 s (limite 1,5 s), `import play` 0,65 s. As 20 redes custam
+~4 ms por jogada, dentro do relógio da procura.
+
 ## Ficheiros
 
 - `agents/mcts/weights/fovea_seeds.npz`: as 19 redes irmãs (cada chave empilhada pelas sementes); a semente 0 é

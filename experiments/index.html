@@ -4383,7 +4383,7 @@ touch experiments/2026-12-02-mm-fair-vs-mcts/results/STOP    # não começa mais
 <ul>
 <li>Em cerca de 1 decisão em 5, uma jogada é claramente pior do que outra: o método distingue jogadas.</li>
 <li>Um ramo varia 244–397 turnos entre sementes, por isso cada jogada precisa de várias.</li>
-<li>Nas partidas do campo, repetir a jogada realmente feita dá ~250 turnos a menos do que a partida real deu. Testámos se vem de os riders começarem cada ramo quase sem memória da partida; esse teste ainda corria a 4 Dez.</li>
+<li>Nas partidas do campo, repetir a jogada realmente feita dá ~250 turnos a menos do que a partida real deu. Testámos se vem de os riders começarem cada ramo quase sem memória da partida (25 decisões, os riders aquecidos desde o turno 0): o desvio fica em −108 ± 157 turnos a frio e −74 ± 123 aquecido, diferença +34 ± 150. Inconclusivo: com ~400 turnos de variação por ramo, 25 decisões não chegam para separar nenhum dos dois de zero.</li>
 </ul>
 <h3 id="2026-12-04-future-work-onde-ficou-o-passo-2">Onde ficou o passo 2</h3>
 <p>Piloto em 8 partidas de treino, 40 decisões pouco claras cada, cada uma procurada duas vezes à profundidade do torneio (~35–43 mil iterações, contra as 800 dos rótulos atuais):</p>

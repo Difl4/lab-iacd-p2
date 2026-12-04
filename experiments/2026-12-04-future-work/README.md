@@ -46,7 +46,7 @@ Cada passo só avança se o anterior passar a sua porta.
 - Em cerca de 1 decisão em 5, uma jogada é claramente pior do que outra: o método distingue jogadas.
 - Um ramo varia 244–397 turnos entre sementes, por isso cada jogada precisa de várias.
 - Nas partidas do campo, repetir a jogada realmente feita dá ~250 turnos a menos do que a partida real deu. Testámos
-  se vem de os riders começarem cada ramo quase sem memória da partida; esse teste ainda corria a 4 Dez.
+  se vem de os riders começarem cada ramo quase sem memória da partida (25 decisões, os riders aquecidos desde o turno 0): o desvio fica em −108 ± 157 turnos a frio e −74 ± 123 aquecido, diferença +34 ± 150. Inconclusivo: com ~400 turnos de variação por ramo, 25 decisões não chegam para separar nenhum dos dois de zero.
 
 ### Onde ficou o passo 2
 

@@ -24,7 +24,7 @@ MAIN_LINE = [
     ("2026-11-13-foveated-mlp", "uma rede que vê o tabuleiro distante, treinada no valor de cada jogada"),
     ("2026-11-20-root-prior", "essa MLP na raiz, mais forte no início, e uma árvore para os 8 núcleos: submetido a 25 Nov"),
     ("2026-12-01-realistic-field", "o campo que imita as 15 equipas: como medimos desde 1 Dez"),
-    ("2026-12-03-root-seeds", "a média de 20 sementes na raiz (0,89 lugares): submetido a 4 Dez"),
+    ("2026-12-03-root-seeds", "a média de 20 sementes na raiz (0,89 lugares): submetido a 4 Dez; com a vista do que cada peça do agente vê, turno a turno"),
     ("2026-12-04-future-work", "o que ficou por fazer: dados melhores para a MLP e o AlphaZero"),
 ]
 TOURNAMENT = ("tournament",)        # folders whose name contains this: the official tournament days

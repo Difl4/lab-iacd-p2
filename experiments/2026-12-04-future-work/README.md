@@ -48,6 +48,19 @@ Cada passo só avança se o anterior passar a sua porta.
 - Nas partidas do campo, repetir a jogada realmente feita dá ~250 turnos a menos do que a partida real deu. Testámos
   se vem de os riders começarem cada ramo quase sem memória da partida; esse teste ainda corria a 4 Dez.
 
+### Onde ficou o passo 2
+
+Piloto em 8 partidas de treino, 40 decisões pouco claras cada, cada uma procurada duas vezes à profundidade do
+torneio (~35–43 mil iterações, contra as 800 dos rótulos atuais):
+
+- **O rótulo antigo muda muito:** a jogada preferida pelas 800 iterações fica em primeiro na procura funda só em 60%
+  das decisões, e só 33% quando a jogada preferida tinha menos de 45% das visitas (o acaso, com três jogadas).
+- **Duas procuras fundas concordam muito mais:** 36% das decisões são empates (diferença < 0,005); nas outras 206, a
+  mesma jogada em 93,7% ± 3,3% (a porta pedia 95%; seguimos em frente). Todas as discordâncias ficam em diferenças
+  de 0,005–0,02 (79% de acordo); a partir de 0,02, 100% de acordo.
+- **Uma ideia por testar:** pesar cada rótulo pela probabilidade de duas procuras concordarem com aquela diferença
+  (≈ 0,6 nos quase empates, 1 no resto). Ficou fora do primeiro teste no campo para que este mude só os rótulos.
+
 ### Custo
 
 ~4 000 horas-núcleo no total: 5–6 dias dos nossos dois PCs sem parar. Alugar CPU (algumas centenas de vCPU) passaria

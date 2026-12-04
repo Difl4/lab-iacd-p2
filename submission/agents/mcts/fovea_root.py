@@ -72,6 +72,10 @@ def load(path):
 
 
 def policy(weights, x):
+    """weights: one MLP's (load()), or a list of them, whose probabilities are averaged."""
+    if isinstance(weights, list):
+        p = np.mean([policy(w, x) for w in weights], 0)
+        return (p / p.sum()).astype(np.float32)
     w0, b0, w1, b1, wp, bp = weights
     h = np.maximum(x @ w0 + b0, 0)
     h = np.maximum(h @ w1 + b1, 0)

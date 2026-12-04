@@ -113,7 +113,7 @@ def test_the_root_play_answers_the_exact_call_in_time():
 
 def test_the_root_play_searches_one_shared_tree_from_the_sharpened_root_prior():
     """The submitted seat: every core works on one tree (play.shared_on's search), and a game's first root holds
-    the net's and the foveated MLP's priors blended at the opening strength (sharp.K_OPEN)."""
+    the net's and the twenty foveated MLPs' mean priors blended at the opening strength (sharp.K_OPEN)."""
     import play
     from submission.agents.mcts import fovea_root, sharp
     from submission.agents.mcts import play as P
@@ -129,7 +129,7 @@ def test_the_root_play_searches_one_shared_tree_from_the_sharpened_root_prior():
     w, crop = P.net("MCTS_NET")[:2]
     p_net = nb_net_policy(w, nb_net_input(b, heads, heading, alive, 0, crop))
     x = fovea_root.inputs(b, heads, heading, alive, 0, nb_net_input(b, heads, heading, alive, 0, fovea_root.CROP))
-    want = fovea_root.blend(p_net, fovea_root.policy(sharp.weights(), x), sharp.K_OPEN)
+    want = fovea_root.blend(p_net, fovea_root.policy(sharp.seeds(), x), sharp.K_OPEN)
     assert np.allclose(tree[5][0, 0], want, atol=1e-6)
 
 

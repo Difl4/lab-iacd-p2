@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="generator" content="experiments/build_pages.py">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A constante do PUCT</title>
+<style>
+:root { --fg:#1d2433; --muted:#5b6578; --line:#dfe3ea; --bg:#ffffff; --side:#f5f7fa; --accent:#2c5fb3; }
+* { box-sizing: border-box; }
+body { margin:0; font:16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--fg); background:var(--bg); }
+main { max-width: 980px; margin: 0 auto; padding: 24px 32px 80px; }
+h1 { font-size: 1.7em; margin: 1.2em 0 .4em; } h2 { font-size: 1.3em; margin-top: 1.6em; }
+h3 { font-size: 1.1em; } a { color: var(--accent); }
+code { background:#f0f2f6; padding:.05em .3em; border-radius:4px; font-size:.92em; }
+pre { background:#f0f2f6; padding:12px; overflow:auto; border-radius:6px; } pre code { background:none; padding:0; }
+table { border-collapse: collapse; margin: 1em 0; font-size: .92em; display:block; overflow-x:auto; }
+th, td { border:1px solid var(--line); padding:5px 9px; text-align:left; vertical-align:top; }
+th { background: var(--side); }
+img { max-width: 100%; }
+.experiment { border-top: 3px solid var(--line); margin-top: 3em; padding-top: .5em; }
+.folder { color: var(--muted); font-family: ui-monospace, monospace; font-size: .85em; }
+details.report { margin: 1.5em 0; border:1px solid var(--line); border-radius:8px; }
+details.report > summary { cursor:pointer; padding:10px 14px; font-weight:600; background:var(--side); border-radius:8px; }
+details.report iframe { width:100%; height:85vh; border:0; border-top:1px solid var(--line); }
+.layout { display:flex; }
+nav.side { position:sticky; top:0; height:100vh; overflow:auto; width:300px; flex:none; background:var(--side);
+           border-right:1px solid var(--line); padding:16px 12px; font-size:.86em; }
+nav.side input { width:100%; padding:6px 8px; margin-bottom:10px; border:1px solid var(--line); border-radius:6px; }
+nav.side a { display:block; padding:3px 6px; color:var(--fg); text-decoration:none; border-radius:4px; }
+nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); font-family:ui-monospace,monospace; }
+.mainline { border:2px solid var(--accent); border-radius:10px; padding:14px 18px; margin:1.5em 0; background:#f3f7fd; }
+.mainline h2 { margin-top:0; } .mainline ol { margin:0; padding-left:0; list-style:none; counter-reset:step; }
+.mainline li { counter-increment:step; position:relative; padding:6px 0 6px 40px; border-left:2px solid #b9cdee; margin-left:13px; }
+.mainline li::before { content:counter(step); position:absolute; left:-14px; top:4px; width:26px; height:26px; border-radius:50%;
+  background:var(--accent); color:#fff; font-weight:700; text-align:center; line-height:26px; font-size:.85em; }
+.mainline li a { font-weight:600; }
+.experiment.main { border-top-color: var(--accent); }
+.badge { display:inline-block; font-size:.78em; font-weight:700; padding:2px 9px; border-radius:12px; margin-right:6px; }
+.badge.main { background:var(--accent); color:#fff; } .badge.tour { background:#b8860b; color:#fff; }
+.badge.other { background:#e4e8ee; color:var(--muted); }
+.banner { background:#eef3fb; border-left:4px solid var(--accent); padding:8px 12px; margin:.6em 0 1em; border-radius:0 6px 6px 0; }
+nav.side a.main { font-weight:700; } nav.side a.main .dot { color:var(--accent); }
+nav.side a.tour .dot { color:#b8860b; } nav.side a.other { color:var(--muted); } nav.side .dot { margin-right:3px; }
+nav.side label { display:block; margin:-4px 0 10px; color:var(--muted); }
+nav.side input[type=checkbox] { width:auto; margin:0 6px 0 2px; padding:0; vertical-align:middle; }
+@media (max-width: 900px) { nav.side { display:none; } }
+</style>
+</head>
+<body>
+<main><p><a href="../index.html">← todas as experiências</a></p>
+<h1 id="a-constante-do-puct">A constante do PUCT</h1>
+<p><strong>Pergunta.</strong> A seleção com a rede (<code>select_puct</code>, <code>agents/mcts/standard.py</code>) escolhe a jogada com maior <code>q + c · prior · √N / (1 + n)</code>: o valor médio mais um bónus guiado pela rede. A constante <code>c</code> (<code>MCTS_PUCT</code>) está em 1,0 desde o início e nunca foi afinada. Com menos <code>c</code>, a procura confia mais nos valores que já mediu; com mais, segue mais a rede e explora as jogadas que ela sugere. Na forma do torneio (6 riders), 0,5 ou 2,0 jogam melhor do que 1,0?</p>
+<p>Os valores estão em [0, 1] (lugar normalizado), não em [−1, 1] como no AlphaZero, por isso o nosso 1,0 equivale a um bónus já relativamente grande. Não há uma resposta óbvia: mede-se.</p>
+<p><strong>Método.</strong> O banco de ensaio de <code>2026-11-10-life-leaf</code> (<code>paired6.sh</code>), com 3 variantes e 2 lugares cada, sem <code>greedy_space</code>: <code>play</code> (c = 1,0, o agente por omissão), <code>play_b</code> (c = 0,5), <code>play_c</code> (c = 2,0). Tudo o resto igual (<code>net1</code>, adversários a ≤ 7 casas pela rede, folha do território). 6 riders, 128², 0,25 s por jogada, um núcleo por lugar, <code>--stop-sealed</code>, limite de 3 000 turnos, lugares rodados pela semente.</p>
+<p><strong>Regra (fixada antes dos resultados).</strong> 48 partidas, sementes 9 920 000–9 920 047. Por partida, a diferença = lugar médio de c = 1,0 − lugar médio da alternativa (&gt; 0: a alternativa é melhor). Uma alternativa substitui 1,0 se o limite inferior do intervalo de 95% da diferença for &gt; 0; se as duas passarem, a de maior média. Senão, fica 1,0. São duas comparações, por isso um falso positivo é um pouco mais provável do que 5%: um resultado à justa deve ser repetido antes de mudar o agente.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="va">CODE</span><span class="op">=</span>. <span class="va">PY</span><span class="op">=</span>python <span class="va">OUT</span><span class="op">=</span>experiments/2026-11-10-puct/results/run1 <span class="va">FIRST</span><span class="op">=</span>9920000 <span class="va">COUNT</span><span class="op">=</span>48 <span class="va">PAR</span><span class="op">=</span>8 <span class="va">BUDGET</span><span class="op">=</span>0.25 <span class="dt">\</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>  <span class="va">SEATS</span><span class="op">=</span><span class="st">&quot;agents.mcts.play:play agents.mcts.play:play_b agents.mcts.play:play_c agents.mcts.play:play agents.mcts.play:play_b agents.mcts.play:play_c&quot;</span> <span class="dt">\</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>  <span class="va">EXTRA_B</span><span class="op">=</span><span class="st">&quot;MCTS_PUCT_B=0.5&quot;</span> <span class="va">EXTRA_C</span><span class="op">=</span><span class="st">&quot;MCTS_PUCT_C=2.0&quot;</span> <span class="fu">bash</span> experiments/2026-11-10-life-leaf/paired6.sh</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> experiments/2026-11-10-life-leaf/summarise.py experiments/2026-11-10-puct/results/run1 experiments/2026-11-10-puct/results/run1_seats.json</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> data/import_games.py paired puct/run1 experiments/2026-11-10-puct/results/run1/seed_<span class="pp">*</span>.json <span class="dt">\</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>  <span class="at">--nets</span> play=puct1.0 play_b=puct0.5 play_c=puct2.0 <span class="at">--note</span> <span class="st">&quot;...&quot;</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> experiments/2026-11-10-life-leaf/report.py <span class="at">--source</span> puct/run1 <span class="at">--seats</span> experiments/2026-11-10-puct/results/run1_seats.json <span class="at">--base</span> puct1.0</span></code></pre></div>
+<h2 id="resultados-48-partidas-262-680-jogadas-0-incidentes">Resultados (48 partidas, 262 680 jogadas, 0 incidentes)</h2>
+<p><strong>Pela regra, a constante fica em 1,0</strong>: nenhuma alternativa tem o limite inferior do intervalo acima de 0.</p>
+<p>Lugar médio (6 riders, todos MCTS, por isso a média é 3,5): c = 1,0 3,45; c = 0,5 3,51; c = 2,0 3,54.</p>
+<table>
+<thead>
+<tr>
+<th>alternativa − c = 1,0, por partida</th>
+<th>c = 0,5</th>
+<th>c = 2,0</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>lugar (&gt; 0: a alternativa é melhor)</td>
+<td>−0,05 [−0,58; +0,48]</td>
+<td>−0,09 [−0,64; +0,46]</td>
+</tr>
+<tr>
+<td>turno em que fica isolado</td>
+<td>+64 [−22; +149]</td>
+<td>+88 [−9; +185]</td>
+</tr>
+<tr>
+<td>turnos vividos depois de isolado</td>
+<td>−27 [−212; +158]</td>
+<td>−78 [−277; +122]</td>
+</tr>
+<tr>
+<td>turnos vividos no total</td>
+<td>+37 [−140; +213]</td>
+<td>+10 [−169; +190]</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>A constante não se nota nos lugares entre 0,5 e 2,0: a procura com a <code>net1</code> é pouco sensível a quanto segue a rede, nesta gama e a 0,25 s.</li>
+<li>As duas alternativas tendem a ficar isoladas mais tarde (c = 2,0 por +88 turnos, intervalo quase todo positivo), sem ganho de lugar.</li>
+<li>7 das 48 partidas chegaram ao limite de 3 000 turnos.</li>
+<li>A execução foi interrompida às 17:52 com 42 partidas; as sementes 9 920 042–047 correram depois, com o mesmo código e as mesmas definições (<code>one_game.sh</code> salta as já jogadas). A jogada mais lenta foi de 833 ms (mediana por lugar: 263 ms); as acima de 600 ms são todas das sementes 9 920 002–014, com a máquina ocupada, em todas as variantes. Com o limite de 1 s, 0 incidentes.</li>
+</ul>
+<p>As partidas estão no arquivo, origem <code>puct/run1</code>; <code>results/run1_seats.json</code> tem, por lugar, o turno em que ficou isolado, os turnos vividos, a jogada mais lenta e os incidentes.</p>
+
+<p><a href="../index.html">← todas as experiências</a></p></main>
+</body>
+</html>

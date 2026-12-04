@@ -1,0 +1,5 @@
+train 56986 decisions (20 games), test 117917 (36 games)
+weights: straight +0.58, straight after straight +1.61, road ahead +0.82, dead end -0.75, free nearby -0.39, room +0.43, nearer a head +0.05, straight, 3 free -0.28, free where it heads +0.02, big room +0.68, turn to its last turn's side -0.37, straight run +1.85, free far ahead +0.28, into a rider's path -0.78
+table (search now)   log-lik -0.6247 [-0.6507, -0.6022]  top-1 0.767  turn side right 0.500 of 23132 turns
+model                log-lik -0.5943 [-0.6189, -0.5715]  top-1 0.771  turn side right 0.613 of 23132 turns
+model - table: +0.0303 [+0.0250, +0.0357] nats a decision

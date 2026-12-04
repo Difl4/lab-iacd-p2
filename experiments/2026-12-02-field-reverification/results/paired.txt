@@ -1,0 +1,6 @@
+== rw75 vs sharp (field3: s_ desktop + s_/c_ laptop)
+41 paired seeds: place A 6.46  B 5.88  A - B +0.59 +- 1.66 (95%; < 0 = A better)  A better 14, worse 22, equal 5; incidents 0
+== taught vs sharp (field3: s_ desktop + s_/c_ laptop)
+68 paired seeds: place A 5.24  B 5.57  A - B -0.33 +- 1.21 (95%; < 0 = A better)  A better 33, worse 27, equal 8; incidents 0
+== life vs sharp (field3: s_ desktop + s_/c_ laptop)
+18 paired seeds: place A 6.42  B 5.44  A - B +0.97 +- 2.43 (95%; < 0 = A better)  A better 8, worse 9, equal 1; incidents 0

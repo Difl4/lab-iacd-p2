@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="generator" content="experiments/build_pages.py">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mm_fill e mm_ordering contra os MCTS, em vários tamanhos de tabuleiro</title>
+<style>
+:root { --fg:#1d2433; --muted:#5b6578; --line:#dfe3ea; --bg:#ffffff; --side:#f5f7fa; --accent:#2c5fb3; }
+* { box-sizing: border-box; }
+body { margin:0; font:16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--fg); background:var(--bg); }
+main { max-width: 980px; margin: 0 auto; padding: 24px 32px 80px; }
+h1 { font-size: 1.7em; margin: 1.2em 0 .4em; } h2 { font-size: 1.3em; margin-top: 1.6em; }
+h3 { font-size: 1.1em; } a { color: var(--accent); }
+code { background:#f0f2f6; padding:.05em .3em; border-radius:4px; font-size:.92em; }
+pre { background:#f0f2f6; padding:12px; overflow:auto; border-radius:6px; } pre code { background:none; padding:0; }
+table { border-collapse: collapse; margin: 1em 0; font-size: .92em; display:block; overflow-x:auto; }
+th, td { border:1px solid var(--line); padding:5px 9px; text-align:left; vertical-align:top; }
+th { background: var(--side); }
+img { max-width: 100%; }
+.experiment { border-top: 3px solid var(--line); margin-top: 3em; padding-top: .5em; }
+.folder { color: var(--muted); font-family: ui-monospace, monospace; font-size: .85em; }
+details.report { margin: 1.5em 0; border:1px solid var(--line); border-radius:8px; }
+details.report > summary { cursor:pointer; padding:10px 14px; font-weight:600; background:var(--side); border-radius:8px; }
+details.report iframe { width:100%; height:85vh; border:0; border-top:1px solid var(--line); }
+.layout { display:flex; }
+nav.side { position:sticky; top:0; height:100vh; overflow:auto; width:300px; flex:none; background:var(--side);
+           border-right:1px solid var(--line); padding:16px 12px; font-size:.86em; }
+nav.side input { width:100%; padding:6px 8px; margin-bottom:10px; border:1px solid var(--line); border-radius:6px; }
+nav.side a { display:block; padding:3px 6px; color:var(--fg); text-decoration:none; border-radius:4px; }
+nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); font-family:ui-monospace,monospace; }
+.mainline { border:2px solid var(--accent); border-radius:10px; padding:14px 18px; margin:1.5em 0; background:#f3f7fd; }
+.mainline h2 { margin-top:0; } .mainline ol { margin:0; padding-left:0; list-style:none; counter-reset:step; }
+.mainline li { counter-increment:step; position:relative; padding:6px 0 6px 40px; border-left:2px solid #b9cdee; margin-left:13px; }
+.mainline li::before { content:counter(step); position:absolute; left:-14px; top:4px; width:26px; height:26px; border-radius:50%;
+  background:var(--accent); color:#fff; font-weight:700; text-align:center; line-height:26px; font-size:.85em; }
+.mainline li a { font-weight:600; }
+.experiment.main { border-top-color: var(--accent); }
+.badge { display:inline-block; font-size:.78em; font-weight:700; padding:2px 9px; border-radius:12px; margin-right:6px; }
+.badge.main { background:var(--accent); color:#fff; } .badge.tour { background:#b8860b; color:#fff; }
+.badge.other { background:#e4e8ee; color:var(--muted); }
+.banner { background:#eef3fb; border-left:4px solid var(--accent); padding:8px 12px; margin:.6em 0 1em; border-radius:0 6px 6px 0; }
+nav.side a.main { font-weight:700; } nav.side a.main .dot { color:var(--accent); }
+nav.side a.tour .dot { color:#b8860b; } nav.side a.other { color:var(--muted); } nav.side .dot { margin-right:3px; }
+nav.side label { display:block; margin:-4px 0 10px; color:var(--muted); }
+nav.side input[type=checkbox] { width:auto; margin:0 6px 0 2px; padding:0; vertical-align:middle; }
+@media (max-width: 900px) { nav.side { display:none; } }
+</style>
+</head>
+<body>
+<main><p><a href="../index.html">← todas as experiências</a></p>
+<h1 id="mm_fill-e-mm_ordering-contra-os-mcts-em-vários-tamanhos-de-tabuleiro">mm_fill e mm_ordering contra os MCTS, em vários tamanhos de tabuleiro</h1>
+<p><strong>Perguntas.</strong> Onde está a linha minimax em relação ao MCTS, com e sem rede? Desde o <code>mm_paranoid</code> (0,27 frente à <code>net1</code> no ranking) nenhum minimax jogou diretamente contra o MCTS. E o <code>mm_ordering</code> é melhor do que o <code>mm_fill</code>? Contra 15 <code>greedy_space</code> (32 jogos) ficou 0,36 lugares atrás, dentro do ruído, apesar de chegar ~0,6 rondas mais fundo com o mesmo valor.</p>
+<p><strong>Método.</strong> Em cada jogo, 6 riders: <code>mm_fill</code>, <code>mm_ordering</code>, MCTS com <code>net0</code>, <code>net1</code>, <code>net2</code> e sem rede (UCB1), configurados como no ranking (<code>MCTS_PUCT=1.0</code>, <code>MCTS_OPPONENTS=7</code>, um núcleo por lugar). Jogos completos (cada agente faz o seu próprio enchimento), 1 s por jogada, 2000 turnos no máximo. Tabuleiros de 32², 48² e 64², intercalados: 1.º jogo em 32², 2.º em 48², 3.º em 64², 4.º em 32², …, 60 por tamanho, seeds 5 300 000 em diante. Com 6 riders, 64² dá ~680 células por rider (o torneio, 17 riders em 128², ~960); 32² e 48² são jogos mais curtos e apertados. Compara-se o lugar no mesmo jogo: lugar do outro − lugar do minimax, com intervalo de 95% por reamostragem de jogos.</p>
+<p><strong>Pode-se fechar o portátil.</strong> Cada jogo corre num processo próprio e só fica guardado se a máquina nunca adormeceu durante ele (<code>game.py</code>: uma jogada, ou o intervalo entre duas, com mais de 3 s no relógio de parede). Um jogo interrompido por uma suspensão é repetido mais tarde, com o mesmo seed. Antes do jogo a contar, cada processo joga uma partida descartável num 16² com tempos curtos: sem isso, o MCTS sem rede compilava a sua procura na primeira jogada, em mais de 3 s (os primeiros 6 jogos caíram assim, como "suspensão"). O código é copiado uma vez para <code>~/.cache/lab-iacd-p2/mm-vs-mcts-sizes</code> e todos os jogos correm dessa cópia, por isso mudar de ramo ou editar o repositório não mexe no torneio.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">nohup</span> caffeinate <span class="at">-is</span> python experiments/2026-11-10-mm-vs-mcts-sizes/run.py <span class="op">&gt;</span> /dev/null <span class="dv">2</span><span class="op">&gt;&amp;</span><span class="dv">1</span> <span class="kw">&amp;</span>   <span class="co"># lançar ou retomar</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">tail</span> <span class="at">-f</span> experiments/2026-11-10-mm-vs-mcts-sizes/results/run.log                                  <span class="co"># progresso</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> experiments/2026-11-10-mm-vs-mcts-sizes/report.py                                         <span class="co"># resultados até agora</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">touch</span> experiments/2026-11-10-mm-vs-mcts-sizes/results/STOP                                       <span class="co"># parar com calma</span></span></code></pre></div>
+<p>Depois de reiniciar o computador, basta voltar a lançar: os jogos guardados não se repetem.</p>
+<h2 id="resultados">Resultados</h2>
+<p>180 jogos (60 por tamanho), todos com o mesmo código. Correram de 10 nov 15:58 a 11 nov 00:21. Houve 20 jogos interrompidos por suspensões, que foram repetidos, e nenhuma falha. Lugar médio (1 = ganhou, 6 = último), com IC 95%:</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th>32²</th>
+<th>48²</th>
+<th>64²</th>
+<th>todos (180)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mm_fill</code></td>
+<td>3,79</td>
+<td>3,57</td>
+<td>3,80</td>
+<td>3,72 [3,47; 3,96]</td>
+</tr>
+<tr>
+<td><code>mm_ordering</code></td>
+<td>3,48</td>
+<td>3,88</td>
+<td><strong>2,84</strong></td>
+<td>3,40 [3,15; 3,66]</td>
+</tr>
+<tr>
+<td>MCTS <code>net0</code></td>
+<td>3,51</td>
+<td><strong>2,96</strong></td>
+<td>3,43</td>
+<td>3,30 [3,07; 3,52]</td>
+</tr>
+<tr>
+<td>MCTS <code>net1</code></td>
+<td><strong>3,17</strong></td>
+<td>3,41</td>
+<td>2,99</td>
+<td><strong>3,19</strong> [2,94; 3,44]</td>
+</tr>
+<tr>
+<td>MCTS <code>net2</code></td>
+<td>3,29</td>
+<td>3,52</td>
+<td>3,65</td>
+<td>3,49 [3,24; 3,73]</td>
+</tr>
+<tr>
+<td>MCTS sem rede</td>
+<td>3,77</td>
+<td>3,67</td>
+<td>4,28</td>
+<td>3,91 [3,66; 4,15]</td>
+</tr>
+</tbody>
+</table>
+<p>Emparelhado no mesmo jogo, a tabela mostra o lugar do outro menos o do minimax. Um valor positivo quer dizer que o minimax acabou à frente. Entre parênteses retos está o IC 95% nos 180 jogos.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th><code>mm_fill</code></th>
+<th><code>mm_ordering</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>contra <code>mm_ordering</code> / <code>mm_fill</code></td>
+<td>−0,32 [−0,70; +0,08]</td>
+<td>+0,32 [−0,08; +0,70]</td>
+</tr>
+<tr>
+<td>contra MCTS <code>net0</code></td>
+<td>−0,42 [−0,77; −0,07]</td>
+<td>−0,10 [−0,50; +0,28]</td>
+</tr>
+<tr>
+<td>contra MCTS <code>net1</code></td>
+<td>−0,53 [−0,93; −0,12]</td>
+<td>−0,21 [−0,60; +0,16]</td>
+</tr>
+<tr>
+<td>contra MCTS <code>net2</code></td>
+<td>−0,23 [−0,61; +0,14]</td>
+<td>+0,09 [−0,32; +0,48]</td>
+</tr>
+<tr>
+<td>contra MCTS sem rede</td>
+<td>+0,19 [−0,20; +0,58]</td>
+<td>+0,51 [+0,10; +0,88]</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li><strong>O minimax está ao nível do MCTS com rede.</strong> O <code>mm_ordering</code> não se distingue dos três MCTS com rede e fica à frente do MCTS sem rede. O <code>mm_fill</code> fica atrás do <code>net0</code> e do <code>net1</code>. A melhor rede no conjunto continua a ser a <code>net1</code>.</li>
+<li><strong><code>mm_ordering</code> contra <code>mm_fill</code>: depende do tamanho.</strong> Nos 180 jogos o <code>mm_ordering</code> fica 0,32 lugares à frente, mas o intervalo ainda toca o zero. Em 32² fica +0,32 [−0,41; +1,02], em 48² −0,32 [−0,97; +0,30] e em 64² +0,96 [+0,30; +1,62] (40 contra 20). Em 64² a diferença é clara, e é o tamanho mais próximo do torneio. Junta-se aos −0,36 contra os <code>greedy_space</code> no 128². Com três tamanhos e várias comparações, não se pode dar a ordenação como melhor nem como pior. Fica a vantagem medida: chega mais fundo com o mesmo valor.</li>
+<li><strong>Em 64² quase todo o jogo é enchimento.</strong> O minimax joga em 0,3 ms a meio do jogo (p50), porque cedo fica isolado e passa a encher. Em 32² e 48² gasta os 0,75 s em quase todas as jogadas.</li>
+<li><strong>Incidentes.</strong> Só os MCTS os tiveram: 79, 69 e 71 jogadas acima de 1 s com rede e 4 sem rede, cerca de 0,13% das jogadas de cada um. Essas jogadas foram para a frente, por isso, se alguma coisa, prejudicam ligeiramente os MCTS. O minimax nunca passou de 769 ms.</li>
+</ul>
+<p><code>python experiments/2026-11-10-mm-vs-mcts-sizes/report.py</code> dá as tabelas completas por tamanho.</p>
+<h2 id="ficheiros">Ficheiros</h2>
+<ul>
+<li><code>game.py</code>: um jogo, guardado no formato do <code>tron.evaluate</code> só se não houve suspensão.</li>
+<li><code>run.py</code>: a fila de jogos, 6 de cada vez, retomável.</li>
+<li><code>report.py</code>: a tabela por tamanho e cada minimax contra os outros lugares.</li>
+<li><code>results/&lt;tamanho&gt;/seed_*.json</code>: os jogos; <code>results/run.log</code>: o que aconteceu.</li>
+</ul>
+
+<p><a href="../index.html">← todas as experiências</a></p></main>
+</body>
+</html>

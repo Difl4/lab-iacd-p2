@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="generator" content="experiments/build_pages.py">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Os melhores minimax contra o MCTS submetido, a 1 s</title>
+<style>
+:root { --fg:#1d2433; --muted:#5b6578; --line:#dfe3ea; --bg:#ffffff; --side:#f5f7fa; --accent:#2c5fb3; }
+* { box-sizing: border-box; }
+body { margin:0; font:16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--fg); background:var(--bg); }
+main { max-width: 980px; margin: 0 auto; padding: 24px 32px 80px; }
+h1 { font-size: 1.7em; margin: 1.2em 0 .4em; } h2 { font-size: 1.3em; margin-top: 1.6em; }
+h3 { font-size: 1.1em; } a { color: var(--accent); }
+code { background:#f0f2f6; padding:.05em .3em; border-radius:4px; font-size:.92em; }
+pre { background:#f0f2f6; padding:12px; overflow:auto; border-radius:6px; } pre code { background:none; padding:0; }
+table { border-collapse: collapse; margin: 1em 0; font-size: .92em; display:block; overflow-x:auto; }
+th, td { border:1px solid var(--line); padding:5px 9px; text-align:left; vertical-align:top; }
+th { background: var(--side); }
+img { max-width: 100%; }
+.experiment { border-top: 3px solid var(--line); margin-top: 3em; padding-top: .5em; }
+.folder { color: var(--muted); font-family: ui-monospace, monospace; font-size: .85em; }
+details.report { margin: 1.5em 0; border:1px solid var(--line); border-radius:8px; }
+details.report > summary { cursor:pointer; padding:10px 14px; font-weight:600; background:var(--side); border-radius:8px; }
+details.report iframe { width:100%; height:85vh; border:0; border-top:1px solid var(--line); }
+.layout { display:flex; }
+nav.side { position:sticky; top:0; height:100vh; overflow:auto; width:300px; flex:none; background:var(--side);
+           border-right:1px solid var(--line); padding:16px 12px; font-size:.86em; }
+nav.side input { width:100%; padding:6px 8px; margin-bottom:10px; border:1px solid var(--line); border-radius:6px; }
+nav.side a { display:block; padding:3px 6px; color:var(--fg); text-decoration:none; border-radius:4px; }
+nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); font-family:ui-monospace,monospace; }
+.mainline { border:2px solid var(--accent); border-radius:10px; padding:14px 18px; margin:1.5em 0; background:#f3f7fd; }
+.mainline h2 { margin-top:0; } .mainline ol { margin:0; padding-left:0; list-style:none; counter-reset:step; }
+.mainline li { counter-increment:step; position:relative; padding:6px 0 6px 40px; border-left:2px solid #b9cdee; margin-left:13px; }
+.mainline li::before { content:counter(step); position:absolute; left:-14px; top:4px; width:26px; height:26px; border-radius:50%;
+  background:var(--accent); color:#fff; font-weight:700; text-align:center; line-height:26px; font-size:.85em; }
+.mainline li a { font-weight:600; }
+.experiment.main { border-top-color: var(--accent); }
+.badge { display:inline-block; font-size:.78em; font-weight:700; padding:2px 9px; border-radius:12px; margin-right:6px; }
+.badge.main { background:var(--accent); color:#fff; } .badge.tour { background:#b8860b; color:#fff; }
+.badge.other { background:#e4e8ee; color:var(--muted); }
+.banner { background:#eef3fb; border-left:4px solid var(--accent); padding:8px 12px; margin:.6em 0 1em; border-radius:0 6px 6px 0; }
+nav.side a.main { font-weight:700; } nav.side a.main .dot { color:var(--accent); }
+nav.side a.tour .dot { color:#b8860b; } nav.side a.other { color:var(--muted); } nav.side .dot { margin-right:3px; }
+nav.side label { display:block; margin:-4px 0 10px; color:var(--muted); }
+nav.side input[type=checkbox] { width:auto; margin:0 6px 0 2px; padding:0; vertical-align:middle; }
+@media (max-width: 900px) { nav.side { display:none; } }
+</style>
+</head>
+<body>
+<main><p><a href="../index.html">← todas as experiências</a></p>
+<h1 id="os-melhores-minimax-contra-o-mcts-submetido-a-1-s">Os melhores minimax contra o MCTS submetido, a 1 s</h1>
+<p><strong>Pergunta.</strong> Onde estão os melhores minimax (<code>mm_table</code>, <code>mm_brs</code>, <code>mm_paranoid_all</code>, <code>mm_maxn</code>) em relação ao MCTS que está submetido? Desde <code>2026-11-10-mm-vs-mcts-sizes</code> (onde o <code>mm_ordering</code> empatou com os MCTS com rede, em tabuleiros pequenos e com um núcleo por lugar), nenhum minimax jogou contra o agente do torneio tal como é submetido.</p>
+<p><strong>Método.</strong> Cada jogo tem 5 riders em 128²: o MCTS submetido (<code>agents.mcts.sharp</code>, o que o <code>play.py</code> da raiz importa, com todos os núcleos e configurado como no torneio) e os quatro minimax. Joga-se 1 s por jogada, até 2000 turnos, jogos completos (cada agente faz o seu próprio enchimento), com seeds a partir de 6 100 000. Os jogos correm <strong>um de cada vez</strong>, porque o MCTS usa os 8 núcleos e os minimax jogam à vez com ele. Compara-se o lugar no mesmo jogo: lugar do outro − lugar do minimax, com IC 95% por reamostragem de jogos.</p>
+<ul>
+<li><strong>Código fixo.</strong> É o do commit <code>da0b795</code> (o <code>main</code> de 23 nov.), tirado com <code>git archive</code> e copiado uma vez para <code>~/.cache/lab-iacd-p2/mm-vs-mcts-1s</code>. Alterações por fazer commit, mudanças de ramo e edições no repositório não entram no torneio.</li>
+<li><strong>Máquina livre.</strong> O <code>run.py</code> espera pela hora de <code>--start-at</code>, pelos processos de <code>--wait-pid</code>, e antes de cada jogo pela carga média de 1 min abaixo de 3 (<code>--max-load</code>): outro trabalho nos núcleos tiraria tempo ao MCTS.</li>
+<li><strong>Suspensões.</strong> Uma jogada, ou o intervalo entre duas, com mais de 3 s no relógio de parede invalida o jogo, que se repete mais tarde com o mesmo seed (<code>game.py</code>, como em <code>2026-11-10-mm-vs-mcts-sizes</code>).</li>
+<li><strong>Aquecimento.</strong> Antes de cada jogo, uma partida descartável de 30 turnos em 128² com orçamentos mínimos, para nada compilar dentro de uma jogada que conta. Tem de ser em 128²: o prior da raiz do MCTS submetido (<code>agents/mcts/fovea_root.py</code>) só funciona nesse tamanho e dá erro num tabuleiro menor.</li>
+</ul>
+<div class="sourceCode" id="cb1"><pre class="sourceCode bash"><code class="sourceCode bash"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="fu">nohup</span> caffeinate <span class="at">-is</span> python experiments/2026-11-23-mm-vs-mcts-1s/run.py <span class="at">--start-at</span> 00:30 <span class="op">&gt;</span> /dev/null <span class="dv">2</span><span class="op">&gt;&amp;</span><span class="dv">1</span> <span class="kw">&amp;</span>   <span class="co"># lançar ou retomar</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="fu">tail</span> <span class="at">-f</span> experiments/2026-11-23-mm-vs-mcts-1s/results/run.log                                                  <span class="co"># progresso</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="ex">python</span> experiments/2026-11-23-mm-vs-mcts-1s/report.py                                                         <span class="co"># resultados até agora</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="fu">touch</span> experiments/2026-11-23-mm-vs-mcts-1s/results/STOP                                                       <span class="co"># parar com calma</span></span></code></pre></div>
+<p>Lançado a 23 nov. às 22:33 para começar às 0:30 de 24 nov. (e só depois de acabarem dois treinos de outro projeto que estavam a ocupar a máquina). Um jogo de teste de 15 turnos correu sem incidentes: o MCTS gastou ~0,94 s por jogada, o <code>mm_table</code> e o <code>mm_maxn</code> ~0,91 s, e o <code>mm_brs</code> e o <code>mm_paranoid_all</code> 0,75 s.</p>
+<h2 id="resultados">Resultados</h2>
+<p>Ainda a correr.</p>
+
+<p><a href="../index.html">← todas as experiências</a></p></main>
+</body>
+</html>

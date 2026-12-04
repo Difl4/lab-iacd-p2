@@ -1,0 +1,6 @@
+por-definir-ia: agreement with the team's real move, test days (n per phase: {'sealed': 400, 'open 0-50': 400, 'open 50-200': 400, 'open 200+': 384})
+  phase             clone net       straight   greedy_space voronoi_greedy   mm_alphabeta        minimax
+  open 0-50             0.690          0.690          0.695          0.670          0.495          0.495
+  open 50-200           0.790          0.767          0.797          0.748          0.635          0.635
+  open 200+             0.885          0.766          0.792          0.591          0.711          0.711
+  sealed                0.978          0.858          0.863          0.958          0.863          0.863

@@ -1,0 +1,6 @@
+Tronyaty: agreement with the team's real move, test days (n per phase: {'sealed': 400, 'open 50-200': 400, 'open 0-50': 400, 'open 200+': 56})
+  phase             clone net       straight   greedy_space voronoi_greedy   mm_alphabeta        minimax
+  open 0-50             0.965          0.963          0.965          1.000          0.497          0.497
+  open 50-200           0.873          0.838          0.880          1.000          0.682          0.682
+  open 200+             0.857          0.679          0.804          1.000          0.857          0.857
+  sealed                0.978          0.860          0.865          0.993          0.865          0.865

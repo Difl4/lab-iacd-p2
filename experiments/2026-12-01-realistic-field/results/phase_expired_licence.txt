@@ -1,0 +1,6 @@
+expired_licence: agreement with the team's real move, test days (n per phase: {'sealed': 400, 'open 0-50': 400, 'open 50-200': 400, 'open 200+': 400})
+  phase             clone net       straight   greedy_space voronoi_greedy   mm_alphabeta        minimax
+  open 0-50             0.895          0.895          0.900          0.792          0.482          0.482
+  open 50-200           0.785          0.777          0.797          0.670          0.630          0.630
+  open 200+             0.755          0.745          0.767          0.502          0.695          0.695
+  sealed                0.887          0.887          0.890          0.930          0.890          0.890

@@ -1,0 +1,18 @@
+163 games (distinct seeds) from 5 directories
+seat                                n  place  +-95% tournament
+team_ihavenomouthbutimustscream   163   5.18   0.53       6.88
+team_MotoGPt                      163   5.38   0.57       5.44
+team_tron_labs                    163   5.66   0.54       8.21
+deployed                          163   5.79   0.56    6.8-7.0
+team_MCP                          163   6.37   0.59       5.94
+team_TronGame                     163   6.40   0.54       8.40
+team_Encurralados                 163   7.89   0.63       6.32
+team_carreta_furacao_ai           163   7.93   0.74       7.89
+team_Tronyaty                     163   8.24   0.63       9.21
+team_overfit_squad                163   8.97   0.59      10.46
+team_por_definir_ia               163   9.73   0.66       8.20
+team_aarv_the_legacy              163  10.75   0.72       7.09
+team_TronAI                       163  11.40   0.57       9.77
+team_AAA                          163  11.72   0.53       9.74
+team_expired_licence              163  12.02   0.54      10.75
+team_PIN                          163  12.57   0.53      12.02

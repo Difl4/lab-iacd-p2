@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="generator" content="experiments/build_pages.py">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Valor aprendido nas folhas da procura</title>
+<style>
+:root { --fg:#1d2433; --muted:#5b6578; --line:#dfe3ea; --bg:#ffffff; --side:#f5f7fa; --accent:#2c5fb3; }
+* { box-sizing: border-box; }
+body { margin:0; font:16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--fg); background:var(--bg); }
+main { max-width: 980px; margin: 0 auto; padding: 24px 32px 80px; }
+h1 { font-size: 1.7em; margin: 1.2em 0 .4em; } h2 { font-size: 1.3em; margin-top: 1.6em; }
+h3 { font-size: 1.1em; } a { color: var(--accent); }
+code { background:#f0f2f6; padding:.05em .3em; border-radius:4px; font-size:.92em; }
+pre { background:#f0f2f6; padding:12px; overflow:auto; border-radius:6px; } pre code { background:none; padding:0; }
+table { border-collapse: collapse; margin: 1em 0; font-size: .92em; display:block; overflow-x:auto; }
+th, td { border:1px solid var(--line); padding:5px 9px; text-align:left; vertical-align:top; }
+th { background: var(--side); }
+img { max-width: 100%; }
+.experiment { border-top: 3px solid var(--line); margin-top: 3em; padding-top: .5em; }
+.folder { color: var(--muted); font-family: ui-monospace, monospace; font-size: .85em; }
+details.report { margin: 1.5em 0; border:1px solid var(--line); border-radius:8px; }
+details.report > summary { cursor:pointer; padding:10px 14px; font-weight:600; background:var(--side); border-radius:8px; }
+details.report iframe { width:100%; height:85vh; border:0; border-top:1px solid var(--line); }
+.layout { display:flex; }
+nav.side { position:sticky; top:0; height:100vh; overflow:auto; width:300px; flex:none; background:var(--side);
+           border-right:1px solid var(--line); padding:16px 12px; font-size:.86em; }
+nav.side input { width:100%; padding:6px 8px; margin-bottom:10px; border:1px solid var(--line); border-radius:6px; }
+nav.side a { display:block; padding:3px 6px; color:var(--fg); text-decoration:none; border-radius:4px; }
+nav.side a:hover { background:#e6ebf3; } nav.side .date { color:var(--muted); font-family:ui-monospace,monospace; }
+.mainline { border:2px solid var(--accent); border-radius:10px; padding:14px 18px; margin:1.5em 0; background:#f3f7fd; }
+.mainline h2 { margin-top:0; } .mainline ol { margin:0; padding-left:0; list-style:none; counter-reset:step; }
+.mainline li { counter-increment:step; position:relative; padding:6px 0 6px 40px; border-left:2px solid #b9cdee; margin-left:13px; }
+.mainline li::before { content:counter(step); position:absolute; left:-14px; top:4px; width:26px; height:26px; border-radius:50%;
+  background:var(--accent); color:#fff; font-weight:700; text-align:center; line-height:26px; font-size:.85em; }
+.mainline li a { font-weight:600; }
+.experiment.main { border-top-color: var(--accent); }
+.badge { display:inline-block; font-size:.78em; font-weight:700; padding:2px 9px; border-radius:12px; margin-right:6px; }
+.badge.main { background:var(--accent); color:#fff; } .badge.tour { background:#b8860b; color:#fff; }
+.badge.other { background:#e4e8ee; color:var(--muted); }
+.banner { background:#eef3fb; border-left:4px solid var(--accent); padding:8px 12px; margin:.6em 0 1em; border-radius:0 6px 6px 0; }
+nav.side a.main { font-weight:700; } nav.side a.main .dot { color:var(--accent); }
+nav.side a.tour .dot { color:#b8860b; } nav.side a.other { color:var(--muted); } nav.side .dot { margin-right:3px; }
+nav.side label { display:block; margin:-4px 0 10px; color:var(--muted); }
+nav.side input[type=checkbox] { width:auto; margin:0 6px 0 2px; padding:0; vertical-align:middle; }
+@media (max-width: 900px) { nav.side { display:none; } }
+</style>
+</head>
+<body>
+<main><p><a href="../index.html">← todas as experiências</a></p>
+<h1 id="valor-aprendido-nas-folhas-da-procura">Valor aprendido nas folhas da procura</h1>
+<p><strong>Pergunta.</strong> A procura avalia cada posição a que chega (cada folha) pelo território de agora: as células livres a que cada rider chega primeiro, combinadas com o lugar por território. Este valor nunca aprende: de geração para geração só muda a rede que escolhe que jogadas experimentar primeiro. A rede 1 foi muito melhor do que a procura sem rede, as seguintes não se distinguiram dela (torneio interno, <code>experiments/ranking</code>). Um valor aprendido a partir das partidas consegue avaliar melhor as folhas, e com isso jogar melhor?</p>
+<p><strong>Resposta curta.</strong> Prevê melhor (21% menos erro, em todas as fases do jogo), mas <strong>não joga melhor</strong>: nas partidas emparelhadas a 1 s por jogada empata com o território, ou fica pior. A seguir: treinar a rede de jogadas em partidas jogadas com o valor aprendido (em curso), porque a rede atual aprendeu a seguir uma procura avaliada pelo território.</p>
+<h2 id="1-os-dados">1. Os dados</h2>
+<ul>
+<li><code>dataset.py</code> refaz as 790 partidas 128² com 17 riders do arquivo (<code>data/games</code>): ciclo, braços da receita da geração 3, partidas emparelhadas, tabuleiros alternativos. A cada 10 turnos, para cada rider vivo: os factos abaixo, e o alvo: <strong>o lugar final entre os riders vivos nesse momento</strong> (1 = sobrevive a todos, 0 = o primeiro a cair), na escala dos valores da procura. 975 428 posições; 1 partida em 10 (pelo id) fica de fora do treino: 88 partidas, 109 532 posições de teste.</li>
+<li>Cada rider dá um resultado por partida: ~13 600 resultados independentes, por isso só modelos pequenos.</li>
+</ul>
+<h2 id="2-os-factos-só-medições-do-tabuleiro-sem-juízos">2. Os factos (só medições do tabuleiro, sem juízos)</h2>
+<table>
+<thead>
+<tr>
+<th>grupo</th>
+<th>o quê</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>básicos (12)</td>
+<td>o território de agora e as suas partes, as nossas células, as do maior e do médio adversário, riders vivos, quão cheio está o tabuleiro, se estamos isolados e quantas células ainda enchemos, adversários a ≤ 7 células, distância ao mais próximo</td>
+</tr>
+<tr>
+<td>bordas do território (5)</td>
+<td>células nossas que tocam outras, células livres à volta, quantos adversários as têm</td>
+</tr>
+<tr>
+<td>tampões (5)</td>
+<td><strong>células únicas cujo enchimento corta a nossa região em duas</strong> (pontos de articulação, procura em profundidade de Tarjan a partir da cabeça): com o pior tampão, quantas células ficamos e quantas perdemos, a que distância está, e quem lá chega primeiro (a margem)</td>
+</tr>
+<tr>
+<td>tampões dos adversários (5)</td>
+<td>os mesmos factos dos outros riders, e o nosso lugar por eles</td>
+</tr>
+<tr>
+<td>passado recente (64)</td>
+<td>quanto mudou cada um destes números nos últimos 10 e 30 turnos, nosso e dos adversários</td>
+</tr>
+</tbody>
+</table>
+<p>Uma primeira versão tinha também juízos ("ameaça" a ≤ 5 passos, "oportunidade falhada", "em perigo"): não acrescentaram nada (<code>results/fit_with_threat_features.json</code>, erro 0,0476 contra 0,0477 só com factos), e verificar se uma ameaça é real exigiria simular fugas. Ficaram de fora.</p>
+<h2 id="3-prever-o-lugar-final-88-partidas-de-teste">3. Prever o lugar final (88 partidas de teste)</h2>
+<p>Cada candidato é o território calibrado <strong>mais uma correção aprendida</strong> (MLP 256-128) que começa em zero: antes de treinar é exatamente o território. Erro quadrático no lugar final (menor = melhor), diferença contra o território calibrado com intervalo de 95% (reamostrando partidas), e "ordem dos pares": de dois riders na mesma posição, quantas vezes o valor mais alto é o de quem acabou à frente.</p>
+<table>
+<thead>
+<tr>
+<th>valor da folha</th>
+<th>erro</th>
+<th>contra o calibrado</th>
+<th>ordem dos pares</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>território (o de hoje)</td>
+<td>0,0623</td>
+<td>+0,0021</td>
+<td>0,714</td>
+</tr>
+<tr>
+<td>território calibrado</td>
+<td>0,0602</td>
+<td>—</td>
+<td>0,714</td>
+</tr>
+<tr>
+<td>+ correção: básicos</td>
+<td>0,0489</td>
+<td>−0,0113 [−0,0121; −0,0105]</td>
+<td>0,722</td>
+</tr>
+<tr>
+<td>+ correção: básicos + tampões</td>
+<td><strong>0,0478</strong></td>
+<td><strong>−0,0124</strong> [−0,0132; −0,0117]</td>
+<td><strong>0,727</strong></td>
+</tr>
+<tr>
+<td>+ tampões dos adversários</td>
+<td>0,0477</td>
+<td>−0,0124</td>
+<td>0,727</td>
+</tr>
+<tr>
+<td>+ passado recente</td>
+<td>0,0477</td>
+<td>−0,0125</td>
+<td>0,727</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>O ganho existe em todas as fases: turnos 0–50 0,111 → 0,094, 50–150 0,109 → 0,092, 150–300 0,090 → 0,079, 300+ 0,033 → 0,022.</li>
+<li><strong>Os básicos dão ~90% do ganho;</strong> os tampões o resto. Os tampões dos adversários e o passado recente não acrescentam nada, também nas partidas com riders de força diferente (33 de teste), onde o passado podia mostrar quem joga pior.</li>
+<li>Numa primeira versão também se testou a janela 15×15 à volta da cabeça e o tabuleiro inteiro em blocos 8×8: não ajudaram (<code>results/fit_with_threat_features.json</code>).</li>
+<li><strong>Riders prestes a morrer</strong> (as posições dos 30 turnos antes de um rider cair cedo, 5 264 posições): o valor aprendido é menos otimista do que o território (+0,011 contra +0,016; <code>collapse.py</code>, <code>results/collapse.json</code>).</li>
+</ul>
+<p>Com tampões <strong>locais</strong> (só até 30 passos da cabeça, muito mais baratos no início do jogo; <code>relocal.py</code>): erro 0,0480.</p>
+<h2 id="4-custo-na-procura">4. Custo na procura</h2>
+<p>O valor aprendido corre dentro da procura (<code>agents/mcts/value.py</code>, Numba; os factos são exatamente os do treino, verificado em 10 024 posições). Pelo caminho, o enchimento do território, a rede de jogadas e a procura de tampões ficaram mais rápidos, <strong>com resultados idênticos</strong>, e isso serve todos os agentes MCTS, o de hoje incluído. Por iteração da procura (portátil livre, um núcleo):</p>
+<table>
+<thead>
+<tr>
+<th>turno</th>
+<th>território antes</th>
+<th>território agora</th>
+<th>básicos</th>
+<th>tampões</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>10</td>
+<td>178 µs</td>
+<td>117 µs</td>
+<td>127 µs</td>
+<td>395 µs</td>
+</tr>
+<tr>
+<td>150</td>
+<td>179 µs</td>
+<td>118 µs</td>
+<td>134 µs</td>
+<td>427 µs</td>
+</tr>
+<tr>
+<td>400</td>
+<td>81 µs</td>
+<td>51 µs</td>
+<td>72 µs</td>
+<td>111 µs</td>
+</tr>
+</tbody>
+</table>
+<p>O que mudou: o enchimento usa tipos pequenos (int16/int8), paredes marcadas no próprio mapa de distâncias e conta o território durante o enchimento (1,6× mais rápido); a camada da rede deixou de criar uma matriz temporária por entrada (8,7 → 3,2 µs por avaliação); a procura de tampões só guarda dados das células que alcança.</p>
+<h2 id="5-partidas-emparelhadas-1-s-por-jogada-17-riders">5. Partidas emparelhadas (1 s por jogada, 17 riders)</h2>
+<p>Todas as variantes usam a mesma rede (<code>net1</code>) para escolher jogadas e mover os adversários próximos; só muda o valor das folhas. Diferença de lugar médio contra o território na mesma partida (&gt; 0 = a variante ficou à frente), intervalo de 95%:</p>
+<table>
+<thead>
+<tr>
+<th>variante</th>
+<th>execução 1 (portátil, 24 partidas, 5 lugares cada)</th>
+<th>execução 2 (desktop, 24 partidas, 4 lugares cada)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>básicos</td>
+<td>+0,15 [−0,85; +1,15]</td>
+<td><strong>−1,81 [−3,44; −0,17]</strong></td>
+</tr>
+<tr>
+<td>tampões</td>
+<td>+0,37 [−0,75; +1,49]</td>
+<td>−0,68 [−2,31; +0,96]</td>
+</tr>
+<tr>
+<td>tampões locais</td>
+<td>—</td>
+<td>−0,12 [−1,71; +1,47]</td>
+</tr>
+</tbody>
+</table>
+<p>Nenhuma variante ganha. Os tempos estiveram certos (1 jogada acima de 1 s em ~200 000 por execução).</p>
+<p><strong>Porque é que prever melhor não chega</strong> (explicações possíveis, <strong>não medidas</strong>):</p>
+<ol type="1">
+<li>A procura precisa de ordenar bem as jogadas irmãs, não de acertar no nível; o ganho em ordenar riders foi pequeno (+0,013).</li>
+<li>O valor aprendeu em posições de partidas reais e avalia posições imaginadas no fundo da árvore.</li>
+<li>A <code>net1</code> aprendeu a imitar uma procura avaliada pelo território: aponta para as jogadas de que o território gosta. Com outro valor nas folhas, as duas puxam em sentidos diferentes.</li>
+</ol>
+<h2 id="6-em-curso">6. Em curso</h2>
+<p>Testar a explicação 3: partidas geradas com a <code>net1</code> + tampões locais nas folhas, uma rede de jogadas treinada nelas (N1V, só nessas partidas e com as gerações 1 e 2), e partidas emparelhadas: <code>net1</code> + território contra <code>net1</code> + tampões locais contra N1V + tampões locais.</p>
+<h2 id="7-reproduzir">7. Reproduzir</h2>
+<ul>
+<li><code>dataset.py</code> (factos e alvos), <code>fit.py</code> (os candidatos e as pontuações), <code>collapse.py</code> (riders prestes a morrer), <code>relocal.py</code> (tampões locais), <code>export_value.py</code> (os ficheiros <code>agents/mcts/weights/value_*.npz</code>).</li>
+<li>Na procura: <code>MCTS_VALUE=agents/mcts/weights/value_plugs.npz</code> (e <code>MCTS_VALUE_B</code>, ... para <code>play_b</code>, ...) com uma rede em <code>MCTS_NET</code>. Na geração: <code>generate.py --value</code>.</li>
+<li>As partidas emparelhadas estão no arquivo, origens <code>leaf-value/run1</code> e <code>leaf-value/run2</code>; <code>../2026-11-09-gen3-recipe/paired_report.py</code> dá as tabelas (<code>results/paired_run*.txt</code>).</li>
+</ul>
+
+<p><a href="../index.html">← todas as experiências</a></p></main>
+</body>
+</html>

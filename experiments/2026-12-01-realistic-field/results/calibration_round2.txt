@@ -1,0 +1,22 @@
+mean place per seat (field + test seat), target = the team's tournament mean place (21 Nov - 1 Dec):
+  field_seats:team_tron_labs                   n  19  place  5.37 +- 1.89  target  8.21 (tron-labs, mm_paranoid_all 1.0)
+  field_seats:team_MotoGPt                     n  19  place  5.87 +- 1.59  target  5.44 (MotoGPt, mcts 1.0)
+  field_seats:team_MCP                         n  19  place  5.87 +- 1.71  target  5.94 (MCP, mm_brs_table 0.7)
+  field_seats:team_ihavenomouthbutimustscream  n  19  place  5.97 +- 1.64  target  6.88 (ihavenomouthbutimustscream, mm_table 1.0)
+  field_seats:deployed                         n  19  place  7.24 +- 2.37  
+  field_seats:team_AAA                         n  19  place  7.24 +- 1.62  target  9.74 (AAA, mm_ordering 0.01)
+  field_seats:team_TronAI                      n  19  place  7.26 +- 1.53  target  9.77 (TronAI, mm_fill 0.01)
+  field_seats:team_carreta_furacao_ai          n  19  place  7.53 +- 2.37  target  7.89 (carreta-furacao-ai, mm_maxn 0.5)
+  field_seats:team_Tronyaty                    n  19  place  7.63 +- 1.89  target  9.21 (Tronyaty, hybrid None)
+  field_seats:team_TronGame                    n  19  place  8.66 +- 1.93  target  8.40 (TronGame, mm_brs_fast 0.05)
+  field_seats:team_Encurralados                n  19  place  8.89 +- 2.03  target  6.32 (Encurralados, mm_mpmix 0.2)
+  field_seats:team_overfit_squad               n  19  place 10.50 +- 1.68  target 10.46 (overfit_squad, mm_iterative 0.6)
+  field_seats:team_aarv_the_legacy             n  19  place 11.42 +- 1.47  target  7.09 (aarv_the_legacy, hybrid None)
+  field_seats:team_PIN                         n  19  place 12.03 +- 1.68  target 12.02 (PIN, hybrid None)
+  field_seats:team_por_definir_ia              n  19  place 12.03 +- 1.38  target  8.20 (por-definir-ia, hybrid None)
+  field_seats:team_expired_licence             n  19  place 12.50 +- 1.21  target 10.75 (expired_licence, hybrid None)
+test seat profile vs tournament:
+  place            7.237 +- 2.370 (n 19)   tournament 6.8-7.0
+  dead_unsealed    0.053 +- 0.100 (n 19)   tournament -
+  seal_turn      227.833 +- 23.299 (n 18)   tournament 300-330
+  seal_share       0.787 +- 0.258 (n 18)   tournament .62

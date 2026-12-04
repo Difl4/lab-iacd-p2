@@ -1,7 +1,8 @@
 """The submitted agent: the MCTS with net1 (agents.mcts.play) on one tree that every core searches at once
 (play.shared_on), whose fresh roots start from net1's priors blended with the foveated MLP's (agents/mcts/fovea_root.py),
 sharpened in the opening and softened later, and whose nodes below the root take the MLP's priors
-(experiments/2026-11-20-root-prior).
+(experiments/2026-11-20-root-prior). The root's MLP priors are the mean of twenty MLPs trained alike from different
+seeds, the deployed one and nineteen siblings (experiments/2026-12-03-root-seeds).
 """
 import os
 from pathlib import Path
@@ -16,6 +17,20 @@ WEIGHTS = Path(P.__file__).resolve().parent / "weights" / "fovea_u4_drift.npz"
 
 def weights():
     return fovea_root.load(os.environ.get("ROOT_PRIOR", str(WEIGHTS)))
+
+
+SEEDS = WEIGHTS.parent / "fovea_seeds.npz"       # the nineteen siblings, each key stacked over the seeds
+_seeds = {}
+
+
+def seeds():
+    """The deployed MLP's weights and its nineteen siblings', a list fovea_root.policy averages."""
+    if "list" not in _seeds:
+        d = np.load(SEEDS)
+        keys = ("w0", "b0", "w1", "b1", "wp", "bp")
+        _seeds["list"] = [weights()] + [tuple(np.ascontiguousarray(d[k][s], dtype=np.float32) for k in keys)
+                                        for s in range(d["w0"].shape[0])]
+    return _seeds["list"]
 
 
 # The game turn, which play() is not told (20 Nov, Tiago: do the opening's decisions pay off later?): every seat sees
@@ -49,7 +64,7 @@ def k_at(turn, k_open, k_late):
 def play(board, position, opponent_heads):
     k = k_at(turn_of(board, opponent_heads), K_OPEN, K_LATE)
     w = weights()
-    return P._play(board, position, opponent_heads, "MCTS_NET", root_prior=(w, k), node_prior=w, shared=True)
+    return P._play(board, position, opponent_heads, "MCTS_NET", root_prior=(seeds(), k), node_prior=w, shared=True)
 
 
 def _warm():
@@ -60,7 +75,7 @@ def _warm():
     heads = np.array([[10, 10], [60, 60]], np.int32)
     b[heads[:, 0], heads[:, 1]] = 1
     heading, alive = np.zeros(2, np.int8), np.ones(2, np.bool_)
-    fovea_root.policy(weights(), fovea_root.inputs(b, heads, heading, alive, 0,
+    fovea_root.policy(seeds(), fovea_root.inputs(b, heads, heading, alive, 0,
                                                    nb_net_input(b, heads, heading, alive, 0, fovea_root.CROP)))
     nb_net_policy(P._no_weights(), nb_net_input(b, heads, heading, alive, 0, 1))
     P.warm_shared()

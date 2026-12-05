@@ -1,0 +1,5 @@
+{"data": "results/data_d1.npz", "depth": 2, "teacher": "territory", "games": 600, "positions": 97910, "seconds": 1574}
+{"data": "results/data_rl1.npz", "depth": 2, "teacher": "results/nets/c1_warm.npz", "games": 300, "positions": 55531, "seconds": 1279}
+{"data": "results/data_rl2.npz", "depth": 2, "teacher": "results/nets/rl1.npz", "games": 300, "positions": 55561, "seconds": 1314}
+{"data": "results/data_dg1.npz", "depth": 2, "teacher": "territory", "games": 300, "positions": 87234, "seconds": 1361}
+{"data": "results/data_dg2.npz", "depth": 2, "teacher": "territory", "games": 300, "positions": 87339, "seconds": 1613}

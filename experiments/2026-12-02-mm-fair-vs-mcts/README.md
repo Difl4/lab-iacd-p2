@@ -22,3 +22,9 @@ limite do torneio desde 24 nov.); o `mm_brs_fair` procura 1,25 s num núcleo, o 
 Diferença −2,69 [−3,88; −1,31]: o `mm_brs_fair` ficou atrás nos 4 jogos. São poucos jogos para confiar na largura do
 intervalo, e sem o `mm_brs_fast` na mesa isto não diz se o bónus da parte justa ajuda. Parte dos jogos correu à
 bateria, que pode ter abrandado as procuras.
+
+## Com o `mm_brs_fast` na mesa
+
+`results/eval_seed0.json` (Beatriz, 4 dez., commit `191125f`): 10 jogos de `tron.evaluate` em 128², 16 riders, com
+8 cópias do MCTS (`agents.mcts.play`), 4 do `mm_brs_fair` e 4 do `mm_brs_fast`, sementes 0 a 9. Estava por engano em
+`2026-11-25-mm-vs-mcts-16/results/`. O `report.py` desta pasta lê só os `seed_*.json`, por isso não o inclui.

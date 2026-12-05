@@ -81,6 +81,22 @@ class MmBrsFast(unittest.TestCase):
     def test_same_search_as_mm_brs_on_the_tournament_board(self):
         self.check(positions(3, 128, 3, seed=300, max_turns=80), max_depth=2)
 
+    def test_same_search_and_memory_with_16_riders(self):
+        """The staff's games have up to 16 riders: 45 replies at an opponents' node, each with its own place."""
+        self.check(positions(16, 24, 6, seed=160, max_turns=12), max_depth=2)
+
+    def test_same_move_and_value_beyond_the_remembered_riders(self):
+        """With more riders than the table holds, the replies past its edge are searched but not remembered."""
+        cases = positions(18, 24, 4, seed=180, max_turns=6)
+        self.assertTrue(any(3 * (c[3].sum() - 1) > fast.WIDTH for c in cases))
+        with mock.patch.object(brs.base, "deadline", np.inf):
+            for case in cases:
+                state = state_of(*case)
+                brs.best_moves.clear()
+                fast.clear()
+                for depth in (1, 2):
+                    self.assertEqual(fast.search(state, depth)[1], brs.search(state, depth)[1])
+
     def test_out_of_time_raises_like_mm_brs(self):
         board, heads, heading, alive = positions(4, 12, 1, seed=400)[0]
         state = state_of(board, heads, heading, alive)

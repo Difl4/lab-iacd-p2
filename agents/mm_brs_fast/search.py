@@ -110,8 +110,9 @@ def _now():
 
 @njit
 def _child_of(node, k, child, ctl):
-    """The node reached from `node` by index k, made now if new; -1 once the table is full (not remembered)."""
-    if node < 0:
+    """The node reached from `node` by index k, made now if new; -1 (not remembered) once the table is full, or for
+    an index past its width, with more than MAX_RIDERS riders: compiled code does not check bounds."""
+    if node < 0 or k >= child.shape[1]:
         return -1
     c = child[node, k]
     if c < 0 and ctl[1] < child.shape[0]:

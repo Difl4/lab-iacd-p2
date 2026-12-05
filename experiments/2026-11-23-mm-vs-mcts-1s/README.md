@@ -34,4 +34,17 @@ jogada, o `mm_table` e o `mm_maxn` ~0,91 s, e o `mm_brs` e o `mm_paranoid_all` 0
 
 ## Resultados
 
-Ainda a correr.
+**Interrompida com 10 jogos** (a 24 nov. às 17:02 o computador reiniciou) e substituída por
+`2026-11-25-mm-vs-mcts-16`: com só 5 riders, os jogos chegavam ao limite dos 2000 turnos com vários vivos e um em cada
+três confrontos acabava empatado. 4 jogos foram deitados fora por suspensões e não chegaram a ser repetidos. Lugar médio (1 a 5), IC 95%:
+
+| agente | lugar médio | IC 95% |
+|---|---|---|
+| `mm_maxn` | 2,50 | [1,90; 3,25] |
+| MCTS submetido | 2,50 | [1,80; 3,35] |
+| `mm_brs` | 2,85 | [2,25; 3,50] |
+| `mm_paranoid_all` | 3,50 | [2,95; 4,10] |
+| `mm_table` | 3,65 | [2,85; 4,45] |
+
+Emparelhado: `mm_maxn` contra o MCTS +0,00 [−1,00; +1,00]; `mm_maxn` contra `mm_paranoid_all` +1,00 [+0,00; +1,80];
+`mm_brs` contra `mm_table` +0,80 [+0,00; +1,55]. Nenhum intervalo exclui claramente o 0.

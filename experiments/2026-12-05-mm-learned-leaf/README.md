@@ -16,6 +16,11 @@ Dar-lhe a janela 15×15 à volta da cabeça põe-na a ordenar as jogadas melhor 
 (84,5% contra 76,6%), mas nos jogos dela chega a posições que nunca viu e perde por −0,92; o DAgger corrige isso e
 leva a perda para −0,50 [−0,74; −0,26], e uma 2.ª volta já não mexe. A folha aprendida ordena as jogadas pouco melhor
 do que contar células, custa mais por folha e não ganha jogos (ver "A seguir").
+Porquê (secções 10–13): um professor a 3 rondas quase nunca muda a escolha do de 2; nas posições onde o território
+hesita, jogar cada jogada até ao fim mostra que o resultado é caos (uma jogada de um rider a ~104 casas muda o nosso
+lugar quase tanto como a nossa); e onde o território parece errar por um gargalo, afinal acerta. A rede rende mais
+noutro sítio: a **prever os adversários** dentro da procura (secção 14) acerta em 45% das viragens (3% em frente) e
+empata à profundidade 1 (+0,07 [−0,11; +0,24], 400 jogos); a porta a tempo está a correr.
 
 O agente é o [`agents/mm_brs_value`](../../agents/mm_brs_value): a procura do `mm_brs_fast`, só com a folha trocada
 pela `learned_value` de `agents/mcts/value.py` (território calibrado + correção de uma MLP 12-256-128-1 sobre os 12
@@ -63,6 +68,9 @@ entra). Negativo = a folha aprendida atrás, em lugares, com intervalo de 95% qu
 | janela 15×15 (`w1`) | 1 | 200 | −0,92 [−1,13; −0,71] | 45 / 140 |
 | DAgger, 1.ª volta (`dg1`) | 1 | 200 | −0,52 [−0,77; −0,27] | 62 / 126 |
 | DAgger, 2.ª volta (`dg2`) | 1 | 200 | −0,50 [−0,74; −0,26] | 70 / 119 |
+| rede dos adversários (`mm_brs_opp`) | 1 | 200 | +0,17 [−0,09; +0,42] | 98 / 83 |
+| rede dos adversários, outras 200 sementes | 1 | 200 | −0,04 [−0,28; +0,21] | 96 / 88 |
+| rede dos adversários + `rl1` na folha | 1 | 200 | −0,50 [−0,72; −0,27] | 67 / 122 |
 
 As versões à profundidade 1, menos a fase 0, jogam as mesmas sementes (8 200 000–8 200 199).
 
@@ -187,6 +195,109 @@ não mexe: a rede da 1.ª volta quase não estranhava as suas posições (80,1%)
 ordena as jogadas só um pouco melhor do que contar células (81,3% contra 80,6%), custa 2,3× por folha, e continua a
 perder ~0,5 lugares. Nenhuma das versões com janela chega à `rl1` (−0,14) ou à `c1_warm` (−0,25).
 
+## 10. Valeria um professor a 3 rondas?
+
+`deeper.py`: 2 posições ao acaso de cada um dos 300 jogos da `dg2` (as posições a que a rede chega), as três jogadas
+avaliadas pela procura do `mm_brs_fast` a 3 rondas (~3,7 s por posição), e as mesmas posições a 2 e 1 rondas e pela
+`dg2` a 1 ronda. 498 das 516 posições têm escolha (pelo menos duas jogadas em que a procura a 3 rondas não nos vê
+morrer).
+
+| quem escolhe | escolhe outra jogada que a de 3 rondas | perde ≥ 8 células (valores a 3 rondas) | escolha fatal | perda média (células) |
+|---|---|---|---|---|
+| território, 2 rondas | 3,8% | 1,8% | 0% | 0,6 |
+| território, 1 ronda | 23,1% | 18,5% | 0% | 35,5 |
+| `dg2`, 1 ronda | 25,7% | 17,9% | 0% | 8,8 |
+
+**Não vale a noite:** a 3.ª ronda quase nunca muda a escolha da 2.ª (3,8%, e perde em média 0,6 células), por isso
+um professor a 3 rondas ensinaria quase o mesmo que o de 2. O que o território não vê não está uma ronda mais à
+frente; está mais longe (os gargalos, que se fecham ao fim de muitas jogadas).
+
+## 11. Cada jogada jogada até ao fim (AggreVaTe)
+
+Todos os professores até aqui contam território; o único sinal de quem ganha era o lugar final de cada posição, que
+não distingue as jogadas. `rollouts.py` dá a cada jogada o seu desfecho (Ross & Bagnell 2014; Tesauro & Galperin
+1996): em 2 000 posições dos jogos da `dg2` onde o território hesita (as duas melhores jogadas a 2 rondas a menos de
+30 células; 58 104 posições assim), o jogo é copiado uma vez por jogada nossa (os outros jogam o que jogaram), e os 8
+riders jogam até ao fim como `mm_brs_fast` à profundidade 1. Nota = o nosso lugar final. Uma continuação por jogada
+(determinística), 69 min em 8 núcleos.
+
+Em 1 083 das 2 000 posições as jogadas acabam em lugares diferentes, em média 2,8 lugares entre a melhor e a pior.
+Lugares perdidos para a jogada que acabou melhor:
+
+| quem escolhe | escolhe a que acabou melhor | lugares perdidos | melhor que ao acaso por |
+|---|---|---|---|
+| ao acaso (uma jogada segura) | 43,5% | 1,38 | — |
+| território, 2 rondas | 45,6% | 1,33 | 0,06 [−0,03; +0,14] |
+| território, 1 ronda | 45,3% | 1,31 | 0,07 [−0,01; +0,15] |
+| `dg2`, 1 ronda | 45,8% | 1,30 | 0,08 [−0,00; +0,16] |
+
+E a diferença a 2 rondas quase não diz qual acaba melhor: a jogada que o território prefere acaba melhor em 49% dos
+pares com diferença até 15 células, 54% entre 15 e 30, 57% acima de 30. Quando o território vê a morte numa jogada
+(10 casos), as continuações confirmam-no (lugar 0,21 contra 0,48 nas outras jogadas): as notas medem desfechos reais.
+
+**Leitura.** Nas posições onde a folha decide (as jogadas próximas), a escolha quase não muda o lugar esperado: o que
+acontece a seguir é dominado pelo caos de 8 riders (uma jogada diferente muda as procuras de todos e o jogo diverge).
+Nem o território nem a rede nem uma folha perfeita teriam ali muito a ganhar, e as notas de uma só continuação são
+quase só ruído para treinar. É a razão mais simples para nenhuma folha aprendida ganhar jogos.
+
+## 12. Caos ou ruído?
+
+`noise.py`: em 600 das posições da secção 11, a mesma jogada nossa jogada outra vez até ao fim, com uma única mudança
+longe de nós: o rider mais afastado (mediana de 104 casas) joga, nesse turno, outra jogada segura. Repetir sem mudança
+nenhuma dá exatamente o mesmo lugar (16/16): o jogo é determinístico.
+
+| o que muda | o nosso lugar muda em | lugares (média) |
+|---|---|---|
+| uma jogada de um rider a ~104 casas | 36,7% | 0,84 |
+| a nossa própria jogada | 41,2% | 0,95 |
+
+**É caos.** Uma jogada de alguém do outro lado do tabuleiro muda o nosso lugar quase tanto como a nossa própria
+escolha: nas posições próximas, quase toda a diferença entre as nossas jogadas é o jogo a divergir, não a jogada.
+Mais continuações por jogada só confirmariam uma diferença pequena; não há ali muito para a folha aprender.
+
+## 13. Os gargalos são erros do território?
+
+60–68% dos minimax morrem fechados por si próprios (`2026-11-23-mm-deaths`), e o território conta como nossas as duas
+partes de uma região presa por uma só casa. `gargalo.py` procura onde o território está confiante e talvez errado:
+nas 87 339 posições dos jogos da `dg2`, os factos do gargalo (`plug_facts` de `agents/mcts/value.py`) do filho de cada
+jogada; a jogada do território (2 rondas) está **em perigo** quando o gargalo que mais corta está a ≤ 15 passos, corta
+≥ 20% da região e ≥ 40 células, e (versão apertada) um adversário lá chega até 2 passos depois de nós. Contra a melhor
+jogada (pelo território) que não está em perigo, cada uma jogada até ao fim 4 vezes (a 1.ª como foi, as outras com o
+rider seguinte mais afastado a mudar a sua jogada nesse turno, para tirar parte do caos da secção 12).
+
+| versão | posições (jogadas / elegíveis) | lugares que a jogada sem gargalo ganha | diferença do território ≤ 30 células | > 30 células |
+|---|---|---|---|---|
+| apertada (adversário até 2 passos depois) | 163 / 163 | −0,41 [−0,60; −0,24] | −0,10 [−0,25; +0,02] | −0,63 [−0,94; −0,36] |
+| larga (qualquer adversário) | 300 / 1 443 | −0,81 [−1,03; −0,61] | +0,02 [−0,05; +0,09] | −1,55 [−1,92; −1,20] |
+
+**Não são.** Fugir do gargalo acaba pior (melhor em 8–9% das posições, pior em 25–31%); quando o território achava as
+duas jogadas próximas, dá o mesmo. O gargalo perto da cabeça é, quase sempre, simplesmente a jogada com mais espaço,
+e o território já a escolhe bem: dar os factos do gargalo à rede não lhe ensinaria o que falta.
+
+## 14. Uma rede para os adversários (`mm_brs_opp`)
+
+Nas secções 11–13 a folha não tem mais a dar. A rede pode entrar noutro sítio: no nó dos adversários do BRS, enquanto
+um experimenta as suas três jogadas, os outros jogam uma jogada fixa, no `mm_brs_fast` a primeira segura (em frente,
+se puder). O [`agents/mm_brs_opp`](../../agents/mm_brs_opp) põe-nos a jogar a **jogada que uma rede prevê** (BRS+,
+Esser et al.), sem cortar nada (o `mm_brs_table` também cortava as respostas raras, e perdeu −0,57).
+
+`opp_data.py` tira dos 1 700 jogos de `games_d1` cada rider não fechado de 10 em 10 turnos (263 270 linhas): a sua
+janela 15×15, as jogadas livres, as células livres em frente, a jogada da tabela e a jogada que fez. `opp_fit.py`
+treina uma MLP 677-128-64-3 (softmax só sobre as jogadas livres). Nos 170 jogos de teste, nas linhas com escolha:
+
+| | acerta na jogada | acerta nas viragens | perda logarítmica |
+|---|---|---|---|
+| primeira jogada segura | 90,3% | 3% | 0,50 |
+| tabela dos hábitos | 90,3% | 6% | 0,34 |
+| **rede** | **93,8%** | **45%** | **0,22** |
+
+Sem a jogada anterior como entrada dá o mesmo (93,8%): a janela já a mostra (o rasto atrás da cabeça). Nos jogos,
+à profundidade 1 contra o `mm_brs_fast` (tabela da secção 3): +0,17 nas sementes das outras portas, −0,04 em 200
+sementes novas, **+0,07 [−0,11; +0,24] nas 400 juntas** (194 à frente, 171 atrás): empata, sem perder nada. Com a
+`rl1` na folha também, −0,50: a folha aprendida continua a estragar. À profundidade 1 a jogada prevista só conta na
+primeira ronda; a procura a tempo vai a 2–3 rondas, onde conta mais vezes. Por isso a porta a tempo (0,75 s, 100 jogos,
+`results/opp1_t075.jsonl`) é a que decide.
+
 ## Limitações
 
 - **Os dados vêm de partidas à profundidade 1**, um minimax mais raso do que o que joga (~2,7 rondas em 0,75 s):
@@ -196,12 +307,12 @@ perder ~0,5 lugares. Nenhuma das versões com janela chega à `rl1` (−0,14) ou
 
 ## A seguir
 
-1. **Professor mais fundo.** O professor a 2 rondas é o próprio território, por isso a rede, no máximo, iguala-o.
-   Um professor a 3 ou 4 rondas, que conheça os gargalos (`plug_facts`, 60–68% dos minimax fecham-se a si próprios,
-   `2026-11-23-mm-deaths`), ensina o que o território não sabe (destilação, Hinton et al. 2015). Custa 4–5 h por
-   300 partidas a 3 rondas: uma noite.
-2. Partidas à profundidade 2 para os dados.
-3. Só depois de uma versão ganhar à profundidade 1: confirmá-la a tempo (0,75 s), onde a janela custa ~¼ de ronda.
+1. **A porta a tempo do `mm_brs_opp`** (0,75 s, 100 jogos contra o `mm_brs_fast`, `results/opp1_t075.jsonl`): a
+   procura a tempo vai a 2–3 rondas, onde a jogada prevista dos adversários conta mais vezes do que à profundidade 1.
+2. Se ganhar: treinar a rede dos adversários em jogos a tempo e nos jogos das outras equipas (`data/games/`), que são
+   os adversários do torneio, e pô-lo entre os MCTS submetidos.
+3. A folha aprendida fica por aqui: um professor mais fundo (secção 10), as continuações (11–12) e os gargalos (13)
+   mostram que não há muito mais a tirar dela.
 
 ## Correr
 
@@ -219,8 +330,17 @@ perder ~0,5 lugares. Nenhuma das versões com janela chega à `rl1` (−0,14) ou
     python fit_window.py results/data_d1_w.npz --pairs results/pairs_d2_w.npz --from results/nets/rl1.npz --out results/nets/w1.npz
     python run.py --label w1 --value results/nets/w1.npz --depth 1 --first-seed 8200000
     python dagger.py --start results/nets/w1.npz --rounds 2
+    python deeper.py results/data_dg2.npz results/games_dg2.jsonl.gz --per-game 2 --net results/nets/dg2.npz
+    python rollouts.py results/pairs_dg2.npz results/games_dg2.jsonl.gz --n 2000 --out results/rollouts_dg2.npz --net results/nets/dg2.npz
+    python noise.py results/rollouts_dg2.npz results/games_dg2.jsonl.gz --n 600
+    python gargalo.py results/pairs_dg2.npz results/games_dg2.jsonl.gz --n 1000 --k 4 --out results/gargalo_dg2.npz
+    python gargalo.py results/pairs_dg2.npz results/games_dg2.jsonl.gz --n 300 --k 4 --margin 100000 --out results/gargalo_dg2_wide.npz
+    python opp_data.py results/games_d1.jsonl.gz --out results/opp_d1.npz
+    python opp_fit.py results/opp_d1.npz --out results/nets/opp1.npz       # (sem a jogada anterior: agents/mm_brs_opp/weights/opp1.npz)
+    python run.py --label opp1 --a agents.mm_brs_opp.play:play --depth 1 --first-seed 8200000 --keep results/opp1_d1.jsonl
+    caffeinate -is python run.py --label opp1_t075 --a agents.mm_brs_opp.play:play --seconds 0.75 --games 100 --first-seed 8300000 --keep results/opp1_t075.jsonl
 
-Os ficheiros de posições (`data_d1`, `data_rl*`, `data_dg*` e os `*_w`) não estão no repositório: refazem-se em
+Os ficheiros de posições (`data_d1`, `data_rl*`, `data_dg*`, os `*_w`, `opp_d1` e os `gargalo_*_scan`) não estão no repositório: refazem-se em
 minutos a partir das partidas com `dataset.py` e `add_windows.py`. Os pares do professor e as etiquetas do RootStrap,
 que levam horas, estão.
 

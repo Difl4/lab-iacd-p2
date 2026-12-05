@@ -3,3 +3,10 @@
 {"data": "results/data_rl2.npz", "depth": 2, "teacher": "results/nets/rl1.npz", "games": 300, "positions": 55561, "seconds": 1314}
 {"data": "results/data_dg1.npz", "depth": 2, "teacher": "territory", "games": 300, "positions": 87234, "seconds": 1361}
 {"data": "results/data_dg2.npz", "depth": 2, "teacher": "territory", "games": 300, "positions": 87339, "seconds": 1613}
+{"data": "results/deeper_dg2_sample.npz", "depth": 3, "teacher": "territory", "games": 300, "positions": 516, "seconds": 236}
+{"data": "results/deeper_dg2_sample.npz", "depth": 2, "teacher": "territory", "games": 300, "positions": 516, "seconds": 10}
+{"data": "results/deeper_dg2_sample.npz", "depth": 1, "teacher": "territory", "games": 300, "positions": 516, "seconds": 2}
+{"data": "results/deeper_dg2_sample.npz", "depth": 1, "teacher": "results/nets/dg2.npz", "games": 300, "positions": 516, "seconds": 13}
+{"data": "results/rollouts_dg2_sample.npz", "depth": 2, "teacher": "territory", "games": 300, "positions": 2000, "seconds": 30}
+{"data": "results/rollouts_dg2_sample.npz", "depth": 1, "teacher": "territory", "games": 300, "positions": 2000, "seconds": 3}
+{"data": "results/rollouts_dg2_sample.npz", "depth": 1, "teacher": "results/nets/dg2.npz", "games": 300, "positions": 2000, "seconds": 4}

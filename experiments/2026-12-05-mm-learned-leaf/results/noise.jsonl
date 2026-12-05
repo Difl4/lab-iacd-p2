@@ -1,0 +1,1 @@
+{"rollouts": "results/rollouts_dg2.npz", "positions": 600, "seconds": 384, "replays_identical": "16/16", "far_rider_distance_median": 104.0, "same_move_far_change": {"place_changes": 0.3667, "mean_places": 0.839}, "other_move": {"place_changes": 0.4117, "mean_places": 0.948}}

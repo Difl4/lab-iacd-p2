@@ -68,3 +68,5 @@ experiments/2026-12-05-mm-learned-leaf/results/data_d1.npz
 experiments/2026-12-05-mm-learned-leaf/results/data_rl*.npz
 experiments/2026-12-05-mm-learned-leaf/results/data_dg*.npz
 experiments/2026-12-05-mm-learned-leaf/results/*_w.npz
+experiments/2026-12-05-mm-learned-leaf/results/opp_d1*.npz
+experiments/2026-12-05-mm-learned-leaf/results/gargalo_*_scan.npz

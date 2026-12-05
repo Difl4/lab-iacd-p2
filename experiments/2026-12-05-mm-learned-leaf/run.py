@@ -8,14 +8,16 @@
 
 MM_VALUE / MM_VALUE_B pick mm_brs_value's weights for play / play_b (empty: agents/mcts/weights/value_basic.npz).
 Positive difference = A ahead (in places), with a 95% interval that resamples games. One line per run in
-results/runs.jsonl. Other heavy processes must not be running when --seconds is used.
+results/runs.jsonl. Other heavy processes must not be running when --seconds is used. With --keep, each game
+is written as it ends and a stopped run resumes (games already in the file are not played again).
 """
 
 import argparse
 import json
 import os
 import sys
-from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures import ProcessPoolExecutor, as_completed
+from contextlib import nullcontext
 from pathlib import Path
 
 import numpy as np
@@ -61,10 +63,19 @@ def main():
     a = ap.parse_args()
     entries = (a.a, a.b)
     jobs = [(a.first_seed + i, entries, a.depth, a.seconds, a.value, a.value_b) for i in range(a.games)]
-    with ProcessPoolExecutor(a.workers) as pool:
-        games = list(pool.map(game, jobs))
-    if a.keep:
-        Path(a.keep).write_text("\n".join(map(json.dumps, games)))
+    keep = Path(a.keep) if a.keep else None
+    done = {}
+    if keep and keep.exists():                     # games already played (one per line): not played again
+        done = {g["seed"]: g for g in map(json.loads, keep.read_text().splitlines()) if g}
+    with ProcessPoolExecutor(a.workers) as pool, (keep.open("a") if keep else nullcontext()) as out:
+        futures = [pool.submit(game, j) for j in jobs if j[0] not in done]
+        for f in as_completed(futures):
+            g = f.result()
+            done[g["seed"]] = g
+            if out:
+                out.write(json.dumps(g) + "\n")
+                out.flush()
+    games = [done[j[0]] for j in jobs]
     ra, rb = (np.array([mean(g, e) for g in games]) for e in entries)
     diff = rb - ra
     boot = diff[np.random.default_rng(0).integers(0, len(diff), (5000, len(diff)))].mean(axis=1)

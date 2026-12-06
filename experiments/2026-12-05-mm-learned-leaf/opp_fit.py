@@ -2,6 +2,12 @@
 table's three facts. A NumPy MLP (678-128-64-3, ReLU), softmax over the moves that do not crash, cross-entropy, Adam.
 
     python opp_fit.py results/opp_d1.npz --out results/nets/opp1.npz [--epochs 10]
+    python opp_fit.py results/opp_d1.npz results/opp_staff.npz --no-prev --out results/nets/opp_mix.npz
+    python opp_fit.py results/opp_staff.npz --no-prev --eval ../../agents/mm_brs_opp/weights/opp1.npz
+
+Several data files (opp_data.py or opp_data_more.py): trained on all their training rows, reported on each file's
+test rows apart. --no-prev drops the previous-move fact (agents/mm_brs_opp's 677 inputs). --eval NET reports a
+trained net on the test rows without training.
 
 Compared on the held-out games (seed % 10 == 0), on rows with a choice (two or more free moves), with the first safe
 move (what mm_brs_fast's non-branching opponents play) and the table (agents/mm_table/opponents.py, the move
@@ -46,30 +52,47 @@ def report(p, move, free, name):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("data")
-    ap.add_argument("--out", required=True)
+    ap.add_argument("data", nargs="+")
+    ap.add_argument("--out")
+    ap.add_argument("--also", nargs="*", default=[], help="data files only reported on, never trained on")
+    ap.add_argument("--no-prev", action="store_true")
+    ap.add_argument("--eval", help="report this net without training")
     ap.add_argument("--epochs", type=int, default=10)
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args()
-    d = np.load(HERE / a.data)
-    facts = d["facts"].astype(np.float32)
-    free, move, test = d["free"], d["move"].astype(np.int64), d["test"]
-    win = d["window"]
-    mu = np.concatenate((np.zeros(win.shape[1]), facts[~test].mean(0))).astype(np.float32)
-    sd = np.concatenate((np.ones(win.shape[1]), facts[~test].std(0) + 1e-6)).astype(np.float32)
+    files = a.data + [f for f in a.also if f not in a.data]
+    ds = [np.load(HERE / f) for f in files]
+    facts = np.concatenate([d["facts"] for d in ds]).astype(np.float32)
+    if a.no_prev:
+        facts = facts[:, 1:]
+    free = np.concatenate([d["free"] for d in ds])
+    move = np.concatenate([d["move"] for d in ds]).astype(np.int64)
+    test = np.concatenate([d["test"] for d in ds])
+    held = np.concatenate([np.full(len(d["move"]), k >= len(a.data)) for k, d in enumerate(ds)])
+    table = np.concatenate([d["table"] for d in ds])
+    part = np.concatenate([np.full(len(d["move"]), k) for k, d in enumerate(ds)])
+    win = np.concatenate([d["window"] for d in ds])
+    del ds
+    mu = np.concatenate((np.zeros(win.shape[1]), facts[~test & ~held].mean(0))).astype(np.float32)
+    sd = np.concatenate((np.ones(win.shape[1]), facts[~test & ~held].std(0) + 1e-6)).astype(np.float32)
+    if a.eval:
+        e = np.load(HERE / a.eval)
+        mu, sd = e["mu"], e["sd"]
+        params = [e[k] for k in ("w1", "b1", "w2", "b2", "w3", "b3")]
+        a.epochs = 0
 
     def X(rows):
         return (np.hstack((win[rows].astype(np.float32), facts[rows])) - mu) / sd
 
     rng = np.random.default_rng(a.seed)
     sizes = (X(np.arange(1)).shape[1], 128, 64, 3)
-    params = []
-    for i, o in zip(sizes[:-1], sizes[1:]):
+    params = [] if not a.eval else params
+    for i, o in zip(sizes[:-1], sizes[1:]) if not a.eval else ():
         params += [(rng.standard_normal((i, o)) * np.sqrt(2 / i)).astype(np.float32), np.zeros(o, np.float32)]
     m1 = [np.zeros_like(p) for p in params]
     m2 = [np.zeros_like(p) for p in params]
-    tr, te = np.flatnonzero(~test), np.flatnonzero(test)
+    tr, te = np.flatnonzero(~test & ~held), np.flatnonzero(test)
     t = 0
     for epoch in range(a.epochs):
         for idx in np.array_split(rng.permutation(tr), max(1, len(tr) // 4096)):
@@ -92,18 +115,26 @@ def main():
                 pp -= a.lr * (m1[k] / (1 - 0.9 ** t)) / (np.sqrt(m2[k] / (1 - 0.999 ** t)) + 1e-8)
         pt = np.concatenate([probs(forward(params, X(c))[0], free[c]) for c in np.array_split(te, 20)])
         print(f"epoch {epoch + 1}: {report(pt, move[te], free[te], 'net')}", flush=True)
-    np.savez(HERE / a.out, mu=mu, sd=sd, **{k: v for k, v in zip(("w1", "b1", "w2", "b2", "w3", "b3"), params)})
-    first = np.zeros((len(te), 3))
-    first[np.arange(len(te)), np.where(free[te, 0], 0, np.where(free[te, 1], 1, 2))] = 1
-    first = 0.98 * first + 0.02 * free[te] / np.maximum(free[te].sum(1, keepdims=True), 1)
-    rows = [report(first, move[te], free[te], "first safe move"),
-            report(d["table"][te] + 1e-9 * free[te], move[te], free[te], "table"),
-            report(pt, move[te], free[te], "net")]
-    for r in rows:
-        print(r)
+    if a.out:
+        np.savez(HERE / a.out, mu=mu, sd=sd, **{k: v for k, v in zip(("w1", "b1", "w2", "b2", "w3", "b3"), params)})
+    pt = np.concatenate([probs(forward(params, X(c))[0], free[c]) for c in np.array_split(te, 20)])
+    compare = {}
+    for k, f in enumerate(files):
+        sel = part[te] == k
+        t, ft = te[sel], free[te[sel]]
+        first = np.zeros((len(t), 3))
+        first[np.arange(len(t)), np.where(ft[:, 0], 0, np.where(ft[:, 1], 1, 2))] = 1
+        first = 0.98 * first + 0.02 * ft / np.maximum(ft.sum(1, keepdims=True), 1)
+        compare[f] = [report(first, move[t], ft, "first safe move"),
+                      report(table[t] + 1e-9 * ft, move[t], ft, "table"),
+                      report(pt[sel], move[t], ft, "net")]
+        print(f, len(t), "test rows")
+        for r in compare[f]:
+            print(" ", r)
     with open(HERE / "results" / "opp.jsonl", "a") as fh:
-        fh.write(json.dumps({"data": a.data, "out": a.out, "epochs": a.epochs, "train": int(len(tr)),
-                             "test": int(len(te)), "compare": rows}) + "\n")
+        fh.write(json.dumps({"data": a.data, "also": a.also, "out": a.out, "eval": a.eval, "no_prev": a.no_prev,
+                             "epochs": a.epochs, "train": int(len(tr)), "test": int(len(te)),
+                             "compare": compare}) + "\n")
 
 
 if __name__ == "__main__":

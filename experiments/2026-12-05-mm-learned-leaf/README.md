@@ -331,6 +331,36 @@ entrar) pesa só a probabilidade que a rede lhe dá, ~5%, em vez de decidir a li
 confiante o modelo, menos nos protege desses choques. Pesar as respostas pela probabilidade fica por aqui: o modelo
 dos adversários só não perdeu quando escolhe uma jogada (secção 14) e o pior caso continua a ser procurado.
 
+## 16. A rede dos adversários treinada noutros jogos
+
+A `opp1` aprendeu com jogos à profundidade 1. `opp_data_more.py` tira as mesmas linhas de mais dois sítios, repetindo
+cada jogo a partir das posições iniciais (as classificações repetidas batem com as gravadas em 44/44 e 5/5 jogos):
+os **44 jogos semanais das outras equipas** (servidor dos docentes, 1 s, 6–16 riders; sem os nossos lugares; todos os
+turnos, 126 833 linhas; a última semana, `weekly/2026-11-21`, fica de fora para teste) e os **100 jogos a tempo**
+da porta `opp1_t075` (0,75 s; de 2 em 2 turnos, 170 111 linhas; 1 jogo em 10 fica de fora). `opp_fit.py` treina a
+mesma MLP sem a jogada anterior (`--no-prev`, as 677 entradas do `mm_brs_opp`) e avalia cada conjunto de teste à parte
+(`--also`). Acerto nas jogadas com escolha:
+
+| | prof. 1 | a tempo (0,75 s) | outras equipas (semana 21) |
+|---|---|---|---|
+| primeira jogada segura | 90,3% | 75,7% | 72,6% |
+| tabela dos hábitos | 90,3% | 75,2% | 72,9% |
+| `opp1` (prof. 1) | **93,8%** | 74,9% | 73,6% |
+| `opp_t075` (a tempo) | 90,0% | **82,2%** | 73,5% |
+| `opp_staff` (outras equipas) | 92,1% | 76,6% | **76,2%** |
+| `opp_mix` (as três) | 93,4% | 81,2% | 75,8% |
+
+**A `opp1` não prevê o minimax a tempo**: lá acerta menos do que a primeira jogada segura (74,9% contra 75,7%). A
+tempo, com 2–3 rondas, o minimax vira em 24% das jogadas com escolha (à profundidade 1, 10%). Na porta a tempo da
+secção 14, os adversários previstos eram portanto outros, o que pode explicar parte do empate. As outras equipas
+viram ainda mais (20% das jogadas com escolha) e são mais difíceis de prever: a melhor rede ganha 3,6 pontos à
+primeira jogada segura e acerta 31% das viragens. A `opp_mix` fica perto da melhor em cada conjunto.
+
+À profundidade 1, contra o `mm_brs_fast` (cujos adversários jogam à profundidade 1, onde a `opp1` é a rede certa),
+o `mm_brs_opp` com a `opp_mix` (`MM_OPP=results/nets/opp_mix.npz`) dá **+0,16 [−0,06; +0,38]** (99 à frente, 84
+atrás; `results/opp_mix_d1.jsonl.gz`), tal como a `opp1` (+0,17 nas mesmas sementes): não perde nada. A porta que
+decide é a tempo, onde a `opp_mix` prevê 81% contra 75%.
+
 ## Limitações
 
 - **Os dados vêm de partidas à profundidade 1**, um minimax mais raso do que o que joga (~2,7 rondas em 0,75 s):
@@ -343,8 +373,9 @@ dos adversários só não perdeu quando escolhe uma jogada (secção 14) e o pio
 1. ~~Medir o `mm_brs_sm` e um modo `net`~~ (secção 15: `nash` empata, `table` −0,18, `net` −0,31).
 2. Usar a rede para cortar as respostas que acha improváveis (o `mm_brs_table` fazia-o com a tabela, que acerta em 6%
    das viragens, e perdeu −0,57; a rede acerta em 45%), com porta a tempo.
-3. Treinar a rede dos adversários em jogos a tempo e nos jogos das outras equipas (`data/games/`), que são os
-   adversários do torneio.
+3. ~~Treinar a rede dos adversários em jogos a tempo e nos das outras equipas~~ (secção 16: a `opp_mix` prevê 81% a
+   tempo, contra 75% da `opp1`). A seguir, a porta a tempo do `mm_brs_opp` com a `opp_mix` (0,75 s, 100 jogos, as
+   sementes da `opp1_t075`).
 3. A folha aprendida fica por aqui: um professor mais fundo (secção 10), as continuações (11–12) e os gargalos (13)
    mostram que não há muito mais a tirar dela.
 
@@ -375,9 +406,13 @@ dos adversários só não perdeu quando escolhe uma jogada (secção 14) e o pio
     python run.py --label sm_nash --a agents.mm_brs_sm.play:play --depth 1 --first-seed 8200000 --keep results/sm_nash_d1.jsonl
     python run.py --label sm_table --a agents.mm_brs_sm.play:play_table --depth 1 --first-seed 8200000 --keep results/sm_table_d1.jsonl
     python run.py --label sm_net --a agents.mm_brs_sm.play:play_net --depth 1 --first-seed 8200000 --keep results/sm_net_d1.jsonl
+    python opp_data_more.py --weekly --every 1 --out results/opp_staff.npz
+    python opp_data_more.py --games results/opp1_t075.jsonl.gz --every 2 --out results/opp_t075.npz
+    python opp_fit.py results/opp_d1.npz results/opp_t075.npz results/opp_staff.npz --also results/opp_staff.npz results/opp_t075.npz results/opp_d1.npz --no-prev --out results/nets/opp_mix.npz
+    MM_OPP=$PWD/results/nets/opp_mix.npz python run.py --label opp_mix --a agents.mm_brs_opp.play:play --depth 1 --first-seed 8200000 --keep results/opp_mix_d1.jsonl
     caffeinate -is python run.py --label opp1_t075 --a agents.mm_brs_opp.play:play --seconds 0.75 --games 100 --first-seed 8300000 --keep results/opp1_t075.jsonl && gzip -9 results/opp1_t075.jsonl
 
-Os ficheiros de posições (`data_d1`, `data_rl*`, `data_dg*`, os `*_w`, `opp_d1` e os `gargalo_*_scan`) não estão no repositório: refazem-se em
+Os ficheiros de posições (`data_d1`, `data_rl*`, `data_dg*`, os `*_w`, `opp_d1`, `opp_staff`, `opp_t075` e os `gargalo_*_scan`) não estão no repositório: refazem-se em
 minutos a partir das partidas com `dataset.py` e `add_windows.py`. Os pares do professor e as etiquetas do RootStrap,
 que levam horas, estão.
 

@@ -36,8 +36,8 @@ rondas 2,00; `nash` só na raiz 2,00; `table` 2,00. A matriz custa ~0,1 ronda aq
 **Verificação** (`tests/test_mm_brs_sm.py`): o resolvedor dá 0 no par-ou-ímpar e a linha pura num ponto de sela; em
 150 matrizes ao acaso, a mistura garante o valor dado e nenhum ponto de uma grelha do simplex faz melhor; com a matriz
 só na raiz, o valor de Nash nunca fica abaixo do valor paranoico do `mm_brs_fast`; as duas variantes jogam jogadas
-válidas; sem tempo, levanta `OutOfTime`. **Por medir:** a arena contra o `mm_brs` e o `mm_brs_fast`, com as duas
-variantes e `NASH_ROUNDS` 1 e todas.
+válidas; sem tempo, levanta `OutOfTime`. **Medido** (`experiments/2026-12-05-mm-learned-leaf`, secção 15): à profundidade 1
+contra o `mm_brs_fast`, 200 jogos, `nash` 0,00 [−0,23; +0,24] e `table` (`play_table`) −0,18 [−0,40; +0,04].
 
 **Fontes.** A. Saffidine, H. Finnsson, M. Buro, "Alpha-Beta Pruning for Games with Simultaneous Moves", AAAI 2012
 (`Referencias Agentes Tron/artigos/Saffidine-Finnsson-Buro_2012_AlphaBeta-Simultaneous-Moves.pdf`);

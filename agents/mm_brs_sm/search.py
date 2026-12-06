@@ -41,7 +41,7 @@ _MODES = {"nash": 0, "table": 1}
 _EPS = 1e-9
 
 
-def policy(board, heads, heading, alive, me, u):
+def policy(board, heads, heading, alive, me, u, mode=None):
     if nb_isolated(board, heads, alive, me):
         return int(nb_fill_move(board, heads, heading, me))
     base.deadline = time.perf_counter() + base.TIME_LIMIT
@@ -57,7 +57,7 @@ def policy(board, heads, heading, alive, me, u):
              prev[riders])
     for depth in range(1, base.MAX_DEPTH + 1):
         try:
-            move, value = search(state, depth)
+            move, value = search(state, depth, mode)
         except base.OutOfTime:
             break
         best = move

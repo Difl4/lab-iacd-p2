@@ -305,6 +305,22 @@ por adversário em cada nó dos adversários) come a profundidade que a previsã
 adversário ainda não muda as escolhas que contam. Não perde: é uma base para
 usar a rede de outra maneira (as probabilidades em vez da jogada mais provável, a secção "A seguir").
 
+## 15. Jogadas simultâneas (`mm_brs_sm`), medido pela primeira vez
+
+O [`agents/mm_brs_sm`](../../agents/mm_brs_sm) troca o "jogamos nós, depois eles respondem" do `mm_brs_fast` por uma
+matriz das nossas 3 jogadas contra as respostas do BRS, lida sem que ninguém veja a escolha do outro: `nash` (o valor
+do jogo de soma zero, Saffidine, Finnsson & Buro 2012) ou `table` (as respostas pesadas pela tabela dos hábitos).
+Nunca tinha sido medido. À profundidade 1 contra o `mm_brs_fast`, nas 200 sementes da secção 14 (`play_table` é o
+mesmo agente com o modo `table`):
+
+| modo | diferença | à frente / atrás | resultados |
+|---|---|---|---|
+| `nash` | **0,00 [−0,23; +0,24]** | 95 / 96 | `results/sm_nash_d1.jsonl.gz` |
+| `table` | −0,18 [−0,40; +0,04] | 80 / 106 | `results/sm_table_d1.jsonl.gz` |
+
+O `nash` empata exatamente; o `table` tende a perder (o intervalo quase exclui 0), como o `mm_brs_table` (−0,57):
+pesar as respostas pela tabela, que só acerta em 6% das viragens, não ajuda. Nenhum incidente.
+
 ## Limitações
 
 - **Os dados vêm de partidas à profundidade 1**, um minimax mais raso do que o que joga (~2,7 rondas em 0,75 s):
@@ -314,9 +330,8 @@ usar a rede de outra maneira (as probabilidades em vez da jogada mais provável,
 
 ## A seguir
 
-1. Medir o [`agents/mm_brs_sm`](../../agents/mm_brs_sm) tal como está (modos `nash` e `table`) contra o
-   `mm_brs_fast`, à profundidade 1, 200 jogos: nunca foi medido. Se empatar ou ganhar, um modo `net` que pesa as
-   respostas dos adversários pelas probabilidades da rede, em vez da tabela.
+1. ~~Medir o `mm_brs_sm`~~ (secção 15: `nash` empata, `table` −0,18). A seguir, um modo `net` que pesa as respostas
+   dos adversários pelas probabilidades da rede, em vez da tabela.
 2. Usar a rede para cortar as respostas que acha improváveis (o `mm_brs_table` fazia-o com a tabela, que acerta em 6%
    das viragens, e perdeu −0,57; a rede acerta em 45%), com porta a tempo.
 3. Treinar a rede dos adversários em jogos a tempo e nos jogos das outras equipas (`data/games/`), que são os
@@ -348,6 +363,8 @@ usar a rede de outra maneira (as probabilidades em vez da jogada mais provável,
     python opp_data.py results/games_d1.jsonl.gz --out results/opp_d1.npz
     python opp_fit.py results/opp_d1.npz --out results/nets/opp1.npz       # (sem a jogada anterior: agents/mm_brs_opp/weights/opp1.npz)
     python run.py --label opp1 --a agents.mm_brs_opp.play:play --depth 1 --first-seed 8200000 --keep results/opp1_d1.jsonl
+    python run.py --label sm_nash --a agents.mm_brs_sm.play:play --depth 1 --first-seed 8200000 --keep results/sm_nash_d1.jsonl
+    python run.py --label sm_table --a agents.mm_brs_sm.play:play_table --depth 1 --first-seed 8200000 --keep results/sm_table_d1.jsonl
     caffeinate -is python run.py --label opp1_t075 --a agents.mm_brs_opp.play:play --seconds 0.75 --games 100 --first-seed 8300000 --keep results/opp1_t075.jsonl && gzip -9 results/opp1_t075.jsonl
 
 Os ficheiros de posições (`data_d1`, `data_rl*`, `data_dg*`, os `*_w`, `opp_d1` e os `gargalo_*_scan`) não estão no repositório: refazem-se em

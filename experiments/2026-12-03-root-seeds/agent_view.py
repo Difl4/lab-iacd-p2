@@ -10,8 +10,8 @@
 and, in each turn's note, the move probabilities of net1, the deployed MLP (seed 0), the mean of the 20 seeds (and
 their spread), the root prior the agent blends from net1 and the mean (sharp.k_at), and the move played.
 
-    python agent_view.py TRANSCRIPTS.zip GAME [--team the-gummy-bears] [--repo PATH]
-      # -> results/view_<date>_<id>.json + .npz    (~0.05 s a turn)
+    python agent_view.py TRANSCRIPTS.zip GAME [--team the-gummy-bears] [--repo PATH] [--out DIR]
+      # -> results/view_<date>_<id>.json + .npz, and _numbers.npz: each turn's probabilities (~0.05 s a turn)
 """
 import argparse
 import sys
@@ -30,6 +30,7 @@ def main():
     ap.add_argument("game")
     ap.add_argument("--team", default="the-gummy-bears")
     ap.add_argument("--repo", default=str(HERE.parents[1]), help="the code to load the agent from")
+    ap.add_argument("--out", default=str(HERE / "results"), help="the folder the recording goes to")
     a = ap.parse_args()
     sys.path[:0] = [a.repo, str(HERE.parent), str(Path(a.repo) / "experiments" / "2026-11-08-board-variants")]
     from leafbench import voronoi
@@ -55,6 +56,7 @@ def main():
     alive, death = np.ones(R, np.bool_), np.full(R, -1, np.int32)
     pt = lambda v: f"{v:.2f}".replace(".", ",")          # Portuguese decimals
     turns, t, sealed_at = {}, 0, None
+    nums = {k: [] for k in ("turn", "p_net", "each", "mean", "k", "prior", "played", "terr", "sealed")}
     while t < len(mv) and alive[me] and alive.sum() > 1:
         place, f, s = fovea_root.frame_of(int(heads[me, 0]), int(heads[me, 1]), int(heading[me]))
         x = nb_net_input(board, heads, heading, alive, me, fovea_root.CROP)
@@ -93,6 +95,9 @@ def main():
                 + row(f"a raiz da procura (k = {pt(k)})", prior) + "</table>"
                 + f"jogada feita: <b>{MOVES[played]}</b>")
         turns[t] = dict(maps=maps, note=note)
+        for key, v in (("turn", t), ("p_net", p_net), ("each", each), ("mean", mean), ("k", k), ("prior", prior),
+                       ("played", played), ("terr", int((owner == me).sum())), ("sealed", bool(sealed))):
+            nums[key].append(v)
         t = nb_step(board, heads, heading, alive, death, t, mv[t])
         if t % 100 == 0:
             print(a.game, t, flush=True)
@@ -102,9 +107,10 @@ def main():
                 colour={i: ("var(--us)" if i == me else pal[i % len(pal)]) for i in range(R)},
                 names={i: teams[i] for i in range(R)}, subject=me, source=a.game,
                 ranks=[float(r) for r in g["ranks"]])
-    out = HERE / "results" / f"view_{a.game.replace('/', '_').replace('.txt', '')}"
+    out = Path(a.out) / f"view_{a.game.replace('/', '_').replace('.txt', '')}"
     out.parent.mkdir(exist_ok=True)
     save(out, game, ["win", "ext", "heads", "terr", "room"], turns)
+    np.savez_compressed(f"{out}_numbers.npz", **{k: np.asarray(v) for k, v in nums.items()})   # the notes' numbers
     print("written", out, len(turns), "turns")
 
 

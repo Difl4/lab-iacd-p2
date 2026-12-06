@@ -35,7 +35,8 @@ def view_section():
         return ""
     return (MAPVIEW_CSS + CSS + """
 <h2>O que o agente submetido vê, turno a turno</h2>
-<p>Partidas oficiais reais de 30 Nov, jogadas pelo agente de então (a mesma procura, com uma só MLP na raiz). Em cada
+<p>Partidas oficiais reais: as de 30 Nov jogadas pelo agente de então (a mesma procura, com uma só MLP na raiz), as de
+5 Dez pelo agente submetido (a média das 20 sementes na raiz): uma em que ficámos em 2.º e uma em que ficámos em 15.º. Em cada
 turno do nosso rider, cada camada é uma peça do agente: a janela 15×15 que a net1 e as MLPs veem, o tabuleiro
 distante em blocos (só as MLPs), as 8 cabeças mais próximas, o território que a folha conta e, depois de isolado, a
 região que o solver enche. Por baixo, as probabilidades de cada jogada: a net1, a MLP de uma semente, a média das 20

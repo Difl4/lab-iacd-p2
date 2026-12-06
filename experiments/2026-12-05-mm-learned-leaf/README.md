@@ -286,7 +286,7 @@ continua à profundidade 1, o que afeta as duas jogadas por igual. (3) Quando a 
 a menos, perde sobretudo por ter menos espaço; a comparação justa é a coluna "≤ 30 células", que dá empate. (4) O
 perigo é medido no filho com os adversários a jogar a primeira jogada segura, não a resposta da procura. Leitura
 correta: contra minimax à profundidade 1, fugir de um gargalo não ajuda e, quando custa pouco espaço, dá o mesmo;
-contra adversários que fecham gargalos, fica por medir (a seguir: as continuações à profundidade 2).
+contra adversários que fecham gargalos, fica por medir (a seguir, ponto 4).
 
 ## 14. Uma rede para os adversários (`mm_brs_opp`)
 
@@ -394,8 +394,11 @@ não ramificam, empata com a primeira jogada segura, seja qual for a qualidade d
    das viragens, e perdeu −0,57; a rede acerta em 45%), com porta a tempo.
 3. ~~Treinar a rede dos adversários em jogos a tempo e nos das outras equipas~~ (secção 16: a `opp_mix` prevê 81% a
    tempo, contra 75% da `opp1`), e a tempo empata como a `opp1` (−0,10 [−0,43; +0,24]).
-4. Repetir os gargalos (secção 13) com as continuações à profundidade 2, onde os adversários já veem uma jogada que
-   fecha alguém (`gargalo.py` tem o `MAX_DEPTH = 1` fixo em `play_game`).
+4. Os gargalos contra adversários que os fecham (secção 13, ressalva). Repetir o teste com continuações mais fundas
+   não chega: um gargalo a ~10 passos só se fecha de propósito vendo ~10 rondas, e o minimax a tempo vê 2–3. O teste
+   certo é outro: gargalos muito perto (≤ 3 passos, `--reach 3`), onde um adversário à profundidade 2 já vê a jogada
+   que nos fecha, com as continuações à profundidade 2 (`gargalo.py` tem o `MAX_DEPTH = 1` fixo em `play_game`); ou
+   continuações jogadas por quem fecha gargalos de propósito (o MCTS, as outras equipas).
 5. A folha aprendida fica por aqui: um professor mais fundo (secção 10), as continuações (11–12) e os gargalos (13, contra minimax à profundidade 1)
    mostram que não há muito mais a tirar dela.
 

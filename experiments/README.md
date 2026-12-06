@@ -88,9 +88,20 @@ ler de seguida.**
 
 ## O que está a correr
 
-A versão reduzida do plano de dados (`2026-12-04-future-work`, plano 1): rótulos da procura submetida, à
-profundidade do torneio, para metade das decisões pouco claras das 340 partidas de treino (~420 mil), e 20 sementes novas
-treinadas com eles. Entra no agente só se ganhar às 20 sementes atuais no campo realista.
+O plano de dados reduzido (`2026-12-04-future-work`, plano 1) acabou sem entrar no agente. Duas receitas de 20
+sementes novas, treinadas com os rótulos da procura submetida à profundidade do torneio, ficaram atrás das 20 sementes
+atuais no campo realista (lugar da variante menos o das atuais, 95%; positivo = pior):
+
+| receita | pares | lugar |
+|---|---|---|
+| rótulos novos e antigos misturados, com posições de partidas oficiais | 112 | +0,91 ± 0,86 |
+| rótulos novos, as decisões quase empatadas com menos peso quando a procura repetida discorda nelas | 158 | +1,53 ± 0,86 |
+
+As duas eram melhores do que as atuais nas posições de referência fora do jogo; no campo não.
+
+A correr agora: as 20 sementes também abaixo da raiz (cada nó da árvore toma as probabilidades de uma das 20, em
+vez de sempre da mesma), contra o agente submetido, nas mesmas sementes de partida. Entra só se o intervalo excluir o
+zero a seu favor.
 
 ## Perguntas em aberto (onde dá jeito ajuda)
 

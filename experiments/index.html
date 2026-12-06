@@ -339,7 +339,30 @@ nav.side input[type=checkbox] { width:auto; margin:0 6px 0 2px; padding:0; verti
 </tbody>
 </table>
 <h2 id="index-o-que-está-a-correr">O que está a correr</h2>
-<p>A versão reduzida do plano de dados (<code>2026-12-04-future-work</code>, plano 1): rótulos da procura submetida, à profundidade do torneio, para metade das decisões pouco claras das 340 partidas de treino (~420 mil), e 20 sementes novas treinadas com eles. Entra no agente só se ganhar às 20 sementes atuais no campo realista.</p>
+<p>O plano de dados reduzido (<code>2026-12-04-future-work</code>, plano 1) acabou sem entrar no agente. Duas receitas de 20 sementes novas, treinadas com os rótulos da procura submetida à profundidade do torneio, ficaram atrás das 20 sementes atuais no campo realista (lugar da variante menos o das atuais, 95%; positivo = pior):</p>
+<table>
+<thead>
+<tr>
+<th>receita</th>
+<th>pares</th>
+<th>lugar</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>rótulos novos e antigos misturados, com posições de partidas oficiais</td>
+<td>112</td>
+<td>+0,91 ± 0,86</td>
+</tr>
+<tr>
+<td>rótulos novos, as decisões quase empatadas com menos peso quando a procura repetida discorda nelas</td>
+<td>158</td>
+<td>+1,53 ± 0,86</td>
+</tr>
+</tbody>
+</table>
+<p>As duas eram melhores do que as atuais nas posições de referência fora do jogo; no campo não.</p>
+<p>A correr agora: as 20 sementes também abaixo da raiz (cada nó da árvore toma as probabilidades de uma das 20, em vez de sempre da mesma), contra o agente submetido, nas mesmas sementes de partida. Entra só se o intervalo excluir o zero a seu favor.</p>
 <h2 id="index-perguntas-em-aberto-onde-dá-jeito-ajuda">Perguntas em aberto (onde dá jeito ajuda)</h2>
 <ul>
 <li><strong>Auto-fechos:</strong> 4,5 por partida a rede fecha-se numa bolsa ao lado de uma zona maior mas disputada. Quais são erros? Precisa do teste de fuga com adversários (<code>2026-11-08-mistake-finder</code>).</li>

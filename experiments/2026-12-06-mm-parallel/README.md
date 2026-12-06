@@ -38,4 +38,17 @@ valor que o `mm_brs_fast`; com 4 núcleos, 2,6–2,8× mais rápido.
   núcleos são rápidos; o i7-9700 do torneio tem 8 iguais, onde o ganho deve ser maior do que o medido aqui com 8.
 - O tempo fica dentro do limite: a jogada mais lenta, 0,758 s.
 
+**Com 1,25 s por jogada** (o limite do torneio é 1,5 s desde 24 nov., `tron/engine.py`; os minimax usam 0,75 s por
+omissão; `depth.py --seconds 1.25`, `results/depth_125.txt`):
+
+| núcleos | `mm_brs_fast` | `mm_brs_par` | mediana | máx. |
+|---|---|---|---|---|
+| 4 | 2,70 | 2,93 | 3 → 3 | 3 → 3 |
+| 8 | 2,43 | 3,00 | 2 → 3 | 3 → 3 |
+
+- Com 8 núcleos e 1,25 s, o paralelo acaba a 3.ª ronda nas 30 posições, mas nunca chega à 4.ª: a 4.ª custa mais do
+  que ~1,7× o tempo e ~2,7× os núcleos juntos.
+- O sequencial dá 2,70 e 2,43 em duas corridas iguais (4 e 8 núcleos só mudam o paralelo): perto da fronteira entre
+  a 2.ª e a 3.ª ronda, a medida varia ±0,3 com o estado da máquina.
+
 Jogos: por correr (5 jogos, noutro computador igual a este).

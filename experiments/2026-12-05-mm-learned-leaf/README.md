@@ -277,6 +277,17 @@ rider seguinte mais afastado a mudar a sua jogada nesse turno, para tirar parte 
 duas jogadas próximas, dá o mesmo. O gargalo perto da cabeça é, quase sempre, simplesmente a jogada com mais espaço,
 e o território já a escolhe bem: dar os factos do gargalo à rede não lhe ensinaria o que falta.
 
+**Ressalva (6 dez.).** O `plug_facts` (do MCTS) é só um cálculo no grafo das células livres e vale para qualquer
+agente. O que limita o teste é a montagem. (1) Depois da jogada, toda a gente acaba o jogo como `mm_brs_fast` à
+profundidade 1, que quase nunca fecha um gargalo de propósito: a versão apertada escolhe posições onde um adversário
+*pode* lá chegar a tempo, mas nas continuações ninguém o *tenta*. O perigo fica medido contra adversários que não o
+atacam; contra o minimax a tempo (2–3 rondas), o MCTS ou as outras equipas, não foi medido. (2) O nosso rider também
+continua à profundidade 1, o que afeta as duas jogadas por igual. (3) Quando a jogada sem gargalo tem > 30 células
+a menos, perde sobretudo por ter menos espaço; a comparação justa é a coluna "≤ 30 células", que dá empate. (4) O
+perigo é medido no filho com os adversários a jogar a primeira jogada segura, não a resposta da procura. Leitura
+correta: contra minimax à profundidade 1, fugir de um gargalo não ajuda e, quando custa pouco espaço, dá o mesmo;
+contra adversários que fecham gargalos, fica por medir (a seguir: as continuações à profundidade 2).
+
 ## 14. Uma rede para os adversários (`mm_brs_opp`)
 
 Nas secções 11–13 a folha não tem mais a dar. A rede pode entrar noutro sítio: no nó dos adversários do BRS, enquanto
@@ -361,6 +372,14 @@ o `mm_brs_opp` com a `opp_mix` (`MM_OPP=results/nets/opp_mix.npz`) dá **+0,16 [
 atrás; `results/opp_mix_d1.jsonl.gz`), tal como a `opp1` (+0,17 nas mesmas sementes): não perde nada. A porta que
 decide é a tempo, onde a `opp_mix` prevê 81% contra 75%.
 
+**A tempo** (0,75 s, 100 jogos, as sementes da `opp1_t075`, `results/opp_mix_t075.jsonl.gz`): **−0,10 [−0,43;
++0,24]**, 40 jogos à frente, 50 atrás e 10 iguais; nenhum incidente, jogada mais lenta 0,86 s (parte dos jogos correu a
+bateria, sem jogadas mais lentas). Jogo a jogo contra a `opp1` nas mesmas sementes: −0,02 [−0,52; +0,45]. Prever o
+minimax a tempo muito melhor (81% contra 75%) não muda os lugares: a rede dos adversários, como jogada fixa dos que
+não ramificam, empata com a primeira jogada segura, seja qual for a qualidade da previsão. Uma explicação possível
+(não medida): no BRS só um adversário ramifica de cada vez e os outros jogam a jogada fixa durante uma ronda; com
+2–3 rondas, o que essa jogada muda nas folhas é pequeno ao lado do que o adversário que ramifica decide.
+
 ## Limitações
 
 - **Os dados vêm de partidas à profundidade 1**, um minimax mais raso do que o que joga (~2,7 rondas em 0,75 s):
@@ -374,9 +393,10 @@ decide é a tempo, onde a `opp_mix` prevê 81% contra 75%.
 2. Usar a rede para cortar as respostas que acha improváveis (o `mm_brs_table` fazia-o com a tabela, que acerta em 6%
    das viragens, e perdeu −0,57; a rede acerta em 45%), com porta a tempo.
 3. ~~Treinar a rede dos adversários em jogos a tempo e nos das outras equipas~~ (secção 16: a `opp_mix` prevê 81% a
-   tempo, contra 75% da `opp1`). A seguir, a porta a tempo do `mm_brs_opp` com a `opp_mix` (0,75 s, 100 jogos, as
-   sementes da `opp1_t075`).
-3. A folha aprendida fica por aqui: um professor mais fundo (secção 10), as continuações (11–12) e os gargalos (13)
+   tempo, contra 75% da `opp1`), e a tempo empata como a `opp1` (−0,10 [−0,43; +0,24]).
+4. Repetir os gargalos (secção 13) com as continuações à profundidade 2, onde os adversários já veem uma jogada que
+   fecha alguém (`gargalo.py` tem o `MAX_DEPTH = 1` fixo em `play_game`).
+5. A folha aprendida fica por aqui: um professor mais fundo (secção 10), as continuações (11–12) e os gargalos (13, contra minimax à profundidade 1)
    mostram que não há muito mais a tirar dela.
 
 ## Correr
@@ -410,6 +430,7 @@ decide é a tempo, onde a `opp_mix` prevê 81% contra 75%.
     python opp_data_more.py --games results/opp1_t075.jsonl.gz --every 2 --out results/opp_t075.npz
     python opp_fit.py results/opp_d1.npz results/opp_t075.npz results/opp_staff.npz --also results/opp_staff.npz results/opp_t075.npz results/opp_d1.npz --no-prev --out results/nets/opp_mix.npz
     MM_OPP=$PWD/results/nets/opp_mix.npz python run.py --label opp_mix --a agents.mm_brs_opp.play:play --depth 1 --first-seed 8200000 --keep results/opp_mix_d1.jsonl
+    MM_OPP=$PWD/results/nets/opp_mix.npz caffeinate -i python run.py --label opp_mix_t075 --a agents.mm_brs_opp.play:play --seconds 0.75 --games 100 --first-seed 8300000 --keep results/opp_mix_t075.jsonl && gzip -9 results/opp_mix_t075.jsonl
     caffeinate -is python run.py --label opp1_t075 --a agents.mm_brs_opp.play:play --seconds 0.75 --games 100 --first-seed 8300000 --keep results/opp1_t075.jsonl && gzip -9 results/opp1_t075.jsonl
 
 Os ficheiros de posições (`data_d1`, `data_rl*`, `data_dg*`, os `*_w`, `opp_d1`, `opp_staff`, `opp_t075` e os `gargalo_*_scan`) não estão no repositório: refazem-se em

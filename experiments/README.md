@@ -84,7 +84,7 @@ ler de seguida.**
 | [`2026-12-02-mm-fair-vs-mcts`](2026-12-02-mm-fair-vs-mcts) | o `mm_brs_fair` contra o agente submetido, 8 de cada, 16 riders a 1,5 s? | terminada | rank médio 9,84 contra 7,16 do submetido: −2,69 [−3,88; −1,31], atrás nos 4 jogos; com 4 `mm_brs_fast` na mesa (10 jogos, 0,75 s), `mm_brs_fair` contra `mm_brs_fast` −0,36 [−2,49; +1,80], ambos perto do MCTS |
 | [`2026-12-03-root-seeds`](2026-12-03-root-seeds) | a média de 20 MLPs treinadas com sementes diferentes, na raiz, joga melhor do que uma? | **no agente submetido** | −0,89 ± 0,72 lugares (163 pares), +114 ± 93 turnos vivos; uma rede destilada delas abaixo da raiz perdeu o ganho |
 | [`2026-12-04-future-work`](2026-12-04-future-work) | os dois planos que ficaram por fazer: dados melhores para a MLP e o AlphaZero de tabuleiro inteiro | trabalho futuro | o que medimos, o plano com portas e o custo de cada um |
-| [`2026-12-06-video`](2026-12-06-video) | os clipes do vídeo: o que cada peça do agente vê, numa partida oficial real | para o vídeo | 8 clipes (~70 s) com o guião e as legendas |
+| [`2026-12-06-video`](2026-12-06-video) | o guião do vídeo: a evolução do agente, com o que cada peça vê numa partida oficial real | para o vídeo | 8 clipes, ~70 s |
 
 ## O que está a correr
 

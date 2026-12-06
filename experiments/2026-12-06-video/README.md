@@ -1,12 +1,9 @@
 # Vídeo: do MCTS ao agente submetido (a parte do Tiago, ~70 s)
 
-Clipes de partidas oficiais reais, cada um com a peça do agente que esse passo acrescentou desenhada sobre o
-tabuleiro e, ao lado, as probabilidades de jogada dessa peça. A partida principal é a n.º 3 de 5 Dez (16 equipas,
-2.º lugar), jogada pelo agente submetido; o solver vem da n.º 5 de 30 Nov (1.º lugar), onde ficámos isolados cedo
-com 1309 células.
-
-Os clipes não estão no repositório: geram-se com os comandos do fim (cerca de 2 minutos). Cada clipe existe com
-texto (título, frase, número) e `_limpo` (só a legenda das camadas e os gráficos), para quem edita escolher. 1920×1080, 30 fps, H.264, sem som; e uma imagem de cada um (`.png`) para os slides.
+O guião da parte sobre a evolução do agente. Os clipes são de partidas oficiais reais, cada um com a peça do agente
+que esse passo acrescentou desenhada sobre o tabuleiro e, ao lado, as probabilidades de jogada dessa peça. A partida
+principal é a n.º 3 de 5 Dez (16 equipas, 2.º lugar), jogada pelo agente submetido; o solver vem da n.º 5 de 30 Nov
+(1.º lugar), onde ficámos isolados cedo com 1309 células.
 
 ## Guião
 
@@ -21,13 +18,4 @@ texto (título, frase, número) e `_limpo` (só a legenda das camadas e os gráf
 | `7_sementes` | 13 | as 20 MLPs (um ponto cada), a média e a raiz; 0,89 lugares | "Por fim, a média de 20 redes iguais, só com sementes diferentes. Onde discordam, a média decide. Ganhou 0,89 lugares: é o agente que submetemos." |
 | `8_final` | 6 | o fim da partida: 2.º lugar | (pausa) |
 
-Cerca de 150 palavras em 70 s. As frases e os números estão também em `legendas.srt`.
-
-## Como se gera
-
-```bash
-python experiments/2026-12-03-root-seeds/agent_view.py TRANSCRICOES.zip 2026-12-05/03.txt   # a vista + _numbers.npz
-python experiments/2026-12-06-video/render.py experiments/2026-12-03-root-seeds/results/view_2026-12-05_03 SAIDA
-python experiments/2026-12-06-video/render.py experiments/2026-12-03-root-seeds/results/view_2026-11-30_05 SAIDA --solver
-# e o mesmo com --clean para as versões sem texto; precisa de Pillow e do ffmpeg
-```
+Cerca de 150 palavras em 70 s.

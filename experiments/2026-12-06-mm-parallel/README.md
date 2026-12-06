@@ -22,4 +22,20 @@ Nada pesado ao lado, ligado à corrente.
 **Mesma procura.** Em 146 procuras a profundidade fixa (8 e 16 riders em 128², 6 em 24²), a mesma jogada e o mesmo
 valor que o `mm_brs_fast`; com 4 núcleos, 2,6–2,8× mais rápido.
 
-Rondas alcançadas e jogos: por correr.
+**Rondas alcançadas em 0,75 s** (as 30 posições 128² de `depth.py`, 8 riders no início; 6 dez., nada mais a correr;
+`results/depth.txt`):
+
+| núcleos (`MM_THREADS`) | `mm_brs_fast` | `mm_brs_par` | ganho | mediana | máx. |
+|---|---|---|---|---|---|
+| 4 | 2,27 | 2,83 | +0,56 | 2 → 3 | 3 → 3 |
+| 8 | 2,30 | 2,87 | +0,57 | 2 → 3 | 3 → 3 |
+| 10 | 2,27 | 2,97 | +0,70 | 2 → 3 | 3 → 3 |
+
+- O paralelo chega à 3.ª ronda em quase todas as posições, onde o sequencial fica na 2.ª em ~70%. Nunca chega à
+  4.ª: cada ronda custa um fator grande (3 jogadas nossas × 21 ramos dos adversários, menos os cortes), e 2,6–2,8×
+  só chega para fechar a ronda que estava a meio.
+- Os núcleos de eficiência quase não acrescentam: de 4 para 8 núcleos, +0,04 rondas; para 10, +0,14. Neste Mac só 4
+  núcleos são rápidos; o i7-9700 do torneio tem 8 iguais, onde o ganho deve ser maior do que o medido aqui com 8.
+- O tempo fica dentro do limite: a jogada mais lenta, 0,758 s.
+
+Jogos: por correr (5 jogos, noutro computador igual a este).

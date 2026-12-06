@@ -25,13 +25,14 @@ sys.path.insert(0, str(HERE.parents[1]))
 def game(args):
     seed, entries, depth, seconds = args
     from agents.mm_paranoid_all import search as minimax
+    from tron.engine import MOVE_LIMIT_S
     from tron.evaluate import load, play_recorded
     if depth:
         minimax.TIME_LIMIT, minimax.MAX_DEPTH = 1e9, depth
     else:
         minimax.TIME_LIMIT = seconds
     names = [entries[(i + seed) % 2] for i in range(8)]
-    seats, moves = play_recorded([load(e) for e in names], 128, 2000, seed, 1e9 if depth else 1.0, stop_sealed=True)
+    seats, moves = play_recorded([load(e) for e in names], 128, 2000, seed, 1e9 if depth else MOVE_LIMIT_S, stop_sealed=True)
     return {"seed": seed, "names": names,
             "seats": [{k: s[k] for k in ("rank", "survived", "sealed", "incidents")} for s in seats],
             "slowest": max(max(s["times"], default=0.0) for s in seats), "moves": moves}

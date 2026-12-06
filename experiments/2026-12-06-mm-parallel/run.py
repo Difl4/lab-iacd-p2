@@ -1,7 +1,7 @@
 """Paired games, one at a time: mm_brs_par (all cores) against mm_brs_fast, 4 seats each (alternating by seed) in
 the same 8-rider games on 128² at 0.75 s, `stop_sealed`, as experiments/2026-12-05-mm-learned-leaf/run.py.
 
-    MM_THREADS=8 python run.py --label par8 --games 5 --keep results/par8.jsonl
+    MM_THREADS=8 caffeinate -i python run.py --label par8_125 --seconds 1.25 --games 5 --keep results/par8_125.jsonl
 
 The parallel agent takes every core while it thinks, so games never run side by side and nothing heavy may run
 alongside. Positive difference = A ahead (in places), with a 95% interval that resamples games.

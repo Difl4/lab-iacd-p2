@@ -12,7 +12,7 @@ todos os núcleos. Aqui fica só uma ideia: as rondas alcançadas e 5 jogos.
 ```bash
 MM_THREADS=8 python experiments/2026-12-06-mm-parallel/depth.py --positions 30
 cd experiments/2026-12-06-mm-parallel
-MM_THREADS=8 python run.py --label par8 --games 5 --keep results/par8.jsonl
+MM_THREADS=8 caffeinate -i python run.py --label par8_125 --seconds 1.25 --games 5 --keep results/par8_125.jsonl
 ```
 
 Nada pesado ao lado, ligado à corrente.

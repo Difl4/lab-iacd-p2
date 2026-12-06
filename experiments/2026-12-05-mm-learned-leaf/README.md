@@ -317,9 +317,19 @@ mesmo agente com o modo `table`):
 |---|---|---|---|
 | `nash` | **0,00 [−0,23; +0,24]** | 95 / 96 | `results/sm_nash_d1.jsonl.gz` |
 | `table` | −0,18 [−0,40; +0,04] | 80 / 106 | `results/sm_table_d1.jsonl.gz` |
+| `net` | **−0,31 [−0,55; −0,07]** | 81 / 107 | `results/sm_net_d1.jsonl.gz` |
 
 O `nash` empata exatamente; o `table` tende a perder (o intervalo quase exclui 0), como o `mm_brs_table` (−0,57):
 pesar as respostas pela tabela, que só acerta em 6% das viragens, não ajuda. Nenhum incidente.
+
+**O modo `net`** pesa as 3 jogadas de cada adversário pelas probabilidades da rede da secção 14 (softmax sobre as
+jogadas livres), e os adversários que não ramificam jogam a jogada mais provável segundo a rede, como no `mm_brs_opp`
+(`play_net`; `tests/test_mm_brs_sm.py` confirma que as probabilidades são o softmax da rede do `mm_brs_opp`). Com
+um modelo melhor do que a tabela, perde mais: **−0,31**, e o intervalo exclui 0. Porquê não foi medido. A
+explicação mais provável: com a média, uma resposta perigosa mas rara (o adversário vira para a célula onde vamos
+entrar) pesa só a probabilidade que a rede lhe dá, ~5%, em vez de decidir a linha como no paranoico. Quanto mais
+confiante o modelo, menos nos protege desses choques. Pesar as respostas pela probabilidade fica por aqui: o modelo
+dos adversários só não perdeu quando escolhe uma jogada (secção 14) e o pior caso continua a ser procurado.
 
 ## Limitações
 
@@ -330,8 +340,7 @@ pesar as respostas pela tabela, que só acerta em 6% das viragens, não ajuda. N
 
 ## A seguir
 
-1. ~~Medir o `mm_brs_sm`~~ (secção 15: `nash` empata, `table` −0,18). A seguir, um modo `net` que pesa as respostas
-   dos adversários pelas probabilidades da rede, em vez da tabela.
+1. ~~Medir o `mm_brs_sm` e um modo `net`~~ (secção 15: `nash` empata, `table` −0,18, `net` −0,31).
 2. Usar a rede para cortar as respostas que acha improváveis (o `mm_brs_table` fazia-o com a tabela, que acerta em 6%
    das viragens, e perdeu −0,57; a rede acerta em 45%), com porta a tempo.
 3. Treinar a rede dos adversários em jogos a tempo e nos jogos das outras equipas (`data/games/`), que são os
@@ -365,6 +374,7 @@ pesar as respostas pela tabela, que só acerta em 6% das viragens, não ajuda. N
     python run.py --label opp1 --a agents.mm_brs_opp.play:play --depth 1 --first-seed 8200000 --keep results/opp1_d1.jsonl
     python run.py --label sm_nash --a agents.mm_brs_sm.play:play --depth 1 --first-seed 8200000 --keep results/sm_nash_d1.jsonl
     python run.py --label sm_table --a agents.mm_brs_sm.play:play_table --depth 1 --first-seed 8200000 --keep results/sm_table_d1.jsonl
+    python run.py --label sm_net --a agents.mm_brs_sm.play:play_net --depth 1 --first-seed 8200000 --keep results/sm_net_d1.jsonl
     caffeinate -is python run.py --label opp1_t075 --a agents.mm_brs_opp.play:play --seconds 0.75 --games 100 --first-seed 8300000 --keep results/opp1_t075.jsonl && gzip -9 results/opp1_t075.jsonl
 
 Os ficheiros de posições (`data_d1`, `data_rl*`, `data_dg*`, os `*_w`, `opp_d1` e os `gargalo_*_scan`) não estão no repositório: refazem-se em

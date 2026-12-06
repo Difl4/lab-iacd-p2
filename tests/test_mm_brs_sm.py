@@ -70,10 +70,28 @@ class SimultaneousSearch(unittest.TestCase):
 
     def test_both_modes_play_a_legal_move(self):
         with mock.patch.object(fast.base, "deadline", np.inf):
-            for mode in ("nash", "table"):
+            for mode in ("nash", "table", "net"):
                 for state in self.cases():
                     move, _ = sm.search(self.full(state), 2, mode)
                     self.assertIn(move, (0, 1, 2))
+
+    def test_net_probabilities_are_mm_brs_opp_softmax_over_free_moves(self):
+        from agents.mm_brs_opp import search as opp
+        from tron.encoding import DC, DR, TURN
+        win = np.zeros((3, 15, 15), np.uint8)
+        for board, heads, heading, alive in (s[:4] for s in self.cases()):
+            heads, heading, alive = heads.astype(np.int32), heading.astype(np.int8), alive.copy()
+            for i in range(len(alive)):
+                n = board.shape[0]
+                free = np.array([board[(heads[i, 0] + DR[(heading[i] + TURN[m]) % 4]) % n,
+                                       (heads[i, 1] + DC[(heading[i] + TURN[m]) % 4]) % n] == 0 for m in range(3)])
+                p = sm._net_probs(board, heads, heading, alive, i, sm.OPP, win)
+                self.assertTrue((p[~free] == 0).all())
+                if free.sum() >= 2:
+                    z = opp.predict_logits(board, heads, heading, alive, i, opp.WEIGHTS, win)[free]
+                    np.testing.assert_allclose(p[free], np.exp(z - z.max()) / np.exp(z - z.max()).sum(), atol=1e-9)
+                else:
+                    self.assertEqual(p.sum(), free.sum())
 
     def test_out_of_time_raises(self):
         with mock.patch.object(fast.base, "deadline", 0.0):

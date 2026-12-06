@@ -20,7 +20,8 @@ Porquê (secções 10–13): um professor a 3 rondas quase nunca muda a escolha 
 hesita, jogar cada jogada até ao fim mostra que o resultado é caos (uma jogada de um rider a ~104 casas muda o nosso
 lugar quase tanto como a nossa); e onde o território parece errar por um gargalo, afinal acerta. A rede rende mais
 noutro sítio: a **prever os adversários** dentro da procura (secção 14) acerta em 45% das viragens (3% em frente) e
-empata à profundidade 1 (+0,07 [−0,11; +0,24], 400 jogos); a porta a tempo está a correr.
+empata à profundidade 1 (+0,07 [−0,11; +0,24], 400 jogos) e também a tempo (0,75 s: −0,08 [−0,42; +0,26], 100
+jogos): não perde nada, mas ainda não ganha.
 
 O agente é o [`agents/mm_brs_value`](../../agents/mm_brs_value): a procura do `mm_brs_fast`, só com a folha trocada
 pela `learned_value` de `agents/mcts/value.py` (território calibrado + correção de uma MLP 12-256-128-1 sobre os 12
@@ -71,8 +72,10 @@ entra). Negativo = a folha aprendida atrás, em lugares, com intervalo de 95% qu
 | rede dos adversários (`mm_brs_opp`) | 1 | 200 | +0,17 [−0,09; +0,42] | 98 / 83 |
 | rede dos adversários, outras 200 sementes | 1 | 200 | −0,04 [−0,28; +0,21] | 96 / 88 |
 | rede dos adversários + `rl1` na folha | 1 | 200 | −0,50 [−0,72; −0,27] | 67 / 122 |
+| **rede dos adversários, a tempo (0,75 s)** | ~2–3 | 100 | **−0,08 [−0,42; +0,26]** | 45 / 43 |
 
-As versões à profundidade 1, menos a fase 0, jogam as mesmas sementes (8 200 000–8 200 199).
+As versões à profundidade 1, menos a fase 0, jogam as mesmas sementes (8 200 000–8 200 199); a porta a tempo joga as
+sementes 8 300 000–8 300 099.
 
 ## 4. Porque prevê melhor e joga pior
 
@@ -296,7 +299,11 @@ Sem a jogada anterior como entrada dá o mesmo (93,8%): a janela já a mostra (o
 sementes novas, **+0,07 [−0,11; +0,24] nas 400 juntas** (194 à frente, 171 atrás): empata, sem perder nada. Com a
 `rl1` na folha também, −0,50: a folha aprendida continua a estragar. À profundidade 1 a jogada prevista só conta na
 primeira ronda; a procura a tempo vai a 2–3 rondas, onde conta mais vezes. Por isso a porta a tempo (0,75 s, 100 jogos,
-`results/opp1_t075.jsonl`) é a que decide.
+`results/opp1_t075.jsonl.gz`) é a que decide: **−0,08 [−0,42; +0,26]**, 45 jogos à frente, 43 atrás e 12 iguais;
+nenhum incidente, jogada mais lenta 0,84 s. Empata também a tempo. Porquê não foi medido: ou o custo da rede (uma MLP
+por adversário em cada nó dos adversários) come a profundidade que a previsão ganha, ou uma só jogada fixa por
+adversário ainda não muda as escolhas que contam. Não perde: é uma base para
+usar a rede de outra maneira (as probabilidades em vez da jogada mais provável, a secção "A seguir").
 
 ## Limitações
 
@@ -307,10 +314,13 @@ primeira ronda; a procura a tempo vai a 2–3 rondas, onde conta mais vezes. Por
 
 ## A seguir
 
-1. **A porta a tempo do `mm_brs_opp`** (0,75 s, 100 jogos contra o `mm_brs_fast`, `results/opp1_t075.jsonl`): a
-   procura a tempo vai a 2–3 rondas, onde a jogada prevista dos adversários conta mais vezes do que à profundidade 1.
-2. Se ganhar: treinar a rede dos adversários em jogos a tempo e nos jogos das outras equipas (`data/games/`), que são
-   os adversários do torneio, e pô-lo entre os MCTS submetidos.
+1. Medir o [`agents/mm_brs_sm`](../../agents/mm_brs_sm) tal como está (modos `nash` e `table`) contra o
+   `mm_brs_fast`, à profundidade 1, 200 jogos: nunca foi medido. Se empatar ou ganhar, um modo `net` que pesa as
+   respostas dos adversários pelas probabilidades da rede, em vez da tabela.
+2. Usar a rede para cortar as respostas que acha improváveis (o `mm_brs_table` fazia-o com a tabela, que acerta em 6%
+   das viragens, e perdeu −0,57; a rede acerta em 45%), com porta a tempo.
+3. Treinar a rede dos adversários em jogos a tempo e nos jogos das outras equipas (`data/games/`), que são os
+   adversários do torneio.
 3. A folha aprendida fica por aqui: um professor mais fundo (secção 10), as continuações (11–12) e os gargalos (13)
    mostram que não há muito mais a tirar dela.
 
@@ -338,7 +348,7 @@ primeira ronda; a procura a tempo vai a 2–3 rondas, onde conta mais vezes. Por
     python opp_data.py results/games_d1.jsonl.gz --out results/opp_d1.npz
     python opp_fit.py results/opp_d1.npz --out results/nets/opp1.npz       # (sem a jogada anterior: agents/mm_brs_opp/weights/opp1.npz)
     python run.py --label opp1 --a agents.mm_brs_opp.play:play --depth 1 --first-seed 8200000 --keep results/opp1_d1.jsonl
-    caffeinate -is python run.py --label opp1_t075 --a agents.mm_brs_opp.play:play --seconds 0.75 --games 100 --first-seed 8300000 --keep results/opp1_t075.jsonl
+    caffeinate -is python run.py --label opp1_t075 --a agents.mm_brs_opp.play:play --seconds 0.75 --games 100 --first-seed 8300000 --keep results/opp1_t075.jsonl && gzip -9 results/opp1_t075.jsonl
 
 Os ficheiros de posições (`data_d1`, `data_rl*`, `data_dg*`, os `*_w`, `opp_d1` e os `gargalo_*_scan`) não estão no repositório: refazem-se em
 minutos a partir das partidas com `dataset.py` e `add_windows.py`. Os pares do professor e as etiquetas do RootStrap,

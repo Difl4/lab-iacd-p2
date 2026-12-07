@@ -1,0 +1,2 @@
+{"data": "results/data_d1.npz", "value": "results/nets/v1_scratch.npz", "depth": 2, "games": 300, "rows": 61196, "searched": 48984, "seconds": 1361, "search_vs_final_error": 0.08651}
+{"data": "results/data_d1.npz", "value": "results/nets/rs1.npz", "depth": 2, "games": 300, "rows": 61196, "searched": 48984, "seconds": 1363, "search_vs_final_error": 0.0886}

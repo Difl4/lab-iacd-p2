@@ -1,0 +1,1 @@
+{"label": "par8_125", "a": "agents.mm_brs_par.play:play", "b": "agents.mm_brs_fast.play:play", "threads": "8", "depth": null, "seconds": 1.25, "games": 5, "first_seed": 8300000, "rank_a": 5.0, "rank_b": 4.0, "difference": -1.0, "ci": [-2.6, 0.6], "ahead": 2, "behind": 3, "incidents": 0, "slowest": 1.31}

@@ -1,0 +1,8 @@
+== 4 núcleos, 1,25 s
+agent          mean depth  median  min  max   max s
+mm_brs_fast          2.70     3.0    2    3   1.250
+mm_brs_par           2.93     3.0    2    3   1.255
+== 8 núcleos, 1,25 s
+agent          mean depth  median  min  max   max s
+mm_brs_fast          2.43     2.0    2    3   1.265
+mm_brs_par           3.00     3.0    3    3   1.259

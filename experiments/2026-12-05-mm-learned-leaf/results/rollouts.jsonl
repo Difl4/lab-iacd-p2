@@ -1,0 +1,1 @@
+{"rollouts": "results/rollouts_dg2.npz", "net": "results/nets/dg2.npz", "positions": 2000, "outcomes_differ": 1083, "random": {"picks_best": 0.4347, "places_lost": 1.3809}, "territory_2": {"picks_best": 0.4561, "places_lost": 1.3259}, "territory_1": {"picks_best": 0.4534, "places_lost": 1.3102}, "net_1": {"picks_best": 0.458, "places_lost": 1.3029}}

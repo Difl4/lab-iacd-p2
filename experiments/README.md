@@ -86,7 +86,7 @@ ler de seguida.**
 | [`2026-12-04-future-work`](2026-12-04-future-work) | os dois planos que ficaram por fazer: dados melhores para a MLP e o AlphaZero de tabuleiro inteiro | trabalho futuro | o que medimos, o plano com portas e o custo de cada um |
 | [`2026-12-06-video`](2026-12-06-video) | o guião do vídeo: a evolução do agente, com o que cada peça vê numa partida oficial real | para o vídeo | 8 clipes, ~70 s |
 
-## O que está a correr
+## Os últimos testes
 
 O plano de dados reduzido (`2026-12-04-future-work`, plano 1) acabou sem entrar no agente. Duas receitas de 20
 sementes novas, treinadas com os rótulos da procura submetida à profundidade do torneio, ficaram atrás das 20 sementes
@@ -99,9 +99,13 @@ atuais no campo realista (lugar da variante menos o das atuais, 95%; positivo = 
 
 As duas eram melhores do que as atuais nas posições de referência fora do jogo; no campo não.
 
-A correr agora: as 20 sementes também abaixo da raiz (cada nó da árvore toma as probabilidades de uma das 20, em
-vez de sempre da mesma), contra o agente submetido, nas mesmas sementes de partida. Entra só se o intervalo excluir o
-zero a seu favor.
+As 20 sementes também abaixo da raiz não entraram. Cada nó juntava as probabilidades de mais uma das 20 em cada
+uma das primeiras 8 visitas, com 0,83 das iterações (o que essas redes custam ao relógio do torneio). Contra o agente
+submetido, nas mesmas sementes de partida: +0,38 ± 0,80 lugares em 139 pares, sem diferença medida. Abaixo da raiz as
+sementes quase não discordam: em 37 229 posições das partidas de 5 Dez, a jogada preferida de uma só rede já coincide
+com a da média das 20 em 92,5% dos casos (96,6% com a média de 8).
+
+Nada a correr agora: o agente submetido fica como está.
 
 ## Perguntas em aberto (onde dá jeito ajuda)
 

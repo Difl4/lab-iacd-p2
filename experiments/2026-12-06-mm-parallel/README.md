@@ -51,4 +51,22 @@ omissão; `depth.py --seconds 1.25`, `results/depth_125.txt`):
 - O sequencial dá 2,70 e 2,43 em duas corridas iguais (4 e 8 núcleos só mudam o paralelo): perto da fronteira entre
   a 2.ª e a 3.ª ronda, a medida varia ±0,3 com o estado da máquina.
 
-Jogos: por correr (5 jogos, noutro computador igual a este).
+**Jogos** (noutro computador igual a este, 8 núcleos; `par` e `fast` com 4 lugares cada nos mesmos jogos de 8
+riders, um jogo de cada vez; rank: 1 é o melhor):
+
+| tempo por jogada | jogos | `mm_brs_par` | `mm_brs_fast` | diferença | IC 95% | à frente / atrás | jogada mais lenta |
+|---|---|---|---|---|---|---|---|
+| 0,75 s | 4 | 5,63 | 3,38 | −2,25 | — | 0 / 4 | 0,767 s |
+| 1,25 s | 5 | 5,0 | 4,0 | −1,0 | [−2,6; 0,6] | 2 / 3 | 1,31 s |
+
+- A 0,75 s (`results/par8.jsonl`, seeds 8300000–8300003) o paralelo perde os 4 jogos, sempre por 2–2,5 lugares
+  (5,75/3,25, 5,75/3,25, 5,50/3,50, 5,50/3,50), e sobrevive menos: 1219 turnos em média, contra 1584. Faltou o 5.º
+  jogo.
+- A 1,25 s (`results/runs.jsonl`, `par8_125`) também fica atrás, mas o intervalo ainda inclui o 0. Os jogos
+  (`par8_125.jsonl`) não vieram para o repositório, só a linha do resumo.
+- Nenhum incidente nas duas corridas.
+- São poucos jogos para uma porta, mas apontam todos para o mesmo lado: ir uma ronda mais fundo (2 → 3) não ajuda e
+  parece prejudicar. Como a procura a profundidade fixa é a mesma do `mm_brs_fast`, a perda vem da ronda a mais e
+  não de um erro do paralelo. Hipótese por testar: na 3.ª ronda os adversários respondem com a melhor jogada sobre
+  todos os ramos, a avaliação fica mais paranoica e o agente mais passivo; os lugares do paralelo que morrem cedo
+  (~600 turnos) são os primeiros a ver.

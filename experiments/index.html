@@ -338,7 +338,7 @@ nav.side input[type=checkbox] { width:auto; margin:0 6px 0 2px; padding:0; verti
 </tr>
 </tbody>
 </table>
-<h2 id="index-o-que-está-a-correr">O que está a correr</h2>
+<h2 id="index-os-últimos-testes">Os últimos testes</h2>
 <p>O plano de dados reduzido (<code>2026-12-04-future-work</code>, plano 1) acabou sem entrar no agente. Duas receitas de 20 sementes novas, treinadas com os rótulos da procura submetida à profundidade do torneio, ficaram atrás das 20 sementes atuais no campo realista (lugar da variante menos o das atuais, 95%; positivo = pior):</p>
 <table>
 <thead>
@@ -362,7 +362,8 @@ nav.side input[type=checkbox] { width:auto; margin:0 6px 0 2px; padding:0; verti
 </tbody>
 </table>
 <p>As duas eram melhores do que as atuais nas posições de referência fora do jogo; no campo não.</p>
-<p>A correr agora: as 20 sementes também abaixo da raiz (cada nó da árvore toma as probabilidades de uma das 20, em vez de sempre da mesma), contra o agente submetido, nas mesmas sementes de partida. Entra só se o intervalo excluir o zero a seu favor.</p>
+<p>As 20 sementes também abaixo da raiz não entraram. Cada nó juntava as probabilidades de mais uma das 20 em cada uma das primeiras 8 visitas, com 0,83 das iterações (o que essas redes custam ao relógio do torneio). Contra o agente submetido, nas mesmas sementes de partida: +0,38 ± 0,80 lugares em 139 pares, sem diferença medida. Abaixo da raiz as sementes quase não discordam: em 37 229 posições das partidas de 5 Dez, a jogada preferida de uma só rede já coincide com a da média das 20 em 92,5% dos casos (96,6% com a média de 8).</p>
+<p>Nada a correr agora: o agente submetido fica como está.</p>
 <h2 id="index-perguntas-em-aberto-onde-dá-jeito-ajuda">Perguntas em aberto (onde dá jeito ajuda)</h2>
 <ul>
 <li><strong>Auto-fechos:</strong> 4,5 por partida a rede fecha-se numa bolsa ao lado de uma zona maior mas disputada. Quais são erros? Precisa do teste de fuga com adversários (<code>2026-11-08-mistake-finder</code>).</li>
@@ -4696,7 +4697,7 @@ touch experiments/2026-12-02-mm-fair-vs-mcts/results/STOP    # não começa mais
 <td><code>3_solver</code></td>
 <td>7</td>
 <td>outra partida: isolados, a região que o solver enche</td>
-<td>"Quando ficamos isolados, um solver enche a região até ao fim."</td>
+<td>"Como o Duarte mostrou, quando ficamos isolados o solver enche a região até ao fim."</td>
 </tr>
 <tr>
 <td><code>4_net1</code></td>
@@ -4714,7 +4715,7 @@ touch experiments/2026-12-02-mm-fair-vs-mcts/results/STOP    # não começa mais
 <td><code>6_mlp</code></td>
 <td>13</td>
 <td>janela, blocos 4×4, 8 cabeças; as probabilidades da MLP</td>
-<td>"Uma segunda rede vê o tabuleiro inteiro: perto em detalhe, longe em blocos. Guia toda a procura: na raiz, misturada com a net1, e em cada nó da árvore."</td>
+<td>"Uma segunda rede vê o tabuleiro inteiro: perto em detalhe, longe em blocos. Guia a procura: na raiz, misturada com a net1, e sozinha em todos os outros nós da árvore."</td>
 </tr>
 <tr>
 <td><code>7_sementes</code></td>

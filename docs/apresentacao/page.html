@@ -70,8 +70,13 @@ nav#rail .gap{height:6px}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;margin-top:8px}
 svg text{fill:var(--ink)}
 .fig{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
-.qa summary{cursor:pointer;font-weight:600;margin:8px 0}
-.qa p{margin:4px 0 10px 18px;color:var(--muted)}
+.guide{margin-top:16px;border-left:4px solid var(--who);background:color-mix(in srgb,var(--who) 6%,var(--card));border-radius:0 10px 10px 0;padding:10px 16px;font-size:16px;line-height:1.45}
+.guide p{margin:6px 0}
+.tbl{border-collapse:collapse;font-size:15px;width:100%}
+.tbl th,.tbl td{padding:4px 8px;border-bottom:1px solid var(--line);text-align:left;font-variant-numeric:tabular-nums}
+.tbl th{color:var(--muted);font-weight:600}
+.tbl td.r,.tbl th.r{text-align:right}
+.tbl tr.us td{font-weight:700;color:var(--who)}
 .inline-cv{border:1px solid var(--line);border-radius:6px;image-rendering:pixelated;background:var(--free)}
 @media (max-width:900px){section{padding:40px 16px}.grid,.grid.even{grid-template-columns:1fr}nav#rail{display:none}h1{font-size:38px}h2{font-size:30px}}
 </style>
@@ -87,7 +92,7 @@ svg text{fill:var(--ink)}
       <h1>Um agente de Tron multijogador</h1>
       <p class="sub">MCTS sobre as nossas jogadas, priors aprendidos e um modelo das outras equipas.</p>
       <p><b>the-gummy-bears</b> · Duarte Gomes · Manuel Mota · Tiago Frada de Sousa · Maria Beatriz Oliveira</p>
-      <p class="note">Tudo o que se vê a mexer nesta página são partidas reais do torneio. Ao lado está a partida 03 de 5 de dezembro, com 16 equipas, em que acabámos em 2.º lugar. A nossa mota é a <b style="color:var(--us)">vermelha</b>.<br>Desçam com a roda do rato, ou com ↓ / PageDown.</p>
+      <p class="note">Tudo o que se vê a mexer nesta página são partidas reais do torneio. Ao lado está a partida 03 de 5 de dezembro, com 16 equipas, em que acabámos em 2.º lugar. A nossa mota é a <b style="color:var(--us)">vermelha</b>.</p>
     </div>
     <div id="v-hero"></div>
   </div>
@@ -105,12 +110,13 @@ svg text{fill:var(--ink)}
     # position: (linha, coluna, direção)
     # opponent_heads: [(linha, coluna, direção)]
     return "forward"  # ou "left" / "right"</pre>
+      <div class="guide"><p>Cada mota deixa um rasto permanente. Quem entra num rasto, seu ou de outro, morre. O tabuleiro é um toro, por isso não há paredes: só rastos.</p>
+<p>As jogadas são simultâneas e relativas à direção. Com 16 motas há 3<sup>16</sup> combinações por turno.</p>
+<p>Ganha quem sobrevive mais tempo, e a nota é o <b>lugar médio</b>: não interessa matar, interessa durar. Exceder o tempo, dar erro ou devolver uma jogada inválida conta como <i>frente</i>.</p></div>
     </div>
     <div>
       <div class="fig"><canvas id="c-rules" width="560" height="300" style="width:100%;max-width:600px"></canvas>
         <p class="note">Os três movimentos são relativos à direção da mota. Neste caso a mota vermelha sai pela direita e entra pela esquerda (toro).</p></div>
-      <h3>O que a cadeira avalia</h3>
-      <div class="fig"><svg id="g-grade" viewBox="0 0 560 120" width="100%"></svg></div>
     </div>
   </div>
 </div></section>
@@ -126,6 +132,14 @@ svg text{fill:var(--ink)}
         <span class="stat"><span class="big">158–269×</span><small>Numba contra NumPy</small></span>
         <span class="stat"><span class="big">698</span><small>testes</small></span>
       </div>
+      <table class="tbl" style="margin-top:14px"><tr><th>no código</th><th>valores</th></tr>
+        <tr><td>direção</td><td>0 N · 1 E · 2 S · 3 W</td></tr>
+        <tr><td>jogada</td><td>0 frente · 1 esquerda · 2 direita</td></tr>
+        <tr><td>tabuleiro (<code>uint8</code>)</td><td>0 livre · 1 rasto</td></tr>
+        <tr><td>outros arrays</td><td>cabeças, direções, vivos, quem sou</td></tr></table>
+      <div class="guide"><p>O <code>engine.py</code> segue o enunciado à letra e é a referência de tudo o resto.</p>
+<p>Para procurar depressa, o estado passou a cinco arrays de inteiros. Avançar uma mota é somar a direção à cabeça, módulo 128.</p>
+<p>Cada função existe duas vezes: legível em NumPy e compilada em Numba. Os testes correm as duas e o motor, jogada a jogada, por isso otimizar nunca mudou as regras.</p></div>
     </div>
     <div>
       <div class="fig">
@@ -144,7 +158,9 @@ svg text{fill:var(--ink)}
   <div class="grid">
     <div>
       <ul class="pts"><li><b>flood fill</b>: espaço alcançável</li><li><b>Voronoi</b>: quem chega primeiro</li><li>território = valor das folhas</li><li><b>janela 15×15</b> rodada: o que a rede vê</li></ul>
-      
+      <div class="guide"><p><b>Espaço alcançável</b>: uma BFS a partir da nossa cabeça conta as células a que ainda podemos chegar. No início é quase o tabuleiro inteiro e não distingue jogadas.</p>
+<p><b>Território</b>: uma BFS a partir de todas as cabeças ao mesmo tempo dá cada célula a quem lá chega primeiro. Quem tem mais território costuma viver mais. É o valor das folhas da nossa procura.</p>
+<p><b>Janela 15×15</b>: o que a rede vê, rodada para a nossa frente ficar sempre para cima. Frente, esquerda e direita são sempre as mesmas saídas.</p></div>
     </div>
     <div id="v-spatial"></div>
   </div>
@@ -157,8 +173,15 @@ svg text{fill:var(--ink)}
   <div class="grid">
     <div>
       <ul class="pts"><li><code>forward</code> · <code>safe_random</code></li><li><code>greedy_space</code>: + espaço</li><li><code>voronoi_greedy</code>: + território</li><li><b>partidas emparelhadas</b>: mesma semente, só um lugar muda</li><li>lugar médio, <b>IC 95%</b></li><li>ruído: r = +0,09 · ~160 pares para 0,9 lugares</li></ul>
-
-      
+      <table class="tbl" style="margin-top:14px">
+        <tr><th>torneio interno (64 partidas, 17 motas, 1 s)</th><th class="r">lugar médio</th></tr>
+        <tr class="us"><td>MCTS com rede (as três redes)</td><td class="r">6,05–6,30</td></tr>
+        <tr><td>MCTS sem rede</td><td class="r">6,92</td></tr>
+        <tr><td>minimax paranoico (o melhor minimax)</td><td class="r">8,77</td></tr>
+        <tr><td>alfa-beta</td><td class="r">13,68</td></tr>
+        <tr><td><code>greedy_space</code> (baseline do enunciado)</td><td class="r">14,20</td></tr></table>
+      <div class="guide"><p>Os baselines vão do mais simples ao mais forte: seguir em frente, jogar ao acaso sem bater, maximizar o espaço (<code>greedy_space</code>, o baseline do enunciado) e maximizar o território (<code>voronoi_greedy</code>).</p>
+<p>Uma partida tem muito ruído: a mesma semente jogada duas vezes quase não se correlaciona. Por isso cada variante joga contra a referência em <b>partidas emparelhadas</b> (mesma semente, mesmos adversários, só um lugar muda) e só entra se o IC 95% da diferença excluir o zero.</p></div>
     </div>
     <div id="v-base"></div>
   </div>
@@ -172,6 +195,14 @@ svg text{fill:var(--ink)}
     <div>
       <ul class="pts"><li>isolados → encher a região</li><li><b>limite das cores</b>: 2·min(pretas, brancas)+1</li><li><b>árvore de salas</b>: cortes sem volta</li><li>solver: guarda mais células, 2 jogadas à frente</li><li>enchemos 0,985 da região</li></ul>
       <div id="fill-stats" style="margin-top:14px"></div>
+      <table class="tbl" style="margin-top:14px">
+        <tr><th>contra 3 <code>greedy_space</code>, 64×64, 96 partidas</th><th class="r">lugar médio [IC 95%]</th></tr>
+        <tr class="us"><td>com o solver</td><td class="r">1,79 [1,64; 1,94]</td></tr>
+        <tr><td>sem o solver</td><td class="r">2,11 [1,94; 2,28]</td></tr></table>
+      <div class="guide"><p>Entre os turnos 250 e 500 quase todas as motas acabam fechadas numa região. A partir daí ninguém nos tira espaço: ganha quem a enche melhor. É um problema de caminho mais longo, por isso usamos limites.</p>
+<p><b>Cores</b>: num tabuleiro de xadrez cada passo muda de cor, logo não se usam mais do que 2·min(pretas, brancas)+1 células.</p>
+<p><b>Salas</b>: as células de corte separam a região em salas. Entrar num corredor sem volta perde as outras.</p>
+<p>O solver joga o que guarda mais células, duas jogadas à frente, e enchemos 0,985 da região.</p></div>
     </div>
     <div id="v-end"></div>
   </div>
@@ -284,8 +315,6 @@ svg text{fill:var(--ink)}
       <ul class="pts"><li>folhas aprendidas e CNN: acertam mais, <b>não jogam melhor</b></li><li>cópias nossas como adversários: enganam (6,96 vs 8,81)</li><li>→ <b>campo realista</b>: as 15 equipas imitadas das transcrições</li></ul>
       <h3>O problema que ficou: perdemos território</h3>
             <div class="fig" style="margin-top:12px"><svg id="g-drain" viewBox="0 0 560 175" width="100%"></svg></div>
-      <h3>Preparar a defesa</h3>
-      <div class="qa" id="qa"></div>
     </div>
   </div>
 </div></section>
@@ -520,7 +549,7 @@ function probsTable(rows, played) {
     `<tr><td>${name}</td>${p.map((v, m) => `<td class="${m === played ? "pick" : ""}"><span class="pbar" style="width:${Math.round(v * 50)}px;background:${c}"></span> ${pt(v)}</td>`).join("")}</tr>`).join("") + "</table>";
 }
 
-/* §1 rules animation and grading */
+/* §1 rules animation */
 function rulesAnim() {
   const cv = $("#c-rules"), ctx = cv.getContext("2d"), N = 14, S = 20, ox = 150, oy = 10;
   const plan = [0, 0, 0, 0, 0, 1, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 2, 0, 0];
@@ -556,16 +585,6 @@ function rulesAnim() {
   setInterval(() => { if (f >= path.length && hold++ < 8) return; if (f >= path.length) { f = 1; hold = 0; } else f++; draw(); }, 150);
   redrawers.push(draw); draw();
 }
-function grading() {
-  const s = $("#g-grade"), parts = [["Implementação", 15, "--duarte"], ["Método de IA + experiências", 40, "--tiago"], ["Documentação / apresentação", 20, "--beatriz"], ["Torneio", 25, "--manuel"]];
-  let x = 0;
-  parts.forEach(([name, v, c], i) => { const w = v / 100 * 560;
-    el("rect", {x, y: 10, width: w - 3, height: 44, rx: 6, fill: css(c)}, s);
-    el("text", {x: x + 8, y: 40, "font-size": 20, "font-weight": 800, style: "fill:#fff"}, s, v);
-    el("text", {x: x + 4, y: 76 + (i % 2) * 22, "font-size": 14}, s, name);
-    x += w; });
-}
-
 /* §2 the encoding */
 function encoding(g) {
   const cv = $("#c-enc"), ctx = cv.getContext("2d"); let t = 120, timer = null;
@@ -835,16 +854,6 @@ function drainChart(games) {
   [0, 300, 600, 900, 1200].forEach(t => el("text", {x: X(t), y: 163, "font-size": 10, "text-anchor": "middle", style: `fill:${css("--muted")}`}, s, t));
   el("text", {x: 540, y: 175, "font-size": 11, "text-anchor": "end", style: `fill:${css("--muted")}`}, s, "turno · ● ficámos isolados");
 }
-function qa() {
-  const items = [
-    ["Porquê MCTS e não minimax?", "Com 16 jogadores simultâneos o minimax só vê 2–3 rondas, e só porque o BRS deixa responder um adversário de cada vez. O MCTS amostra os adversários com o modelo do que eles fazem e chega a profundidade ~12. No teste com 12 MCTS e 4 minimax (10 partidas), o MCTS ganhou as 10, e o mm_brs (8,70) e o mm_maxn (9,40) não se separaram dele (7,61)."],
-    ["Como sabem que uma melhoria não é sorte?", "Partidas emparelhadas (mesma semente, mesmos lugares), IC 95% e uma regra de decisão escrita antes dos resultados. Há muito ruído (r = +0,09 entre repetições), por isso precisámos de ~160 pares para ver 0,9 lugares."],
-    ["Porque não um AlphaZero completo?", "Tentámos: um AlphaZero de tabuleiro inteiro só com self-play empatou com o MCTS em 32² e ficou 0,71 lugares atrás em 64². Em 128² com 16 jogadores não havia computação para o treinar."],
-    ["O campo realista não favorece o vosso agente?", "É mais fácil do que o torneio por ~1 lugar (5,79 contra 6,8–7,0), mas ordena as variantes de forma estável. Foi calibrado com transcrições até 1 dez., e as equipas mudam de agente."],
-    ["Porque é que medidas fora do jogo não previram as partidas?", "Medem acerto em posições isoladas. O jogo premeia o que acontece depois, nas regiões e no fecho, e prever melhor o lugar não é o mesmo que escolher melhor entre jogadas quase iguais."],
-    ["Qual a maior limitação?", "Perdemos território entre os turnos 200 e 500. Chegamos ao turno 200 com o maior território de todas as equipas e guardamos só 0,56 dele até ficarmos isolados, contra 0,93 da equipa mais forte. Três correções testadas não resultaram."]];
-  $("#qa").innerHTML = items.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join("");
-}
 
 /* the viewers, section by section */
 function teamLegend(g) {
@@ -856,7 +865,7 @@ function start() {
   const sealB = bom.d.sealed_at, lastB = bom.d.rows.length - 1, openB = sealB ?? lastB;
   viewer($("#v-hero"), bom, {all: true, autoplay: true, per: 4, speed: 45});
   $("#v-hero").insertAdjacentHTML("beforeend", teamLegend(bom));
-  rulesAnim(); grading(); encoding(bom); alphabeta(); brsDiagram(); mctsAnim(); straightTable(); engCharts(); forest(); tournament(); qa();
+  rulesAnim(); encoding(bom); alphabeta(); brsDiagram(); mctsAnim(); straightTable(); engCharts(); forest(); tournament();
 
   // §3 spatial analysis, computed here from the replayed board
   let wave = null, sp = null;

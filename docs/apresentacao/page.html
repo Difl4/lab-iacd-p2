@@ -1,0 +1,1000 @@
+<!doctype html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tron · the-gummy-bears</title>
+<style>
+:root{
+  --bg:#f7f5f0; --card:#ffffff; --ink:#1b2030; --muted:#5d6475; --line:#d9d5cc; --free:#f2efe8; --trail:#c9c4b8;
+  --us:#e0362c; --them:#6b4fc4; --good:#1f8a4c; --bad:#c62f2f;
+  --duarte:#2f6fd6; --manuel:#c26a00; --tiago:#0f8a8a; --beatriz:#c43f8e;
+  --who:var(--ink);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){--bg:#14161c;--card:#1c1f27;--ink:#e9e6df;--muted:#a3a8b5;--line:#343846;--free:#20232c;--trail:#4a4e5c}
+}
+:root[data-theme="dark"]{--bg:#14161c;--card:#1c1f27;--ink:#e9e6df;--muted:#a3a8b5;--line:#343846;--free:#20232c;--trail:#4a4e5c}
+*{box-sizing:border-box}
+html{scroll-snap-type:y proximity;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+code,.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:.88em}
+code{background:color-mix(in srgb,var(--ink) 8%,transparent);padding:1px 5px;border-radius:4px}
+section{min-height:100vh;padding:40px 48px 40px 100px;scroll-snap-align:start;border-bottom:1px solid var(--line);position:relative}
+section.hero{display:flex;flex-direction:column;justify-content:center}
+.wrap{max-width:1700px;margin:0 auto;width:100%}
+h1{font-size:54px;line-height:1.05;margin:0 0 10px;letter-spacing:-.02em}
+h2{font-size:34px;line-height:1.1;margin:0 0 6px;letter-spacing:-.01em}
+h3{font-size:21px;margin:22px 0 6px}
+.kicker{display:flex;align-items:center;gap:12px;font-weight:600;color:var(--muted);margin-bottom:10px;font-size:16px}
+.num{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--who);color:#fff;font-weight:700}
+.chip{padding:3px 12px;border-radius:99px;border:2px solid var(--who);color:var(--who);font-weight:700}
+.sub{color:var(--muted);font-size:18px;margin:0 0 16px;max-width:62ch}
+.grid{display:grid;grid-template-columns:minmax(260px,0.62fr) minmax(420px,1.6fr);gap:36px;align-items:start}
+.grid.even{grid-template-columns:1fr 1fr}
+ul.pts{padding-left:20px;margin:6px 0}
+ul.pts li{margin:7px 0;font-size:19px}
+.big{font-size:44px;font-weight:800;letter-spacing:-.02em;line-height:1}
+.stat{display:inline-block;margin:6px 26px 6px 0}
+.stat small{display:block;color:var(--muted);font-size:14px;font-weight:500;letter-spacing:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.note{font-size:15px;color:var(--muted)}
+nav#rail{position:fixed;left:22px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:7px;z-index:10}
+nav#rail a{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;font-size:13px;font-weight:700;text-decoration:none;
+  color:var(--c);border:2px solid var(--c);background:var(--bg);transition:all .15s}
+nav#rail a.on{background:var(--c);color:#fff;transform:scale(1.12)}
+nav#rail .gap{height:6px}
+#theme{position:fixed;right:16px;top:12px;z-index:10;background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:4px 10px;font-size:14px;cursor:pointer}
+.viewer{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
+.viewer .stage{display:flex;gap:14px;align-items:flex-start}
+.viewer canvas.board{width:min(100%,70vh,820px);image-rendering:pixelated;border-radius:6px;display:block;background:var(--free)}
+.viewer .side{flex:1;min-width:210px;font-size:14px}
+.viewer .side p{margin:6px 0}
+.viewer .bar{display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.viewer .bar input[type=range]{flex:1;min-width:140px}
+.viewer button,.ctl button{background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:3px 10px;font-size:14px;cursor:pointer}
+.viewer .turn{font-variant-numeric:tabular-nums;font-size:14px;color:var(--muted);min-width:80px}
+.layers{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px;margin-bottom:6px}
+.layers label{cursor:pointer;user-select:none}
+.key{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.probs{border-collapse:collapse;font-size:14px;width:100%}
+.probs td,.probs th{padding:3px 6px;text-align:left;white-space:nowrap}
+.probs th{color:var(--muted);font-weight:600}
+.pbar{height:10px;border-radius:3px;background:var(--who);display:inline-block;vertical-align:middle}
+.pick{font-weight:800}
+.matrix{border-collapse:collapse;font-size:14px}
+.matrix td{text-align:center;padding:4px 8px;border:1px solid var(--line);font-variant-numeric:tabular-nums}
+.matrix th{padding:4px 8px}
+.matrix .min{background:color-mix(in srgb,var(--bad) 14%,transparent)}
+.matrix .best{outline:3px solid var(--good)}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;margin-top:8px}
+svg text{fill:var(--ink)}
+.fig{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
+.qa summary{cursor:pointer;font-weight:600;margin:8px 0}
+.qa p{margin:4px 0 10px 18px;color:var(--muted)}
+.inline-cv{border:1px solid var(--line);border-radius:6px;image-rendering:pixelated;background:var(--free)}
+@media (max-width:900px){section{padding:40px 16px}.grid,.grid.even{grid-template-columns:1fr}nav#rail{display:none}h1{font-size:38px}h2{font-size:30px}}
+</style>
+</head>
+<body>
+<button id="theme" type="button">claro/escuro</button>
+<nav id="rail"></nav>
+
+<section class="hero" id="s0" style="--who:var(--ink)"><div class="wrap">
+  <div class="grid">
+    <div>
+      <div class="kicker">Laboratório de IA e Ciência de Dados · Projeto 2 · 2026/27</div>
+      <h1>Um agente de Tron multijogador</h1>
+      <p class="sub">MCTS sobre as nossas jogadas, priors aprendidos e um modelo das outras equipas.</p>
+      <p><b>the-gummy-bears</b> · Duarte Gomes · Manuel Mota · Tiago Frada de Sousa · Maria Beatriz Oliveira</p>
+      <p class="note">Tudo o que se vê a mexer nesta página são partidas reais do torneio. Ao lado está a partida 03 de 5 de dezembro, com 16 equipas, em que acabámos em 2.º lugar. A nossa mota é a <b style="color:var(--us)">vermelha</b>.<br>Desçam com a roda do rato, ou com ↓ / PageDown.</p>
+    </div>
+    <div id="v-hero"></div>
+  </div>
+</div></section>
+
+<section id="s1" style="--who:var(--duarte)"><div class="wrap">
+  <div class="kicker"><span class="num">1</span><span class="chip">Duarte</span></div>
+  <h2>O problema</h2>
+  <p class="sub">Regras do jogo, o protocolo <code>play()</code> e o que a cadeira avalia.</p>
+  <div class="grid">
+    <div>
+      <ul class="pts"><li>128×128, <b>toro</b></li><li>até <b>16 motas</b>, jogadas <b>simultâneas</b></li><li>frente · esquerda · direita</li><li>rasto = morte</li><li>nota = <b>lugar médio</b></li><li><b>1,5 s</b> por jogada</li></ul>
+      <pre class="card mono" style="font-size:12.5px;margin:14px 0;overflow-x:auto;white-space:pre">def play(board, position, opponent_heads):
+    # board: 128×128, 0 livre / 1 ocupado
+    # position: (linha, coluna, direção)
+    # opponent_heads: [(linha, coluna, direção)]
+    return "forward"  # ou "left" / "right"</pre>
+    </div>
+    <div>
+      <div class="fig"><canvas id="c-rules" width="560" height="300" style="width:100%;max-width:600px"></canvas>
+        <p class="note">Os três movimentos são relativos à direção da mota. Neste caso a mota vermelha sai pela direita e entra pela esquerda (toro).</p></div>
+      <h3>O que a cadeira avalia</h3>
+      <div class="fig"><svg id="g-grade" viewBox="0 0 560 120" width="100%"></svg></div>
+    </div>
+  </div>
+</div></section>
+
+<section id="s2" style="--who:var(--duarte)"><div class="wrap">
+  <div class="kicker"><span class="num">2</span><span class="chip">Duarte</span></div>
+  <h2>O modelo do jogo no código</h2>
+  <p class="sub"><code>engine.py</code>, a codificação em inteiros, as versões <code>standard</code>/<code>optimized</code> (Numba) e os testes.</p>
+  <div class="grid">
+    <div>
+      <ul class="pts"><li><code>engine.py</code>: regras de referência</li><li>estado = 5 <i>arrays</i> de inteiros</li><li><code>standard</code> (NumPy) ↔ <code>optimized</code> (Numba)</li><li>testes: os gémeos e o motor jogada a jogada</li></ul>
+      <div style="margin-top:18px">
+        <span class="stat"><span class="big">158–269×</span><small>Numba contra NumPy</small></span>
+        <span class="stat"><span class="big">698</span><small>testes</small></span>
+      </div>
+    </div>
+    <div>
+      <div class="fig">
+        <p class="note" style="margin-top:0">O tabuleiro real à volta da nossa cabeça (turno <span id="enc-t">120</span>), tal como o código o guarda:</p>
+        <canvas id="c-enc" width="560" height="330" style="width:100%"></canvas>
+        <div class="ctl"><button type="button" id="enc-prev">◀ turno</button> <button type="button" id="enc-next">turno ▶</button> <button type="button" id="enc-play">▶ jogar</button></div>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+<section id="s3" style="--who:var(--duarte)"><div class="wrap">
+  <div class="kicker"><span class="num">3</span><span class="chip">Duarte</span></div>
+  <h2>Análise espacial</h2>
+  <p class="sub">Flood fill, espaço alcançável, território (Voronoi) e a janela rodada.</p>
+  <div class="grid">
+    <div>
+      <ul class="pts"><li><b>flood fill</b>: espaço alcançável</li><li><b>Voronoi</b>: quem chega primeiro</li><li>território = valor das folhas</li><li><b>janela 15×15</b> rodada: o que a rede vê</li></ul>
+      
+    </div>
+    <div id="v-spatial"></div>
+  </div>
+</div></section>
+
+<section id="s4" style="--who:var(--duarte)"><div class="wrap">
+  <div class="kicker"><span class="num">4</span><span class="chip">Duarte</span></div>
+  <h2>Baselines e avaliação</h2>
+  <p class="sub"><code>forward</code>, <code>safe_random</code>, <code>greedy_space</code>, <code>voronoi_greedy</code>; lugar médio, IC 95% e partidas emparelhadas.</p>
+  <div class="grid">
+    <div>
+      <ul class="pts"><li><code>forward</code> · <code>safe_random</code></li><li><code>greedy_space</code>: + espaço</li><li><code>voronoi_greedy</code>: + território</li><li><b>partidas emparelhadas</b>: mesma semente, só um lugar muda</li><li>lugar médio, <b>IC 95%</b></li><li>ruído: r = +0,09 · ~160 pares para 0,9 lugares</li></ul>
+
+      
+    </div>
+    <div id="v-base"></div>
+  </div>
+</div></section>
+
+<section id="s5" style="--who:var(--duarte)"><div class="wrap">
+  <div class="kicker"><span class="num">5</span><span class="chip">Duarte</span></div>
+  <h2>Fim de jogo</h2>
+  <p class="sub">Isolamento, o limite das cores, a árvore de salas e o solver de enchimento.</p>
+  <div class="grid">
+    <div>
+      <ul class="pts"><li>isolados → encher a região</li><li><b>limite das cores</b>: 2·min(pretas, brancas)+1</li><li><b>árvore de salas</b>: cortes sem volta</li><li>solver: guarda mais células, 2 jogadas à frente</li><li>enchemos 0,985 da região</li></ul>
+      <div id="fill-stats" style="margin-top:14px"></div>
+    </div>
+    <div id="v-end"></div>
+  </div>
+</div></section>
+
+<section id="s6" style="--who:var(--manuel)"><div class="wrap">
+  <div class="kicker"><span class="num">6</span><span class="chip">Manuel</span></div>
+  <h2>Procura adversarial I</h2>
+  <p class="sub">Minimax, alfa-beta, aprofundamento iterativo e ordenação de jogadas.</p>
+  <div class="grid">
+    <div>
+      <ul class="pts"><li><b>minimax</b> contra o mais próximo</li><li>folha = território nosso − dele</li><li><b>alfa-beta</b>: mesmo valor, menos nós</li><li><b>aprofundamento iterativo</b> até ao relógio</li><li><b>ordenação</b>: a melhor jogada anterior primeiro</li></ul>
+      <div class="fig" style="margin-top:12px"><svg id="g-ab" viewBox="0 0 520 220" width="100%"></svg>
+        <div class="ctl"><button type="button" id="ab-play">▶ animar o alfa-beta</button> <span class="note" id="ab-msg"></span></div></div>
+    </div>
+    <div id="v-mm"></div>
+  </div>
+</div></section>
+
+<section id="s7" style="--who:var(--manuel)"><div class="wrap">
+  <div class="kicker"><span class="num">7</span><span class="chip">Manuel</span></div>
+  <h2>Procura multijogador II</h2>
+  <p class="sub">Paranoico, max-n, Best-Reply Search, ofensivo e MP-Mix.</p>
+  <div class="grid">
+    <div>
+      <ul class="pts"><li><b>paranoico</b>: todos contra nós</li><li><b>max-n</b>: cada um por si</li><li><b>BRS</b>: só o pior adversário responde</li><li><b>ofensivo</b>: atacar o líder · <b>MP-Mix</b>: alterna</li><li><code>mm_brs_fast</code>: Numba, fazer/desfazer, 2–3 rondas em 0,75 s</li></ul>
+      <div class="fig" style="margin-top:12px"><svg id="g-brs" viewBox="0 0 540 160" width="100%"></svg></div>
+    </div>
+    <div id="v-brs"></div>
+  </div>
+</div></section>
+
+<section id="s8" style="--who:var(--tiago)"><div class="wrap">
+  <div class="kicker"><span class="num">8</span><span class="chip">Tiago</span></div>
+  <h2>MCTS I</h2>
+  <p class="sub">Árvore <i>open-loop</i>, UCB1, as 4 fases, folha por território e orçamento pelo relógio.</p>
+  <div class="grid">
+    <div>
+      <div class="fig"><svg id="g-mcts" viewBox="0 0 520 260" width="100%"></svg>
+        <div class="ctl"><button type="button" id="mcts-play">▶ iterar</button> <span class="note" id="mcts-msg">seleção → expansão → simulação → retropropagação</span></div></div>
+      <ul class="pts"><li><b>open-loop</b>: nós = as nossas jogadas</li><li>adversários amostrados em cada iteração</li><li>UCB1 / PUCT</li><li>folha = território</li><li>relógio: 1,5 s − folga → o mais visitado</li></ul>
+    </div>
+    <div id="v-mcts"></div>
+  </div>
+</div></section>
+
+<section id="s9" style="--who:var(--tiago)"><div class="wrap">
+  <div class="kicker"><span class="num">9</span><span class="chip">Tiago</span></div>
+  <h2>MCTS II: o modelo dos adversários</h2>
+  <p class="sub">A tabela P(em frente) e a contagem por adversário.</p>
+  <div class="grid">
+    <div>
+      <ul class="pts"><li>os reais seguem em frente</li><li><b>P(frente | anterior, livres, parede)</b></li><li><span id="dec-n"></span> decisões reais</li><li><b>contagem</b> por adversário, prior = 20</li><li>log-verosimilhança −0,33 vs −0,65 da rede</li><li><b>−1,13 lugares</b> [−1,64; −0,61]</li></ul>
+      <div class="fig" style="margin-top:12px"><div id="g-table"></div></div>
+      
+    </div>
+    <div id="v-opp"></div>
+  </div>
+</div></section>
+
+<section id="s10" style="--who:var(--tiago)"><div class="wrap">
+  <div class="kicker"><span class="num">10</span><span class="chip">Tiago</span></div>
+  <h2>Redes neuronais</h2>
+  <p class="sub">Expert Iteration, <code>net1</code>, PUCT, a MLP foveada, a mistura com <code>k</code> e 20 sementes.</p>
+  <div class="grid">
+    <div>
+      <ul class="pts"><li><b>Expert Iteration</b>: MCTS perito, rede aprendiz</li><li><code>net1</code>: janela 15×15, MLP 256–128, ~9 µs</li><li><b>MLP foveada</b>: + blocos até 64 + 8 cabeças</li><li><b>k</b>: 1,5 → 0,5 (turnos 100–400)</li><li><b>20 sementes</b>: −0,89 lugares</li></ul>
+      <div class="fig" style="margin-top:12px"><svg id="g-k" viewBox="0 0 520 150" width="100%"></svg></div>
+    </div>
+    <div id="v-net"></div>
+  </div>
+</div></section>
+
+<section id="s11" style="--who:var(--beatriz)"><div class="wrap">
+  <div class="kicker"><span class="num">11</span><span class="chip">Beatriz</span></div>
+  <h2>Engenharia</h2>
+  <p class="sub">Paralelismo (árvore partilhada), orçamento adaptável, release selado e cache do Numba.</p>
+  <div class="grid even">
+    <div>
+      <h3>Árvore partilhada</h3>
+      
+      <div class="fig"><svg id="g-par" viewBox="0 0 520 100" width="100%"></svg></div>
+      <h3>Orçamento pelo relógio</h3>
+      <div class="fig"><svg id="g-budget" viewBox="0 0 520 100" width="100%"></svg>
+        </div>
+    </div>
+    <div>
+      <h3>Release selado</h3>
+      <p class="note">25 nov.: cache do Numba em falta → fora o dia inteiro. Agora o <code>play.py</code> só importa <code>submission/</code>.</p>
+      <div class="fig"><svg id="g-release" viewBox="0 0 520 165" width="100%"></svg></div>
+      <div class="fig" style="margin-top:12px"><svg id="g-cold" viewBox="0 0 520 80" width="100%"></svg></div>
+    </div>
+  </div>
+</div></section>
+
+<section id="s12" style="--who:var(--beatriz)"><div class="wrap">
+  <div class="kicker"><span class="num">12</span><span class="chip">Beatriz</span></div>
+  <h2>Processo experimental, resultados e limitações</h2>
+  <p class="sub">O que entrou, o que falhou, porquê, e o que ficou por resolver.</p>
+  <div class="grid even">
+    <div>
+      <h3>Cada componente só entrou a ganhar</h3>
+      <div class="fig"><svg id="g-forest" viewBox="0 0 560 425" width="100%"></svg>
+        <p class="note">Δ lugar da variante menos o da referência, em partidas emparelhadas (negativo é melhor), com IC 95%. Entra só se o intervalo excluir o zero. A linha da net1 vem do torneio interno, não de pares.</p></div>
+      <h3>Torneio</h3>
+      <div class="fig"><svg id="g-tour" viewBox="0 0 560 190" width="100%"></svg></div>
+    </div>
+    <div>
+      <h3>A lição: medir fora do jogo engana</h3>
+      <ul class="pts"><li>folhas aprendidas e CNN: acertam mais, <b>não jogam melhor</b></li><li>cópias nossas como adversários: enganam (6,96 vs 8,81)</li><li>→ <b>campo realista</b>: as 15 equipas imitadas das transcrições</li></ul>
+      <h3>O problema que ficou: perdemos território</h3>
+            <div class="fig" style="margin-top:12px"><svg id="g-drain" viewBox="0 0 560 175" width="100%"></svg></div>
+      <h3>Preparar a defesa</h3>
+      <div class="qa" id="qa"></div>
+    </div>
+  </div>
+</div></section>
+
+<script>const DATA = /*DATA*/null;</script>
+<script type="application/octet-stream" id="pack"><!--PACK--></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const col = c => c.startsWith("--") ? css(c) : c;
+const pt = (x, d = 2) => Number(x).toFixed(d).replace(".", ",");
+const num = x => Number(x).toLocaleString("pt-PT");
+const MOVES = ["frente", "esquerda", "direita"];
+const DR = [-1, 0, 1, 0], DC = [0, 1, 0, -1], TURN = [0, -1, 1];
+const PAL = ["#2f6fd6","#138d90","#c43f8e","#8a4fc4","#7a4a2a","#4d8c2f","#b35c00","#5a6acf","#9c3d54","#2b8a6e","#a07a00",
+             "#6b4fa0","#3f7fbf","#4f6b3d","#5f9f3f","#8f6f4f"];
+const ROOMPAL = ["#2f6fd6","#e0a000","#1f8a4c","#c43f8e","#8a4fc4","#0f8a8a","#b35c00","#5f6b7a"];
+const SVGNS = "http://www.w3.org/2000/svg";
+function el(tag, attrs = {}, parent, text) {
+  const e = document.createElementNS(SVGNS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+const redrawers = [];
+const redrawAll = () => redrawers.forEach(f => f());
+
+/* theme + rail */
+$("#theme").onclick = () => {
+  const r = document.documentElement, dark = r.dataset.theme ? r.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
+  r.dataset.theme = dark ? "light" : "dark"; redrawAll();
+};
+const WHO = ["ink","duarte","duarte","duarte","duarte","duarte","manuel","manuel","tiago","tiago","tiago","beatriz","beatriz"];
+const rail = $("#rail");
+for (let i = 0; i <= 12; i++) {
+  if (i === 1 || i === 6 || i === 8 || i === 11) rail.appendChild(Object.assign(document.createElement("div"), {className: "gap"}));
+  const a = Object.assign(document.createElement("a"), {href: "#s" + i, textContent: i === 0 ? "·" : i});
+  a.style.setProperty("--c", `var(--${WHO[i]})`);
+  rail.appendChild(a);
+}
+let railObs;
+const ONLY = new URLSearchParams(location.search).get("only");      // one section alone (screenshots)
+if (ONLY) document.querySelectorAll("section").forEach(x => { if (x.id !== ONLY) x.style.display = "none"; });
+
+/* the games */
+let STREAM = null;
+async function unpack() {
+  const bin = Uint8Array.from(atob($("#pack").textContent.trim()), c => c.charCodeAt(0));
+  STREAM = new Uint16Array(await new Response(new Blob([bin]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer());
+}
+class Game {
+  constructor(d) {
+    this.d = d; const n = this.n = d.n, R = this.R = d.starts.length;
+    this.T = d.steps.length; this.us = d.us;
+    this.entered = new Int32Array(n * n).fill(1 << 30); this.by = new Int16Array(n * n).fill(-1);
+    d.starts.forEach((c, s) => { this.entered[c] = 0; this.by[c] = s; });
+    d.steps.forEach((st, t) => st.enter.forEach(([c, s]) => { if (this.entered[c] > t + 1) { this.entered[c] = t + 1; this.by[c] = s; } }));
+    this.heads = []; this.hdg = [];
+    let now = d.starts.map((c, s) => [c, s]); const hd = d.heading.slice();
+    for (let t = 0; t <= this.T; t++) {
+      this.heads.push(now); this.hdg.push(hd.slice());
+      if (t === this.T) break;
+      const moved = new Map(d.steps[t].enter.map(([c, s]) => [s, c])), next = [];
+      for (const [c, s] of now) {
+        if (!moved.has(s)) continue;
+        const c2 = moved.get(s); next.push([c2, s]);
+        const dr = ((Math.floor(c2 / n) - Math.floor(c / n)) + n + 1) % n - 1, dc = ((c2 % n - c % n) + n + 1) % n - 1;
+        for (let h = 0; h < 4; h++) if (DR[h] === dr && DC[h] === dc) hd[s] = h;
+      }
+      now = next;
+    }
+    this.index = new Map(d.index.map(([t, j, off, len]) => [t * 64 + j, [off, len]]));
+    this._occT = -1;
+  }
+  occ(t) {
+    if (this._occT === t) return this._occ.slice();
+    const o = new Uint8Array(this.n * this.n); for (let c = 0; c < o.length; c++) if (this.entered[c] <= t) o[c] = 1;
+    this._occT = t; this._occ = o; return o.slice();
+  }
+  head(t, s) { const h = this.heads[Math.max(0, Math.min(t, this.T))].find(x => x[1] === s); return h ? h[0] : -1; }
+  lastHead(t) { for (let k = Math.min(t, this.T); k >= 0; k--) { const h = this.head(k, this.us); if (h >= 0) return h; } return this.d.starts[this.us]; }
+  map(t, key, f) {
+    const e = this.index.get(t * 64 + DATA.keys.indexOf(key)); if (!e) return false;
+    let i = e[0]; const end = e[0] + e[1];
+    while (i < end) { const lv = STREAM[i], k = STREAM[i + 1]; let c = STREAM[i + 2]; f(c, lv);
+      for (let q = 1; q < k; q++) { c += STREAM[i + 2 + q]; f(c, lv); } i += 2 + k; }
+    return true;
+  }
+  row(t) { return this.d.rows[t]; }
+}
+
+/* spatial algorithms, live */
+function bfsFrom(occ, n, sources) {   // multi-source BFS through free cells: dist, owner (-2 a tie), visiting order
+  const dist = new Int32Array(n * n).fill(-1), own = new Int16Array(n * n).fill(-1), order = [];
+  let q = [];
+  for (const [c, s] of sources) { dist[c] = 0; own[c] = s; q.push(c); }
+  let d = 0;
+  while (q.length) {
+    const nq = [];
+    for (const c of q) {
+      const r = Math.floor(c / n), k = c % n;
+      for (let h = 0; h < 4; h++) {
+        const x = ((r + DR[h] + n) % n) * n + (k + DC[h] + n) % n;
+        if (occ[x]) continue;
+        if (dist[x] < 0) { dist[x] = d + 1; own[x] = own[c]; nq.push(x); order.push(x); }
+        else if (dist[x] === d + 1 && own[x] !== own[c] && own[c] !== -2) own[x] = -2;
+      }
+    }
+    q = nq; d++;
+  }
+  return {dist, own, order};
+}
+function nextCell(c, h, m, n) { const hh = (h + TURN[m] + 4) % 4; return ((Math.floor(c / n) + DR[hh] + n) % n) * n + (c % n + DC[hh] + n) % n; }
+const baseCache = new Map();
+function baselineScores(g, t) {       // greedy_space and voronoi_greedy at our seat, scored as those agents score
+  const key = g.d.seed * 10000 + t; if (baseCache.has(key)) return baseCache.get(key);
+  const n = g.n, occ = g.occ(t), me = g.us, hc = g.head(t, me), h = g.hdg[t][me];
+  const contested = new Uint8Array(n * n);
+  for (const [c, s] of g.heads[t]) if (s !== me) for (let m = 0; m < 3; m++) contested[nextCell(c, g.hdg[t][s], m, n)] = 1;
+  const moves = [];
+  for (let m = 0; m < 3; m++) {
+    const x = nextCell(hc, h, m, n);
+    if (occ[x]) { moves.push(null); continue; }
+    occ[x] = 1;
+    const space = bfsFrom(occ, n, [[x, 0]]).order.length;
+    const v = bfsFrom(occ, n, g.heads[t].map(([c, s]) => [s === me ? x : c, s]));
+    let terr = 0; for (let c = 0; c < n * n; c++) if (v.own[c] === me && !occ[c]) terr++;
+    occ[x] = 0;
+    moves.push({cell: x, free: 1 - contested[x], space, terr, own: v.own});
+  }
+  const best = k => { let b = -1, bs = null; moves.forEach((o, m) => { if (!o) return;
+    if (!bs || o.free > bs[0] || (o.free === bs[0] && o[k] > bs[1])) { b = m; bs = [o.free, o[k]]; } }); return b < 0 ? 0 : b; };
+  const out = {moves, greedy: best("space"), voronoi: best("terr")};
+  if (baseCache.size > 200) baseCache.clear(); baseCache.set(key, out); return out;
+}
+
+/* the viewer */
+function viewer(host, g, o) {
+  // o: from, to, start, follow (crop size, 0 = whole board), layers [{key,label,colour,style,src,on}], note(t), after(env),
+  //    per, speed, autoplay, all (colour every rider)
+  const box = document.createElement("div"); box.className = "viewer";
+  const lay = document.createElement("div"); lay.className = "layers";
+  const stage = document.createElement("div"); stage.className = "stage";
+  const cv = document.createElement("canvas"); cv.className = "board";
+  const side = document.createElement("div"); side.className = "side";
+  const bar = document.createElement("div"); bar.className = "bar";
+  const mk = t => Object.assign(document.createElement("button"), {type: "button", textContent: t});
+  const play = mk("▶"), back = mk("◀"), fwd = mk("▶|"), zoom = mk("");
+  const slider = Object.assign(document.createElement("input"), {type: "range"});
+  const lab = document.createElement("span"); lab.className = "turn";
+  bar.append(play, back, fwd, slider, lab, zoom);
+  stage.append(cv); if (o.note) stage.append(side);
+  if (o.layers && o.layers.length) box.append(lay);
+  box.append(stage, bar); host.append(box);
+  const from = o.from ?? 0, to = Math.min(o.to ?? g.T, g.T);
+  slider.min = from; slider.max = to;
+  let t = Math.max(from, Math.min(to, o.start ?? from)), timer = null, follow = o.follow || 0;
+  const setZoom = () => zoom.textContent = follow ? "tabuleiro inteiro" : "seguir a nossa mota";
+  setZoom();
+  const on = {};
+  (o.layers || []).forEach(l => {
+    on[l.key] = l.on !== false;
+    const lb = document.createElement("label");
+    lb.innerHTML = `<input type="checkbox" ${on[l.key] ? "checked" : ""}> <span class="key" style="background:${col(l.colour)}"></span>${l.label}`;
+    lb.querySelector("input").onchange = e => { on[l.key] = e.target.checked; draw(); };
+    lay.append(lb);
+  });
+  const n = g.n;
+  function draw() {
+    const W = follow || n, S = Math.max(4, Math.floor(820 / W));
+    if (cv.width !== W * S) cv.width = cv.height = W * S;
+    const ctx = cv.getContext("2d"), hc = g.lastHead(t);
+    const r0 = follow ? (Math.floor(hc / n) - (W >> 1) + n) % n : 0, c0 = follow ? (hc % n - (W >> 1) + n) % n : 0;
+    const P = c => { if (c < 0) return null; const r = (Math.floor(c / n) - r0 + n) % n, k = (c % n - c0 + n) % n; return r < W && k < W ? [k * S, r * S] : null; };
+    ctx.globalAlpha = 1; ctx.fillStyle = css("--free"); ctx.fillRect(0, 0, W * S, W * S);
+    const trail = css("--trail"), us = css("--us");
+    for (let r = 0; r < W; r++) for (let k = 0; k < W; k++) {
+      const c = ((r0 + r) % n) * n + (c0 + k) % n;
+      if (g.entered[c] > t) continue;
+      const s = g.by[c];
+      ctx.fillStyle = s === g.us ? us : (o.all ? PAL[s % 16] : trail);
+      ctx.globalAlpha = s === g.us ? .85 : (o.all ? .7 : 1);
+      ctx.fillRect(k * S, r * S, S, S);
+    }
+    ctx.globalAlpha = 1;
+    const env = {t, g, n, S, W, P, ctx, hc};
+    for (const l of (o.layers || [])) {
+      if (!on[l.key]) continue;
+      const colour = col(l.colour);
+      if (l.src) { ctx.save(); l.src(env, colour); ctx.restore(); continue; }
+      ctx.fillStyle = colour;
+      g.map(t, l.key, (c, lv) => {
+        const p = P(c); if (!p) return;
+        if (l.style === "dot") { ctx.globalAlpha = 1; const m = Math.max(1, S * .22); ctx.fillRect(p[0] + m, p[1] + m, S - 2 * m, S - 2 * m); }
+        else if (l.style === "line") { ctx.globalAlpha = 1; ctx.fillRect(p[0] - S * .15, p[1] - S * .15, S * 1.3, S * 1.3); ctx.strokeStyle = css("--ink"); ctx.lineWidth = 1.5; ctx.strokeRect(p[0] - S * .15, p[1] - S * .15, S * 1.3, S * 1.3); }
+        else if (l.style === "area") { ctx.globalAlpha = .38; ctx.fillRect(p[0], p[1], S, S); }
+        else if (l.style === "rooms") { ctx.globalAlpha = .55; ctx.fillStyle = ROOMPAL[(lv - 1) % 8]; ctx.fillRect(p[0], p[1], S, S); }
+        else { ctx.globalAlpha = 0.12 + 0.78 * lv / 8; ctx.fillRect(p[0], p[1], S, S); }
+      });
+      ctx.globalAlpha = 1;
+    }
+    for (const [c, s] of g.heads[Math.min(t, g.T)]) {
+      const p = P(c); if (!p) continue;
+      ctx.fillStyle = s === g.us ? us : (o.all ? PAL[s % 16] : "#555");
+      const m = Math.max(2, S * .45);
+      ctx.fillRect(p[0] - m, p[1] - m, S + 2 * m, S + 2 * m);
+      ctx.strokeStyle = css("--ink"); ctx.lineWidth = s === g.us ? 2.5 : 1; ctx.strokeRect(p[0] - m, p[1] - m, S + 2 * m, S + 2 * m);
+    }
+    if (o.after) { ctx.save(); o.after(env); ctx.restore(); }
+    slider.value = t;
+    lab.textContent = `turno ${t}`;
+    if (o.note) side.innerHTML = o.note(t, env) || "";
+    if (o.onDraw) o.onDraw(t);
+  }
+  const go = k => { t = Math.max(from, Math.min(to, k)); draw(); };
+  const stop = () => { clearInterval(timer); timer = null; play.textContent = "▶"; };
+  play.onclick = () => { if (timer) return stop(); if (t >= to) t = from; play.textContent = "❚❚";
+    timer = setInterval(() => { if (t >= to) return stop(); go(t + (o.per || 1)); }, o.speed || 110); };
+  back.onclick = () => go(t - 1); fwd.onclick = () => go(t + 1);
+  slider.oninput = () => go(+slider.value);
+  zoom.onclick = () => { follow = follow ? 0 : (o.follow || 48); setZoom(); draw(); };
+  redrawers.push(draw);
+  draw();
+  if (o.autoplay) new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting && !timer) play.onclick(); else if (!e.isIntersecting && timer) stop(); }), {threshold: .3}).observe(host);
+  return {go, draw, get t() { return t; }};
+}
+function probsTable(rows, played) {
+  return `<table class="probs"><tr><th></th>${MOVES.map(m => `<th>${m}</th>`).join("")}</tr>` + rows.map(([name, p, c]) =>
+    `<tr><td>${name}</td>${p.map((v, m) => `<td class="${m === played ? "pick" : ""}"><span class="pbar" style="width:${Math.round(v * 50)}px;background:${c}"></span> ${pt(v)}</td>`).join("")}</tr>`).join("") + "</table>";
+}
+
+/* §1 rules animation and grading */
+function rulesAnim() {
+  const cv = $("#c-rules"), ctx = cv.getContext("2d"), N = 14, S = 20, ox = 150, oy = 10;
+  const plan = [0, 0, 0, 0, 0, 1, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 2, 0, 0];
+  // the planned move when it is legal, else another legal one; boxed in, it goes forward into its trail and dies
+  const path = [[6, 6, 1]], used = new Set([6 * N + 6]);
+  const step = (h, m) => { const [r, c] = path[path.length - 1], hh = (h + TURN[m] + 4) % 4;
+    return [(r + DR[hh] + N) % N, (c + DC[hh] + N) % N, hh, m]; };
+  for (let i = 0; i < 196; i++) { const h = path[path.length - 1][2], want = plan[i % plan.length];
+    const nxt = [want, 0, 1, 2].map(m => step(h, m)).find(([r, c]) => !used.has(r * N + c));
+    if (!nxt) { path.push([...step(h, 0), "dead"]); break; }
+    path.push(nxt); used.add(nxt[0] * N + nxt[1]); }
+  let f = 1;
+  function draw() {
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.fillStyle = css("--free"); ctx.fillRect(ox, oy, N * S, N * S);
+    ctx.strokeStyle = css("--line"); ctx.lineWidth = 1;
+    for (let i = 0; i <= N; i++) { ctx.beginPath(); ctx.moveTo(ox + i * S, oy); ctx.lineTo(ox + i * S, oy + N * S); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(ox, oy + i * S); ctx.lineTo(ox + N * S, oy + i * S); ctx.stroke(); }
+    for (let i = 0; i < f; i++) { const [r, c] = path[i]; ctx.fillStyle = css("--us"); ctx.globalAlpha = i === f - 1 ? 1 : .45; ctx.fillRect(ox + c * S + 1, oy + r * S + 1, S - 2, S - 2); }
+    const dead = path[f - 1][4] === "dead";
+    if (dead) { const [r, c] = path[f - 1]; ctx.globalAlpha = 1; ctx.strokeStyle = css("--ink"); ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(ox + c * S + 3, oy + r * S + 3); ctx.lineTo(ox + c * S + S - 3, oy + r * S + S - 3);
+      ctx.moveTo(ox + c * S + S - 3, oy + r * S + 3); ctx.lineTo(ox + c * S + 3, oy + r * S + S - 3); ctx.stroke(); }
+    ctx.globalAlpha = 1; ctx.font = "600 15px system-ui"; ctx.fillStyle = css("--ink");
+    ctx.fillText("jogada:", 10, 40);
+    const m = path[f - 1][3];
+    ctx.font = "800 22px system-ui"; ctx.fillStyle = css("--us"); ctx.fillText(m === undefined ? "–" : dead ? "bateu!" : MOVES[m], 10, 68);
+    ctx.font = "14px system-ui"; ctx.fillStyle = css("--muted");
+    ctx.fillText("relativa à", 10, 100); ctx.fillText("direção da mota", 10, 118);
+    ctx.fillText("toro: sai por um", ox + N * S + 14, 120); ctx.fillText("lado, entra pelo", ox + N * S + 14, 138); ctx.fillText("oposto", ox + N * S + 14, 156);
+  }
+  let hold = 0;
+  setInterval(() => { if (f >= path.length && hold++ < 8) return; if (f >= path.length) { f = 1; hold = 0; } else f++; draw(); }, 150);
+  redrawers.push(draw); draw();
+}
+function grading() {
+  const s = $("#g-grade"), parts = [["Implementação", 15, "--duarte"], ["Método de IA + experiências", 40, "--tiago"], ["Documentação / apresentação", 20, "--beatriz"], ["Torneio", 25, "--manuel"]];
+  let x = 0;
+  parts.forEach(([name, v, c], i) => { const w = v / 100 * 560;
+    el("rect", {x, y: 10, width: w - 3, height: 44, rx: 6, fill: css(c)}, s);
+    el("text", {x: x + 8, y: 40, "font-size": 20, "font-weight": 800, style: "fill:#fff"}, s, v);
+    el("text", {x: x + 4, y: 76 + (i % 2) * 22, "font-size": 14}, s, name);
+    x += w; });
+}
+
+/* §2 the encoding */
+function encoding(g) {
+  const cv = $("#c-enc"), ctx = cv.getContext("2d"); let t = 120, timer = null;
+  const last = g.d.rows.length - 1;
+  function draw() {
+    $("#enc-t").textContent = t;
+    const n = g.n, W = 11, S = 28, occ = g.occ(t), hc = g.lastHead(t), h = g.hdg[t][g.us];
+    const r0 = Math.floor(hc / n) - 5, c0 = hc % n - 5;
+    ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.font = "600 13px ui-monospace,Menlo,monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const heads = new Set(g.heads[t].map(x => x[0]));
+    for (let r = 0; r < W; r++) for (let k = 0; k < W; k++) {
+      const c = ((r0 + r + n) % n) * n + (c0 + k + n) % n, s = g.by[c];
+      ctx.fillStyle = occ[c] ? (s === g.us ? css("--us") : css("--trail")) : css("--free");
+      ctx.globalAlpha = occ[c] && s === g.us && !heads.has(c) ? .55 : 1;
+      ctx.fillRect(10 + k * S, 10 + r * S, S - 2, S - 2); ctx.globalAlpha = 1;
+      if (heads.has(c)) { ctx.strokeStyle = css("--ink"); ctx.lineWidth = 2; ctx.strokeRect(10 + k * S, 10 + r * S, S - 2, S - 2); }
+      ctx.fillStyle = occ[c] ? "#fff" : css("--muted"); ctx.fillText(occ[c] ? "1" : "0", 10 + k * S + S / 2 - 1, 10 + r * S + S / 2);
+    }
+    ctx.textAlign = "left"; ctx.textBaseline = "alphabetic"; ctx.font = "13px ui-monospace,Menlo,monospace"; ctx.fillStyle = css("--ink");
+    const x = 10 + W * S + 14; let y = 24;
+    const line = (s, b) => { ctx.font = (b ? "700 " : "") + "13px ui-monospace,Menlo,monospace"; ctx.fillText(s, x, y); y += 20; };
+    line("board   uint8 (128,128)", 1); line(`  ${num(occ.reduce((a, b) => a + b, 0))} células a 1`); y += 4;
+    line("heads   int32 (16,2)", 1); line(`  nós: (${Math.floor(hc / n)}, ${hc % n})`); y += 4;
+    line("heading int8 (16,)", 1); line(`  nós: ${h} (${["N", "E", "S", "O"][h]})`); y += 4;
+    line("alive   bool (16,)", 1); line(`  ${g.heads[t].length} vivas`); y += 4;
+    line("death   int32 (16,)", 1); line("  -1 enquanto viva"); y += 4;
+    const r = g.row(t); if (r) line(`jogada: ${r.played} (${MOVES[r.played]})`, 1);
+  }
+  $("#enc-prev").onclick = () => { t = Math.max(0, t - 1); draw(); };
+  $("#enc-next").onclick = () => { t = Math.min(last, t + 1); draw(); };
+  $("#enc-play").onclick = () => { if (timer) { clearInterval(timer); timer = null; $("#enc-play").textContent = "▶ jogar"; return; }
+    $("#enc-play").textContent = "❚❚"; timer = setInterval(() => { t = t >= last ? 0 : t + 1; draw(); }, 250); };
+  redrawers.push(draw); draw();
+}
+
+/* §4 paired diagram */
+function paired() {
+  const s = $("#g-paired");
+  el("text", {x: 0, y: 16, "font-size": 14, "font-weight": 700}, s, "a mesma semente, duas vezes; muda só um lugar");
+  [["referência", 6, "--trail"], ["variante", 4, "--duarte"]].forEach(([name, rank, c], i) => {
+    const y = 30 + i * 44;
+    el("text", {x: 0, y: y + 20, "font-size": 14}, s, name);
+    for (let k = 0; k < 16; k++) el("rect", {x: 96 + k * 22, y, width: 18, height: 28, rx: 4, fill: k === 5 ? css(c) : css("--line")}, s);
+    el("text", {x: 96 + 16 * 22 + 8, y: y + 20, "font-size": 14, "font-weight": 700}, s, `${rank}.º`);
+  });
+  el("text", {x: 96, y: 140, "font-size": 14, "font-weight": 700}, s, "Δ = 4 − 6 = −2 neste par; média e IC sobre muitos pares");
+}
+
+/* §6 alpha-beta tree (the AIMA example) */
+function alphabeta() {
+  const s = $("#g-ab"), leaves = [3, 12, 8, 2, 4, 6, 14, 5, 2], msg = $("#ab-msg");
+  const X = i => 40 + i * 56, Y = [24, 100, 180];
+  const lines = [], rootX = X(4);
+  for (let b = 0; b < 3; b++) {
+    const mx = X(b * 3 + 1);
+    el("line", {x1: rootX, y1: Y[0] + 14, x2: mx, y2: Y[1] - 16, stroke: css("--line"), "stroke-width": 2}, s);
+    for (let k = 0; k < 3; k++) lines.push(el("line", {x1: mx, y1: Y[1] + 16, x2: X(b * 3 + k), y2: Y[2] - 14, stroke: css("--line"), "stroke-width": 2}, s));
+  }
+  const leafEls = leaves.map((v, i) => ({r: el("rect", {x: X(i) - 16, y: Y[2] - 14, width: 32, height: 28, rx: 5, fill: css("--card"), stroke: css("--line")}, s),
+    tx: el("text", {x: X(i), y: Y[2] + 5, "text-anchor": "middle", "font-size": 15, "font-weight": 700}, s, "?")}));
+  const mins = [0, 1, 2].map(b => { el("circle", {cx: X(b * 3 + 1), cy: Y[1], r: 17, fill: css("--card"), stroke: css("--manuel"), "stroke-width": 2}, s);
+    return el("text", {x: X(b * 3 + 1), y: Y[1] + 5, "text-anchor": "middle", "font-size": 13, "font-weight": 700}, s, "?"); });
+  el("rect", {x: rootX - 20, y: Y[0] - 14, width: 40, height: 28, rx: 6, fill: css("--card"), stroke: css("--manuel"), "stroke-width": 2}, s);
+  const rootT = el("text", {x: rootX, y: Y[0] + 5, "text-anchor": "middle", "font-size": 14, "font-weight": 700}, s, "?");
+  el("text", {x: rootX + 30, y: Y[0] + 5, "font-size": 12}, s, "nós (MAX)");
+  el("text", {x: X(8) + 24, y: Y[1] + 5, "font-size": 12, "text-anchor": "end", fill: css("--muted")}, s, "");
+  el("text", {x: 2, y: Y[1] - 24, "font-size": 12, fill: css("--muted")}, s, "o adversário (MIN)");
+  const steps = []; let alpha = -Infinity;
+  for (let b = 0; b < 3; b++) {
+    let v = Infinity;
+    for (let k = 0; k < 3; k++) {
+      const i = b * 3 + k;
+      steps.push(() => { leafEls[i].tx.textContent = leaves[i]; leafEls[i].r.setAttribute("stroke", css("--manuel")); });
+      v = Math.min(v, leaves[i]); const vv = v, a = alpha;
+      steps.push(() => { mins[b].textContent = (k === 2 ? "" : "≤") + vv; msg.textContent = `ramo ${b + 1}: o adversário fica com o mínimo, ${vv}`; });
+      if (v <= alpha) {
+        for (let q = k + 1; q < 3; q++) { const j = b * 3 + q;
+          steps.push(() => { leafEls[j].tx.textContent = "✂"; leafEls[j].r.setAttribute("fill", css("--free")); lines[j].setAttribute("stroke-dasharray", "4 4");
+            msg.textContent = `corte: ${vv} ≤ α = ${a}, já temos melhor noutro ramo`; }); }
+        break;
+      }
+    }
+    alpha = Math.max(alpha, v); const a = alpha;
+    steps.push(() => { rootT.textContent = a; });
+  }
+  steps.push(() => { msg.textContent = "valor 3, o mesmo do minimax, com 7 folhas avaliadas em vez de 9"; });
+  let timer = null;
+  $("#ab-play").onclick = () => {
+    clearInterval(timer);
+    leafEls.forEach(l => { l.tx.textContent = "?"; l.r.setAttribute("stroke", css("--line")); l.r.setAttribute("fill", css("--card")); });
+    lines.forEach(l => l.removeAttribute("stroke-dasharray")); mins.forEach(m => m.textContent = "?"); rootT.textContent = "?";
+    let k = 0; timer = setInterval(() => { if (k >= steps.length) return clearInterval(timer); steps[k++](); }, 650);
+  };
+}
+
+/* §7 tree sizes */
+function brsDiagram() {
+  const s = $("#g-brs");
+  const rows = [["paranoico", "3^15", 14348907], ["max-n", "3^15", 14348907], ["BRS", "3·15", 45]];
+  el("text", {x: 0, y: 16, "font-size": 14, "font-weight": 700}, s, "respostas dos adversários por ronda, com 15 adversários (escala log)");
+  rows.forEach(([name, f, v], i) => {
+    const y = 30 + i * 42, w = Math.max(6, Math.log10(v) / Math.log10(14348907) * 300);
+    el("text", {x: 0, y: y + 20, "font-size": 15, "font-weight": 600}, s, name);
+    el("rect", {x: 96, y, width: w, height: 28, rx: 5, fill: css(i === 2 ? "--manuel" : "--trail")}, s);
+    el("text", {x: 104 + w, y: y + 20, "font-size": 14}, s, `${f} = ${num(v)}`);
+  });
+}
+
+/* §8 MCTS animation: UCB1 on a toy tree, an illustration */
+function mctsAnim() {
+  const s = $("#g-mcts"), msg = $("#mcts-msg");
+  const truth = [[.35, .5, .3], [.55, .65, .45], [.2, .25, .15]];
+  const root = {n: 0, w: 0, kids: [], x: 260, y: 30};
+  let phase = 0, path = [], leaf = null, timer = null;
+  const ucb = (p, c) => c.n === 0 ? Infinity : c.w / c.n + 1.2 * Math.sqrt(Math.log(p.n) / c.n);
+  function render(hl = [], label = "") {
+    s.innerHTML = "";
+    const drawN = nd => {
+      nd.kids.forEach(k => { el("line", {x1: nd.x, y1: nd.y + 17, x2: k.x, y2: k.y - 17, stroke: hl.includes(k) ? css("--tiago") : css("--line"), "stroke-width": hl.includes(k) ? 4 : 2}, s); drawN(k); });
+      el("circle", {cx: nd.x, cy: nd.y, r: 18, fill: hl.includes(nd) ? css("--tiago") : css("--card"), stroke: css("--tiago"), "stroke-width": 2}, s);
+      el("text", {x: nd.x, y: nd.y + 4, "text-anchor": "middle", "font-size": 11, "font-weight": 700, style: hl.includes(nd) ? "fill:#fff" : ""}, s, nd.n ? `${Math.round(100 * nd.w / nd.n)}%` : "·");
+      el("text", {x: nd.x, y: nd.y + 32, "text-anchor": "middle", "font-size": 10, style: `fill:${css("--muted")}`}, s, nd.n ? `n=${nd.n}` : "");
+    };
+    drawN(root);
+    el("text", {x: 6, y: 252, "font-size": 14, "font-weight": 800}, s, label);
+  }
+  function step() {
+    if (phase === 0) {
+      path = [root]; let nd = root;
+      while (nd.kids.length === 3 && path.length < 3) { const p = nd; nd = nd.kids.reduce((a, b) => ucb(p, b) > ucb(p, a) ? b : a); path.push(nd); }
+      msg.textContent = "seleção: desce pelo maior UCB (valor médio + bónus de exploração)"; render(path, "1 · seleção"); phase = 1;
+    } else if (phase === 1) {
+      const nd = path[path.length - 1], depth = path.length - 1;
+      if (depth < 2 && nd.kids.length < 3) { const i = nd.kids.length, span = depth === 0 ? 170 : 55;
+        const k = {n: 0, w: 0, kids: [], x: nd.x + (i - 1) * span, y: nd.y + 95, idx: i}; nd.kids.push(k); path.push(k); }
+      leaf = path[path.length - 1];
+      msg.textContent = "expansão: um filho novo, uma jogada nossa"; render(path, "2 · expansão"); phase = 2;
+    } else if (phase === 2) {
+      const a = path[1] ? path[1].idx : 1, b = path[2] ? path[2].idx : 1;
+      leaf.v = Math.random() < truth[a][b] ? 1 : 0;
+      msg.textContent = `simulação: os adversários amostrados avançam e a folha vale ${leaf.v ? "bem" : "mal"}`; render(path, "3 · simulação"); phase = 3;
+    } else {
+      path.forEach(nd => { nd.n++; nd.w += leaf.v; });
+      msg.textContent = "retropropagação: o valor sobe por todo o caminho"; render(path, "4 · retropropagação"); phase = 0;
+    }
+  }
+  for (let i = 0; i < 4 * 14; i++) step();
+  msg.textContent = "seleção → expansão → simulação → retropropagação"; render([], "");
+  $("#mcts-play").onclick = () => { if (timer) { clearInterval(timer); timer = null; $("#mcts-play").textContent = "▶ iterar"; return; }
+    $("#mcts-play").textContent = "❚❚"; timer = setInterval(step, 420); };
+  redrawers.push(() => render(path, ""));
+}
+
+/* §9 the table and the counting */
+function straightTable() {
+  const st = DATA.straight, host = $("#g-table");
+  $("#dec-n").textContent = num(st.decisions);
+  const walls = st.wall_buckets.map(([a, b]) => b > 100 ? `${a}+` : (a === b ? `${a}` : `${a}–${b}`));
+  let h = `<p class="note" style="margin:0 0 6px"><b>P(em frente)</b> · linhas: a jogada anterior e as jogadas livres · colunas: células livres à frente</p><table class="probs" style="font-size:13px"><tr><th></th>${walls.map(w => `<th style="text-align:center">${w}</th>`).join("")}</tr>`;
+  [["em frente · 2 livres", "0,2"], ["em frente · 3 livres", "0,3"], ["virou · 2 livres", "1,2"], ["virou · 3 livres", "1,3"]].forEach(([name, k]) => {
+    h += `<tr><td>${name}</td>` + walls.map((_, b) => { const v = st.table[`${k},${b + 1}`];
+      return v === undefined ? "<td></td>" : `<td style="background:color-mix(in srgb,var(--tiago) ${Math.round(v * 85)}%,transparent);color:${v > .55 ? "#fff" : "inherit"};text-align:center">${pt(v)}</td>`; }).join("") + "</tr>";
+  });
+  host.innerHTML = h + "</table>";
+}
+
+/* §10 the k schedule */
+function kChart(getT) {
+  const s = $("#g-k"), K = DATA.k, X = t => 40 + t / 600 * 460, Y = k => 118 - k / 1.6 * 96;
+  const kAt = t => t <= K.ramp[0] ? K.open : t >= K.ramp[1] ? K.late : K.open + (K.late - K.open) * (t - K.ramp[0]) / (K.ramp[1] - K.ramp[0]);
+  function draw() {
+    s.innerHTML = "";
+    el("line", {x1: 40, y1: 118, x2: 500, y2: 118, stroke: css("--line")}, s);
+    [0, 100, 200, 300, 400, 500, 600].forEach(t => el("text", {x: X(t), y: 134, "font-size": 11, "text-anchor": "middle", style: `fill:${css("--muted")}`}, s, t));
+    el("text", {x: 500, y: 148, "font-size": 11, "text-anchor": "end", style: `fill:${css("--muted")}`}, s, "turno");
+    [0.5, 1, 1.5].forEach(k => { el("line", {x1: 40, y1: Y(k), x2: 500, y2: Y(k), stroke: css("--line"), "stroke-dasharray": "2 4"}, s);
+      el("text", {x: 34, y: Y(k) + 4, "font-size": 11, "text-anchor": "end", style: `fill:${css("--muted")}`}, s, pt(k, 1)); });
+    let d = ""; for (let t = 0; t <= 600; t += 5) d += (t ? "L" : "M") + X(t) + "," + Y(kAt(t));
+    el("path", {d, fill: "none", stroke: css("--tiago"), "stroke-width": 3}, s);
+    el("text", {x: 44, y: 12, "font-size": 12, "font-weight": 700}, s, "k por turno: >1 afia a MLP, 1 só a MLP, <1 mistura com a net1");
+    const t = getT(); if (t !== null) el("circle", {cx: X(Math.min(t, 600)), cy: Y(kAt(t)), r: 6, fill: css("--us")}, s);
+  }
+  redrawers.push(draw); draw(); return draw;
+}
+
+/* §11 charts */
+function engCharts() {
+  const p = $("#g-par");
+  [["8 árvores separadas", 8.1, "--trail"], ["1 árvore partilhada", 12.2, "--beatriz"]].forEach(([name, v, c], i) => {
+    el("text", {x: 0, y: 30 + i * 44, "font-size": 14}, p, name);
+    el("rect", {x: 160, y: 12 + i * 44, width: v / 13 * 280, height: 28, rx: 5, fill: css(c)}, p);
+    el("text", {x: 168 + v / 13 * 280, y: 32 + i * 44, "font-size": 14, "font-weight": 700}, p, `prof. ${pt(v, 1)}`);
+  });
+  const b = $("#g-budget"), X = s => 10 + s / 1.5 * 500;
+  el("rect", {x: X(0), y: 14, width: X(1.5) - X(0), height: 34, rx: 5, fill: css("--line")}, b);
+  el("rect", {x: X(0), y: 14, width: X(1.44) - X(0), height: 34, rx: 5, fill: css("--beatriz")}, b);
+  el("rect", {x: X(1.45), y: 14, width: X(1.5) - X(1.45), height: 34, fill: css("--bad")}, b);
+  el("text", {x: X(0) + 8, y: 36, "font-size": 14, style: "fill:#fff", "font-weight": 700}, b, "procura (mediana ~1,44 s)");
+  el("text", {x: X(1.5), y: 66, "font-size": 12, "text-anchor": "end"}, b, "1,5 s: o limite");
+  el("text", {x: X(1.5), y: 86, "font-size": 12, "text-anchor": "end", style: `fill:${css("--muted")}`}, b, "folga: 50 ms + 2 × o maior atraso já medido");
+  const r = $("#g-release"), steps = ["jogar o agente e anotar os módulos e ficheiros que abre", "copiar só esses para submission/",
+    "compilar a cache para cada versão do Numba do Nix do torneio", "a cópia joga exatamente como o original? senão, falha"];
+  steps.forEach((t, i) => { el("rect", {x: 0, y: 4 + i * 40, width: 30, height: 30, rx: 15, fill: css("--beatriz")}, r);
+    el("text", {x: 15, y: 24 + i * 40, "text-anchor": "middle", style: "fill:#fff", "font-weight": 700, "font-size": 14}, r, i + 1);
+    el("text", {x: 42, y: 24 + i * 40, "font-size": 14}, r, t); });
+  const c = $("#g-cold"), Xs = s => 10 + s / 80 * 490;
+  el("text", {x: 10, y: 14, "font-size": 13, "font-weight": 700}, c, "arranque a frio, sem cache");
+  el("rect", {x: Xs(0), y: 22, width: Xs(77) - Xs(0), height: 24, rx: 4, fill: css("--bad")}, c);
+  el("text", {x: Xs(0) + 6, y: 39, "font-size": 13, style: "fill:#fff", "font-weight": 700}, c, "compilar a procura: ~77 s");
+  el("line", {x1: Xs(30), y1: 16, x2: Xs(30), y2: 54, stroke: css("--ink"), "stroke-width": 3}, c);
+  el("text", {x: Xs(30) + 4, y: 70, "font-size": 12}, c, "o torneio espera 30 s");
+}
+
+/* §12 forest plot, tournament, drain, questions */
+function forest() {
+  const s = $("#g-forest"), rows = [
+    ["entraram", null], ["net1 vs MCTS sem rede (torneio interno)", 64, -.87, -2.10, .36], ["tabela dos adversários vs rede ≤7 células", 201, -1.13, -1.64, -.61],
+    ["MLP na raiz (k = 1) vs sem MLP", 72, -.84, -1.66, -.02], ["k 1,5→0,5 vs k fixo 0,5", 130, -.84, -1.42, -.26],
+    ["árvore partilhada vs 8 árvores", 9, -.10, -.99, .80], ["média de 20 MLPs vs uma (campo realista)", 163, -.89, -1.61, -.17],
+    ["não entraram", null], ["reaproveitar a árvore", 48, .97, -.28, 2.27], ["folha pelo tempo de vida", 127, -.13, -.93, .70],
+    ["adversários hostis", 127, .50, -.30, 1.33], ["rollout de 8 passos", 127, 1.59, .89, 2.31], ["prever adversários por clones", 58, .92, -.30, 2.14],
+    ["MLP ensinada nos erros", 68, -.33, -1.54, .88], ["rede destilada das 20 abaixo da raiz", 50, .34, -.98, 1.66]];
+  const X = v => 360 + v / 2.5 * 90;
+  el("line", {x1: X(0), y1: 4, x2: X(0), y2: 405, stroke: css("--ink"), "stroke-width": 1.5}, s);
+  [-2, -1, 1, 2].forEach(v => { el("line", {x1: X(v), y1: 4, x2: X(v), y2: 405, stroke: css("--line"), "stroke-dasharray": "2 4"}, s);
+    el("text", {x: X(v), y: 418, "font-size": 10, "text-anchor": "middle", style: `fill:${css("--muted")}`}, s, (v > 0 ? "+" : "") + v); });
+  el("text", {x: X(-0.1), y: 8, "font-size": 11, "text-anchor": "end", style: `fill:${css("--good")}`}, s, "← melhor");
+  rows.forEach((r, i) => {
+    const y = 16 + i * 26.5;
+    if (r[1] === null) { el("text", {x: 0, y: y + 4, "font-size": 13, "font-weight": 800}, s, r[0]); return; }
+    const [name, n, m, lo, hi] = r, c = hi < 0 ? css("--good") : lo > 0 ? css("--bad") : css("--muted");
+    el("text", {x: 8, y: y + 4, "font-size": 11.5}, s, `${name} (${n})`);
+    el("line", {x1: X(lo), y1: y, x2: X(hi), y2: y, stroke: c, "stroke-width": 3}, s);
+    el("circle", {cx: X(m), cy: y, r: hi < 0 || lo > 0 ? 6 : 4.5, fill: c}, s);
+  });
+}
+function tournament() {
+  const s = $("#g-tour"), pts = [["9 nov", 1, 6], ["10 nov", 5, 8], ["16 nov", 1, 15], ["17 nov", 8, 14], ["21 nov–1 dez", 6.9, 16],
+    ["25 nov", null, 16], ["2 dez", 11.6, 16], ["5 dez", 7.63, 16]];
+  el("text", {x: 0, y: 14, "font-size": 13, "font-weight": 700}, s, "o nosso lugar por execução (em cima é melhor)");
+  const X = i => 60 + i * 66, Y = r => 34 + (r - 1) / 15 * 118;
+  [1, 4, 8, 12, 16].forEach(r => { el("line", {x1: 40, y1: Y(r), x2: 550, y2: Y(r), stroke: css("--line"), "stroke-dasharray": "2 4"}, s);
+    el("text", {x: 34, y: Y(r) + 4, "font-size": 10, "text-anchor": "end", style: `fill:${css("--muted")}`}, s, r); });
+  pts.forEach(([d, r, of], i) => {
+    el("text", {x: X(i), y: 178, "font-size": 10, "text-anchor": "middle", style: `fill:${css("--muted")}`}, s, d);
+    if (r === null) { el("text", {x: X(i), y: Y(16) + 6, "font-size": 18, "text-anchor": "middle", style: `fill:${css("--bad")}`}, s, "✕");
+      el("text", {x: X(i), y: Y(16) - 12, "font-size": 10, "text-anchor": "middle"}, s, "cache"); return; }
+    el("circle", {cx: X(i), cy: Y(r), r: 7, fill: css(r <= 5 ? "--good" : r >= 10 ? "--bad" : "--beatriz")}, s);
+    el("text", {x: X(i), y: Y(r) - 11, "font-size": 11, "text-anchor": "middle", "font-weight": 700}, s, `${Number.isInteger(r) ? r + ".º" : pt(r, 1)}/${of}`);
+  });
+}
+function drainChart(games) {
+  const s = $("#g-drain"), top = 6000;
+  const X = t => 46 + t / 1200 * 490, Y = v => 150 - Math.min(v, top) / top * 128;
+  el("text", {x: 46, y: 14, "font-size": 13, "font-weight": 700}, s, "o nosso território por turno (depois de isolados, a região)");
+  [0, 3000, 6000].forEach(v => { el("line", {x1: 46, y1: Y(v), x2: 540, y2: Y(v), stroke: css("--line"), "stroke-dasharray": "2 4"}, s);
+    el("text", {x: 40, y: Y(v) + 4, "font-size": 10, "text-anchor": "end", style: `fill:${css("--muted")}`}, s, num(v)); });
+  [[games.bom, "--good", "2.º lugar (03)"], [games.mau, "--bad", "15.º lugar (05)"]].forEach(([g, c, name]) => {
+    const val = r => r.sealed ? (r.region || 0) : r.terr;
+    let d = ""; g.d.rows.forEach((r, t) => { d += (t ? "L" : "M") + X(t).toFixed(1) + "," + Y(val(r)).toFixed(1); });
+    el("path", {d, fill: "none", stroke: css(c), "stroke-width": 2.5}, s);
+    const last = g.d.rows.length - 1;
+    el("text", {x: Math.min(X(last) + 4, 470), y: Y(val(g.d.rows[last])) - 6, "font-size": 12, "font-weight": 700, style: `fill:${css(c)}`}, s, name);
+    if (g.d.sealed_at !== null) el("circle", {cx: X(g.d.sealed_at), cy: Y(val(g.d.rows[g.d.sealed_at])), r: 5, fill: css(c)}, s);
+  });
+  [0, 300, 600, 900, 1200].forEach(t => el("text", {x: X(t), y: 163, "font-size": 10, "text-anchor": "middle", style: `fill:${css("--muted")}`}, s, t));
+  el("text", {x: 540, y: 175, "font-size": 11, "text-anchor": "end", style: `fill:${css("--muted")}`}, s, "turno · ● ficámos isolados");
+}
+function qa() {
+  const items = [
+    ["Porquê MCTS e não minimax?", "Com 16 jogadores simultâneos o minimax só vê 2–3 rondas, e só porque o BRS deixa responder um adversário de cada vez. O MCTS amostra os adversários com o modelo do que eles fazem e chega a profundidade ~12. No teste com 12 MCTS e 4 minimax (10 partidas), o MCTS ganhou as 10, e o mm_brs (8,70) e o mm_maxn (9,40) não se separaram dele (7,61)."],
+    ["Como sabem que uma melhoria não é sorte?", "Partidas emparelhadas (mesma semente, mesmos lugares), IC 95% e uma regra de decisão escrita antes dos resultados. Há muito ruído (r = +0,09 entre repetições), por isso precisámos de ~160 pares para ver 0,9 lugares."],
+    ["Porque não um AlphaZero completo?", "Tentámos: um AlphaZero de tabuleiro inteiro só com self-play empatou com o MCTS em 32² e ficou 0,71 lugares atrás em 64². Em 128² com 16 jogadores não havia computação para o treinar."],
+    ["O campo realista não favorece o vosso agente?", "É mais fácil do que o torneio por ~1 lugar (5,79 contra 6,8–7,0), mas ordena as variantes de forma estável. Foi calibrado com transcrições até 1 dez., e as equipas mudam de agente."],
+    ["Porque é que medidas fora do jogo não previram as partidas?", "Medem acerto em posições isoladas. O jogo premeia o que acontece depois, nas regiões e no fecho, e prever melhor o lugar não é o mesmo que escolher melhor entre jogadas quase iguais."],
+    ["Qual a maior limitação?", "Perdemos território entre os turnos 200 e 500. Chegamos ao turno 200 com o maior território de todas as equipas e guardamos só 0,56 dele até ficarmos isolados, contra 0,93 da equipa mais forte. Três correções testadas não resultaram."]];
+  $("#qa").innerHTML = items.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join("");
+}
+
+/* the viewers, section by section */
+function teamLegend(g) {
+  const order = g.d.ranks.map((r, s) => [r, s]).sort((a, b) => a[0] - b[0]);
+  return `<div class="legend">${order.map(([r, s]) => `<span><span class="key" style="background:${s === g.us ? css("--us") : PAL[s % 16]}"></span>${String(r).replace(".", ",")}. ${g.d.teams[s]}</span>`).join("")}</div>`;
+}
+function start() {
+  const bom = new Game(DATA.bom), mau = new Game(DATA.mau);
+  const sealB = bom.d.sealed_at, lastB = bom.d.rows.length - 1, openB = sealB ?? lastB;
+  viewer($("#v-hero"), bom, {all: true, autoplay: true, per: 4, speed: 45});
+  $("#v-hero").insertAdjacentHTML("beforeend", teamLegend(bom));
+  rulesAnim(); grading(); encoding(bom); alphabeta(); brsDiagram(); mctsAnim(); straightTable(); engCharts(); forest(); tournament(); qa();
+
+  // §3 spatial analysis, computed here from the replayed board
+  let wave = null, sp = null;
+  sp = viewer($("#v-spatial"), bom, {follow: 64, start: 150, to: lastB, layers: [
+    {key: "vor", label: "território de cada mota (Voronoi)", colour: "#8a4fc4", on: true, src: e => {
+      const v = bfsFrom(e.g.occ(e.t), e.n, e.g.heads[e.t]);
+      for (let c = 0; c < e.n * e.n; c++) { const s = v.own[c]; if (s < 0) continue; const p = e.P(c); if (!p) continue;
+        e.ctx.globalAlpha = s === e.g.us ? .38 : .22; e.ctx.fillStyle = s === e.g.us ? css("--us") : PAL[s % 16]; e.ctx.fillRect(p[0], p[1], e.S, e.S); } }},
+    {key: "fill", label: "flood fill da nossa cabeça", colour: "#e0a000", on: false, src: e => {
+      const v = bfsFrom(e.g.occ(e.t), e.n, [[e.hc, 0]]), upto = wave === null ? Infinity : wave;
+      e.ctx.fillStyle = "#e0a000"; e.ctx.globalAlpha = .55;
+      for (const c of v.order) { if (v.dist[c] > upto) break; const p = e.P(c); if (p) e.ctx.fillRect(p[0], p[1], e.S, e.S); } }},
+    {key: "win", label: "janela 15×15 da rede", colour: "#0f8a8a", on: true, src: e => {
+      const p = e.P(e.hc); if (!p) return; e.ctx.strokeStyle = "#0f8a8a"; e.ctx.lineWidth = 3; e.ctx.strokeRect(p[0] - 7 * e.S, p[1] - 7 * e.S, 15 * e.S, 15 * e.S); }}],
+    note: t => {
+      const occ = bom.occ(t), hc = bom.lastHead(t), reach = bfsFrom(occ, bom.n, [[hc, 0]]).order.length, r = bom.row(t);
+      return `<p><b>alcançável:</b> ${num(reach)} células<br><b>o nosso território:</b> ${r ? num(r.terr) : "–"} células<br><b>motas vivas:</b> ${bom.heads[t].length}</p>
+        <p class="note">a janela, rodada com a nossa frente para cima (o que a net1 lê; roxo = outras cabeças):</p>
+        <canvas class="inline-cv c-win" width="150" height="150"></canvas>
+        <p><button type="button" class="wave-btn">▶ onda do flood fill</button></p>`; },
+    onDraw: t => {
+      const cv = $("#v-spatial .c-win"); if (!cv) return; const ctx = cv.getContext("2d"), n = bom.n, S = 10;
+      const occ = bom.occ(t), hc = bom.lastHead(t), h = bom.hdg[t][bom.us], r0 = Math.floor(hc / n), c0 = hc % n;
+      const heads = new Set(bom.heads[t].filter(x => x[1] !== bom.us).map(x => x[0]));
+      const rh = (h + 1) % 4;
+      for (let f = -7; f <= 7; f++) for (let s = -7; s <= 7; s++) {
+        const c = ((r0 + f * DR[h] + s * DR[rh] + 2 * n) % n) * n + (c0 + f * DC[h] + s * DC[rh] + 2 * n) % n;
+        ctx.fillStyle = heads.has(c) ? "#6b4fc4" : (f === 0 && s === 0) ? css("--us") : occ[c] ? (bom.by[c] === bom.us ? "#e88a84" : css("--trail")) : css("--free");
+        ctx.fillRect((s + 7) * S, (7 - f) * S, S - 1, S - 1);
+      }
+      const btn = $("#v-spatial .wave-btn");
+      if (btn) btn.onclick = () => {
+        const box = [...$("#v-spatial").querySelectorAll(".layers input")][1]; if (!box.checked) box.click();
+        wave = 0; const id = setInterval(() => { wave += 2; sp.draw(); if (wave > 200) { clearInterval(id); wave = null; sp.draw(); } }, 45); };
+    }});
+
+  // §4 baselines: what each one scores, computed here at our seat
+  viewer($("#v-base"), bom, {follow: 48, start: 120, to: openB, layers: [
+    {key: "bvor", label: "o nosso território depois da jogada do voronoi_greedy", colour: "#1f8a4c", on: true, src: e => {
+      const b = baselineScores(e.g, e.t), o = b.moves[b.voronoi]; if (!o) return;
+      e.ctx.fillStyle = "#1f8a4c"; e.ctx.globalAlpha = .32;
+      for (let c = 0; c < e.n * e.n; c++) if (o.own[c] === e.g.us) { const p = e.P(c); if (p) e.ctx.fillRect(p[0], p[1], e.S, e.S); } }},
+    {key: "bmoves", label: "as 3 jogadas (F, E, D)", colour: "#c26a00", on: true, src: e => {
+      baselineScores(e.g, e.t).moves.forEach((o, m) => { if (!o) return; const p = e.P(o.cell); if (!p) return;
+        e.ctx.strokeStyle = "#c26a00"; e.ctx.lineWidth = 3; e.ctx.strokeRect(p[0] - 2, p[1] - 2, e.S + 4, e.S + 4);
+        e.ctx.fillStyle = css("--ink"); e.ctx.font = `800 ${Math.max(12, e.S + 2)}px system-ui`; e.ctx.fillText("FED"[m], p[0] + e.S + 4, p[1] + e.S); }); }}],
+    note: t => {
+      const b = baselineScores(bom, t), r = bom.row(t);
+      const cell = (o, k) => o ? (k === "free" ? (o.free ? "não" : "<b style='color:var(--bad)'>sim</b>") : num(o[k])) : "<b style='color:var(--bad)'>bate</b>";
+      return `<table class="probs"><tr><th></th>${MOVES.map(m => `<th>${m}</th>`).join("")}</tr>
+        <tr><td>outra mota pode lá entrar?</td>${b.moves.map(o => `<td>${cell(o, "free")}</td>`).join("")}</tr>
+        <tr><td><b>greedy_space</b>: espaço</td>${b.moves.map((o, m) => `<td class="${m === b.greedy ? "pick" : ""}">${cell(o, "space")}</td>`).join("")}</tr>
+        <tr><td><b>voronoi_greedy</b>: território</td>${b.moves.map((o, m) => `<td class="${m === b.voronoi ? "pick" : ""}">${cell(o, "terr")}</td>`).join("")}</tr></table>
+        <p>greedy_space jogaria <b>${MOVES[b.greedy]}</b>, voronoi_greedy <b>${MOVES[b.voronoi]}</b>.<br>O nosso agente jogou <b>${r ? MOVES[r.played] : "–"}</b>.</p>
+        <p class="note">Calculado aqui, no browser, com a regra de cada agente. A negrito está a escolha de cada um. No início quase todo o tabuleiro é alcançável, e por isso o espaço quase não distingue as jogadas.</p>`; }});
+
+  // §5 endgame
+  const endG = mau, endFrom = mau.d.sealed_at ?? (mau.d.rows.length - 1), endLast = mau.d.rows.length - 1;
+  const r0 = endG.row(endFrom), filled = endLast - endFrom + 1;
+  $("#fill-stats").innerHTML = r0 && r0.sealed ? `<div class="card"><b>Partida 05 de 5 dez.</b>: isolados no turno ${endFrom}, numa região de ${num(r0.region)} células
+    (limite das cores ${num(r0.colour)}, árvore de salas ${num(r0.tree)}). Ainda jogámos ${num(filled)} turnos, ${pt(filled / r0.tree)} do menor limite.</div>` : "";
+  viewer($("#v-end"), endG, {follow: 40, start: endFrom, from: Math.max(0, endFrom - 30), to: endLast, per: 3, speed: 70, layers: [
+    {key: "rooms", label: "salas da nossa região", colour: "#2f6fd6", style: "rooms", on: true},
+    {key: "cut", label: "células de corte", colour: "--ink", style: "dot", on: true},
+    {key: "par", label: "as casas pretas do xadrez", colour: "#333", on: false, src: e => {
+      e.ctx.fillStyle = css("--ink"); e.ctx.globalAlpha = .4;
+      e.g.map(e.t, "room", c => { if ((Math.floor(c / e.n) + c % e.n) % 2) return; const p = e.P(c); if (p) e.ctx.fillRect(p[0], p[1], e.S, e.S); }); }}],
+    note: t => { const r = endG.row(t); if (!r || !r.sealed) return `<p>turno ${t}: ainda há motas que chegam à nossa região.</p>`;
+      return `<p><b>região:</b> ${num(r.region)} células<br><b>limite das cores:</b> ${num(r.colour)}<br><b>árvore de salas:</b> ${num(r.tree)}</p>
+        <p class="note">O solver escolhe a jogada que guarda mais células utilizáveis (o menor dos dois limites) duas jogadas à frente. Ponham "seguir a nossa mota" para ver o enchimento de perto.</p>`; }});
+
+  // §6 plain minimax: the nearest opponent and the 3×3 values
+  const fmt = v => Math.abs(v) >= 1e6 ? (v > 0 ? "vitória" : "morte") : (v > 0 ? "+" : "") + num(v);
+  viewer($("#v-mm"), bom, {follow: 64, start: 120, to: openB, layers: [
+    {key: "mmus", label: "as nossas células (só nós e ele)", colour: "--us", on: true, style: "area"},
+    {key: "mmthem", label: "as do adversário mais próximo", colour: "#c26a00", on: true, style: "area"}],
+    after: e => { const r = bom.row(e.t); if (!r || r.mm_opp === undefined) return; const p = e.P(bom.head(e.t, r.mm_opp)); if (!p) return;
+      e.ctx.strokeStyle = "#c26a00"; e.ctx.lineWidth = 3; e.ctx.beginPath(); e.ctx.arc(p[0] + e.S / 2, p[1] + e.S / 2, e.S * 2.4, 0, 7); e.ctx.stroke(); },
+    note: t => { const r = bom.row(t); if (!r || !r.mm) return "<p>isolados: já não há adversário para procurar.</p>";
+      const mins = r.mm.map(row => Math.min(...row)), best = mins.indexOf(Math.max(...mins));
+      return `<p class="note" style="margin-top:0">O <code>minimax</code> de uma ronda contra <b>${bom.d.teams[r.mm_opp]}</b>: a nossa jogada (linhas) × a resposta dele (colunas), em território nosso − dele.</p>
+        <table class="matrix"><tr><th></th>${MOVES.map(m => `<th>${m}</th>`).join("")}<th>pior caso</th></tr>` +
+        r.mm.map((row, a) => `<tr><th>${MOVES[a]}</th>${row.map(v => `<td class="${v === mins[a] ? "min" : ""}">${fmt(v)}</td>`).join("")}<td class="${a === best ? "best" : ""}"><b>${fmt(mins[a])}</b></td></tr>`).join("") +
+        `</table><p>Fica com a linha cujo pior caso é melhor: <b>${MOVES[best]}</b>. O nosso agente jogou <b>${MOVES[r.played]}</b>.</p>`; }});
+
+  // §7 BRS: its principal line
+  viewer($("#v-brs"), bom, {follow: 64, start: 120, to: openB, layers: [
+    {key: "pvus", label: "a nossa linha principal", colour: "#2f6fd6", style: "line", on: true},
+    {key: "pvthem", label: "a resposta do adversário que mais nos prejudica", colour: "#c26a00", style: "line", on: true}],
+    after: e => { const r = bom.row(e.t); if (!r || !r.brs_who) return; r.brs_who.forEach(s => { const p = e.P(bom.head(e.t, s)); if (!p) return;
+      e.ctx.strokeStyle = "#c26a00"; e.ctx.lineWidth = 3; e.ctx.beginPath(); e.ctx.arc(p[0] + e.S / 2, p[1] + e.S / 2, e.S * 1.9, 0, 7); e.ctx.stroke(); }); },
+    note: t => { const r = bom.row(t); if (!r || r.brs === undefined) return "<p>isolados: joga o enchimento.</p>";
+      return `<p>O <b>mm_brs_fast</b> na nossa posição, com ${pt(DATA.brs_seconds, 1)} s:<br>chegou a <b>${r.brs_depth}</b> ronda${r.brs_depth === 1 ? "" : "s"} e jogaria <b>${MOVES[r.brs]}</b>.</p>
+        <p>Quem responde na linha principal: <b>${r.brs_who.length ? r.brs_who.map(s => bom.d.teams[s]).join(", ") : "–"}</b>.</p>
+        <p>O nosso agente jogou <b>${MOVES[r.played]}</b>.</p><p class="note">Nos jogos o mm_brs_fast tem 0,75 s. Aqui teve 0,3 s, para gravar a partida inteira.</p>`; }});
+
+  // §8 MCTS: where the search went
+  viewer($("#v-mcts"), bom, {follow: 48, start: 120, to: openB, layers: [
+    {key: "own", label: "por onde a nossa mota simulada passou", colour: "--us", on: true},
+    {key: "opp", label: "por onde os adversários simulados passaram", colour: "#6b4fc4", on: true}],
+    note: t => { const r = bom.row(t); if (!r || !r.visits) return "<p>isolados: o solver joga e a procura pára.</p>";
+      const tot = r.visits.reduce((a, b) => a + b, 0) || 1;
+      return `<p class="note" style="margin-top:0">Uma procura de 800 iterações nesta posição (net1 + a tabela dos adversários, uma árvore):</p>` +
+        probsTable([["visitas na raiz", r.visits.map(v => v / tot), "var(--tiago)"]], r.search) +
+        `<p>A procura escolhe <b>${MOVES[r.search]}</b>. O agente submetido jogou <b>${MOVES[r.played]}</b>.</p>
+        <p class="note">Quanto mais escura a célula, mais iterações passaram por ela (escala log). A procura evita os sítios por onde os adversários passam.</p>`; }});
+
+  // §9 the opponent model against what the opponents did
+  viewer($("#v-opp"), bom, {follow: 64, start: 60, to: openB, layers: [
+    {key: "opp", label: "onde a tabela põe os adversários nas simulações", colour: "#6b4fc4", on: true},
+    {key: "real", label: "por onde eles passaram de facto (10 turnos seguintes)", colour: "#c26a00", on: true, src: e => {
+      e.ctx.fillStyle = "#c26a00"; const m = Math.max(1, e.S * .28);
+      for (let k = e.t; k < Math.min(e.t + 10, e.g.T); k++) e.g.d.steps[k].enter.forEach(([c, s]) => { if (s === e.g.us) return; const p = e.P(c); if (p) e.ctx.fillRect(p[0] + m, p[1] + m, e.S - 2 * m, e.S - 2 * m); }); }}],
+    note: () => `<p class="note" style="margin-top:0">A roxo, as células por onde os adversários simulados passaram em 800 iterações. A laranja, por onde os adversários reais passaram nos 10 turnos seguintes. A tabela aposta em <b>seguir em frente</b>: as manchas roxas são riscas à frente de cada cabeça.</p>`});
+
+  // §10 networks: what each one reads
+  let netT = 150, kDraw = null;
+  viewer($("#v-net"), bom, {follow: 0, start: 150, to: lastB, layers: [
+    {key: "ext", label: "MLP: o tabuleiro em blocos 4×4 até 64", colour: "#2f6fd6", on: true},
+    {key: "win", label: "net1 e MLP: a janela 15×15", colour: "#0f8a8a", on: true},
+    {key: "heads", label: "MLP: as 8 cabeças mais próximas", colour: "#e0a000", style: "dot", on: true},
+    {key: "terr", label: "a folha: o nosso território", colour: "--us", on: false, style: "area"}],
+    onDraw: t => { netT = t; if (kDraw) kDraw(); },
+    note: t => { const r = bom.row(t); if (!r) return "";
+      if (r.sealed) return `<p>Isolados desde o turno ${bom.d.sealed_at}: joga o solver.</p>`;
+      return probsTable([["net1", r.net, "#0f8a8a"], ["média das 20 MLPs", r.mean, "#2f6fd6"], [`raiz (k = ${pt(r.k)})`, r.prior, "var(--us)"]], r.played) +
+        `<p>Jogada feita: <b>${MOVES[r.played]}</b> · território ${num(r.terr)} células</p>
+        <p class="note">Entre as 20 sementes: ${r.lo.map((v, m) => `${MOVES[m]} ${pt(v)}–${pt(r.hi[m])}`).join(" · ")}.</p>`; }});
+  kDraw = kChart(() => netT);
+
+  drainChart({bom, mau});
+  if (location.hash && $(location.hash)) { document.documentElement.style.scrollBehavior = "auto"; $(location.hash).scrollIntoView(); }
+}
+railObs = new IntersectionObserver(es => es.forEach(e => {
+  if (e.isIntersecting) rail.querySelectorAll("a").forEach(a => a.classList.toggle("on", a.getAttribute("href") === "#" + e.target.id));
+}), {threshold: 0.45});
+document.querySelectorAll("section").forEach(s => railObs.observe(s));
+unpack().then(start).catch(e => { document.body.insertAdjacentHTML("afterbegin", `<p style="color:red;padding:20px">Erro ao ler os dados: ${e}</p>`); throw e; });
+</script>
+</body>
+</html>

@@ -36,4 +36,14 @@ uv run python docs/apresentacao/build.py
 uv run python docs/apresentacao/build.py <caminho para transcripts.zip>
 ```
 
-O `dados.json.gz` guarda o que foi calculado das partidas; só muda com o segundo comando.
+O `dados.json.gz` guarda o que foi calculado das partidas oficiais; só muda com o segundo comando.
+
+As secções que explicam um agente (baselines, minimax, BRS, MCTS) usam partidas jogadas por esse agente, contra 15
+agentes da equipa. O que o agente calcula é gravado no momento em que decide. Ficam em `jogos/`, e o `build.py`
+junta-as à página. Para jogar uma de novo (o tempo depende de quanto o agente sobrevive):
+
+```bash
+uv run python docs/apresentacao/jogos.py iterative --seed 22   # voronoi, iterative, brs, acaso, mcts ou redes
+```
+
+Sementes usadas: voronoi 11, iterative 22, brs 21, acaso 15 (§8, MCTS com os adversários ao acaso), mcts 22 (§9, com a tabela) e redes 21 (§10, com as redes na raiz).

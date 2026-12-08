@@ -8,15 +8,15 @@ plays, the page gets, as cell maps (experiments/mapview.py's levels, packed as t
   win, ext, heads  what the networks read: net1's 15×15 window, the MLPs' 4×4 blocks of the board beyond it out to
                    distance 64, the 8 nearest other heads (as agents/mcts/fovea_root.py builds them)
   terr             the cells the leaf counts as ours (Voronoi: nearer our head than any other)
-  own, opp         where a search went: the cells our rider and the simulated opponents entered, share of 800
-                   iterations, log scale (experiments/2026-11-12-opponent-model/search_record.py: net1, the
-                   P(straight) table with counting; one tree, without the MLP priors of the submitted agent)
   room, rooms, cut once nobody else can reach us: the region, its rooms (biconnected blocks) and the cut cells
                    between them (tron/standard/fill.py)
 
-and per turn: net1's move probabilities, the 20 MLPs' mean (min-max), the root blend at that turn's k, the search's
-root visits, the move played, territory, and once sealed the region and its two bounds. Flood fill, Voronoi of every
-rider and the rotated window the page computes itself from the replayed board.
+and per turn: net1's move probabilities, the 20 MLPs' mean (min-max), the root blend at that turn's k, the
+move played, territory, and once sealed the region and its two bounds. Flood fill, Voronoi of every rider and the
+rotated window the page computes itself from the replayed board.
+
+The games of the sections that explain one agent (baselines, minimax, BRS, MCTS) are played by that agent:
+jogos.py makes them into jogos/*.json.gz, and every build adds them to the page.
 """
 import argparse
 import base64
@@ -35,87 +35,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "experiments"), str(ROOT / "experiments" /
 
 GAMES = {"bom": "2026-12-05/03.txt", "mau": "2026-12-05/05.txt"}
 TEAM = "the-gummy-bears"
-KEYS = ("win", "ext", "heads", "terr", "own", "opp", "room", "rooms", "cut", "mmus", "mmthem", "pvus", "pvthem")
-SEARCH_ENTRY = "MCTS_NET_D"      # search_record's "counting": net1 + straight_staff_open.json + counting 20
-BRS_SECONDS = 0.3                # mm_brs_fast's clock here (0.75 s in its games): the page says so
-
-
-def plain_minimax(board, heads, heading, alive, me):
-    """agents/minimax at our seat: the nearest opponent, the 3×3 values (our move × its reply) and the two riders'
-    Voronoi cells in that reduced game (the others stand still as trail)."""
-    from leafbench import voronoi
-
-    from agents.minimax import search as M
-    n = board.shape[0]
-    opp = M.nearest_opponent(heads, alive, me, n)
-    if opp is None:
-        return None
-    pair = [me, opp]
-    state = (board.copy(), heads[pair].copy(), heading[pair].copy(), np.ones(2, np.bool_))
-    values = [[int(M.evaluate(M.result(state, a, b))) for b in range(3)] for a in range(3)]
-    owner = voronoi(state[0], state[1], state[3])[0]
-    return opp, values, np.flatnonzero(owner.ravel() == 0), np.flatnonzero(owner.ravel() == 1)
-
-
-def brs_line(board, heads, heading, alive, me):
-    """mm_brs_fast's search at our seat for BRS_SECONDS: (depth reached, move, our principal line's cells, the
-    replying opponents' cells, who replied). The line is read from its remembered best moves (_best, _child)."""
-    import time
-
-    from agents.mm_brs_fast import search as B
-    from agents.mm_paranoid.search import first_safe_move, nearest_opponents
-    from tron.standard.rules import step
-    n = board.shape[0]
-    team = nearest_opponents(heads, alive, me, n, len(alive))
-    if not team:
-        return None
-    riders = [me, *team]
-    state = (board, heads[riders], heading[riders], np.ones(len(riders), np.bool_), np.zeros((0, 2), np.int32))
-    B.base.deadline = time.perf_counter() + BRS_SECONDS
-    best, reached = first_safe_move(board, heads, heading, me), 0
-    B.clear()
-    for depth in range(1, B.base.MAX_DEPTH + 1):
-        try:
-            best, value = B.search(state, depth)
-        except B.base.OutOfTime:
-            break
-        reached = depth
-        if abs(value) >= B.base.WIN:
-            break
-    # the line: from the root, our remembered move, then the opponents' remembered branch, and on
-    b, hs, hd, al = board.copy(), heads[riders].astype(np.int32), heading[riders].astype(np.int8), np.ones(len(riders), np.bool_)
-    us, them, who_all, node = [], [], [], 0
-    for _ in range(max(reached, 1)):
-        ours = int(B._best[node]) if node >= 0 else -1
-        if ours < 0:
-            break
-        opp = int(B._child[node, ours])
-        branch = int(B._best[opp]) if opp >= 0 else -1
-        mv = np.zeros(len(riders), np.int32)
-        mv[0] = ours
-        for i in range(1, len(riders)):
-            if al[i]:
-                mv[i] = B._safe_move(b, hs, hd, i)
-        who = -1
-        if branch >= 0:
-            k = branch // 3
-            for i in range(1, len(riders)):
-                if al[i]:
-                    if k == 0:
-                        who = i
-                        break
-                    k -= 1
-            mv[who] = branch % 3
-        step(b, hs, hd, al, np.full(len(riders), -1, np.int32), 0, mv)
-        if al[0]:
-            us.append(int(hs[0, 0]) * n + int(hs[0, 1]))
-        if who > 0 and al[who]:
-            them.append(int(hs[who, 0]) * n + int(hs[who, 1]))
-            who_all.append(riders[who])
-        if branch < 0 or not al[0]:
-            break
-        node = int(B._child[opp, branch])
-    return reached, int(best), us, them, sorted(set(who_all))
+KEYS = ("win", "ext", "heads", "terr", "own", "opp", "room", "rooms", "cut", "mmus", "mmthem", "pvus", "pvthem")   # the page reads keys by index
 
 
 def rooms_of(board, r, c):
@@ -150,7 +70,6 @@ def rooms_of(board, r, c):
 
 
 def one_game(text):
-    import search_record as SR
     from leafbench import voronoi
     from mapview import levels_of
 
@@ -167,17 +86,10 @@ def one_game(text):
     starts = np.asarray(g["starts"])
     seeds, net1 = sharp.seeds(), play.net("MCTS_NET")
     board = np.zeros((n, n), np.uint8)
-    owner16 = np.zeros((n, n), np.int16)                    # search_record's board: rider + 1 per cell
     heads = np.ascontiguousarray(starts[:, :2], np.int32)
     heading = np.ascontiguousarray(starts[:, 2], np.int8)
     board[heads[:, 0], heads[:, 1]] = 1
-    for i, (r, c) in enumerate(heads):
-        owner16[r, c] = i + 1
     alive, death = np.ones(R, np.bool_), np.full(R, -1, np.int32)
-    play._seats.clear()
-    play._field.clear()
-    forest = play.new_forest(1, play.CAPACITY, 0)
-    counts = np.zeros((R, n * n), np.int32)
     turns, rows, t, sealed_at = {}, [], 0, None
     r3 = lambda p: [round(float(v), 3) for v in p]
     while t < len(mv) and alive[me] and alive.sum() > 1:
@@ -210,29 +122,9 @@ def one_game(text):
             maps["rooms"] = list(cells.items())
             maps["cut"] = [(c, 8) for c in cuts]
             row.update(sealed=True, region=len(cells), colour=int(colour), tree=int(tree))
-        else:
-            b, hs, hd, al, _ = SR.view(owner16, heads, heading, alive, me)
-            move, root = SR.one_search(SEARCH_ENTRY, b, hs, hd, al, forest, counts)
-            maps["own"] = [tuple(x) for x in SR.levels(counts[0])]
-            maps["opp"] = [tuple(x) for x in SR.levels(counts[1:len(hs)].sum(0))]
-            row.update(visits=root, search=int(move))
-            mm = plain_minimax(board, heads, heading, alive, me)
-            if mm:
-                opp, values, mine, theirs = mm
-                maps["mmus"] = [(int(c), 8) for c in mine]
-                maps["mmthem"] = [(int(c), 8) for c in theirs]
-                row.update(mm_opp=int(opp), mm=values)
-            line = brs_line(board, heads, heading, alive, me)
-            if line:
-                depth, move, us, them, who = line
-                maps["pvus"] = [(c, 1 + min(7, i)) for i, c in enumerate(us)]
-                maps["pvthem"] = [(c, 1 + min(7, i)) for i, c in enumerate(them)]
-                row.update(brs_depth=depth, brs=move, brs_who=who)
         turns[t] = maps
         rows.append(row)
         t = nb_step(board, heads, heading, alive, death, t, mv[t])
-        for i in np.flatnonzero(alive):
-            owner16[heads[i, 0], heads[i, 1]] = i + 1
         if t % 100 == 0:
             print("  turn", t, flush=True)
     game = dict(n=n, starts=starts.tolist(), moves=mv.tolist())
@@ -253,6 +145,17 @@ def pack_maps(turns, stream):
     return index
 
 
+def days_of(z):
+    """Every day of the weekly runs in the zip: [day, our place in each game (None when we did not play), riders]."""
+    from data.import_games import parse_transcript
+    out = {}
+    for name in sorted(x for x in z.namelist() if x.endswith(".txt")):
+        g = parse_transcript(z.read(name).decode())
+        day = out.setdefault(name.split("/")[0], [[], len(g["teams"])])
+        day[0].append(float(g["ranks"][g["teams"].index(TEAM)]) if TEAM in g["teams"] else None)
+    return [[d, ranks, riders] for d, (ranks, riders) in out.items()]
+
+
 def compute(zip_path):
     from mapview import _replay
     z = zipfile.ZipFile(zip_path)
@@ -266,10 +169,28 @@ def compute(zip_path):
                     heading=[int(h) for *_, h in game["starts"]], steps=steps, index=pack_maps(turns, stream))
         data[name] = info
     table = json.loads((ROOT / "agents" / "mcts" / "weights" / "straight_staff_open.json").read_text())
+    data["dias"] = days_of(z)
     data["straight"] = {k: table[k] for k in ("decisions", "wall_buckets", "table", "markov")}
     from agents.mcts import sharp
     data["k"] = dict(ramp=list(sharp.RAMP), open=sharp.K_OPEN, late=sharp.K_LATE)
-    data["brs_seconds"] = BRS_SECONDS
+    packed = base64.b64encode(gzip.compress(np.asarray(stream, np.uint16).astype("<u2").tobytes(), 9)).decode()
+    return data, packed
+
+
+def with_games(data, packed):
+    """The official games' data plus jogos/*.json.gz (jogos.py), whose maps are packed after the official ones."""
+    from mapview import _replay
+    stream = np.frombuffer(gzip.decompress(base64.b64decode(packed)), "<u2").astype(np.int64).tolist()
+    for path in sorted((HERE / "jogos").glob("*.json.gz")):
+        rec = json.loads(gzip.decompress(path.read_bytes()))
+        n = rec["n"]
+        game = dict(n=n, starts=rec["starts"], moves=rec["moves"])
+        turns = {int(t): {k: [tuple(x) for x in v] for k, v in m.items()} for t, m in rec["turns"].items()}
+        data[path.name.removesuffix(".json.gz")] = dict(teams=rec["teams"], us=0, place=rec["place"], sealed_at=rec["sealed_at"],
+                                 turns=len(rec["moves"]), rows=rec["rows"], seed=rec["seed"], n=n,
+                                 starts=[int(r) * n + int(c) for r, c, _ in rec["starts"]],
+                                 heading=[int(h) for *_, h in rec["starts"]], steps=_replay(game),
+                                 index=pack_maps(turns, stream), seconds=rec["seconds"], agree=rec.get("agree"))
     packed = base64.b64encode(gzip.compress(np.asarray(stream, np.uint16).astype("<u2").tobytes(), 9)).decode()
     return data, packed
 
@@ -277,10 +198,15 @@ def compute(zip_path):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("zip", nargs="?", help="the transcripts; without it, the page is rebuilt from --cache")
+    ap.add_argument("--dias", action="store_true", help="with the zip: recompute only the days of the weekly runs (§12)")
     ap.add_argument("--cache", default=str(HERE / "dados.json.gz"), help="the computed data (kept out of git)")
     a = ap.parse_args()
     cache = Path(a.cache)
-    if a.zip:
+    if a.zip and a.dias:
+        saved = json.loads(gzip.decompress(cache.read_bytes()))
+        saved["data"]["dias"] = days_of(zipfile.ZipFile(a.zip))
+        cache.write_bytes(gzip.compress(json.dumps(saved).encode(), 6))
+    elif a.zip:
         data, packed = compute(a.zip)
         cache.write_bytes(gzip.compress(json.dumps(dict(data=data, packed=packed)).encode(), 6))
     saved = json.loads(gzip.decompress(cache.read_bytes()))
@@ -289,13 +215,14 @@ def main():
         if isinstance(v, dict) and "rows" in v:
             for r in v["rows"]:
                 r["sealed"] = "region" in r
+    data, packed = with_games(data, packed)
     page = (HERE / "page.html").read_text()
     out = (page.replace("/*DATA*/null", json.dumps(data, separators=(",", ":")))
                .replace("<!--PACK-->", packed))
     (HERE / "index.html").write_text(out)
     print("index.html", round(len(out) / 1e6, 2), "MB;",
-          {k: (v["ranks"][v["us"]], v["sealed_at"], len(v["rows"])) for k, v in data.items()
-           if isinstance(v, dict) and "us" in v})
+          {k: (v["ranks"][v["us"]] if "ranks" in v else v["place"], v["sealed_at"], len(v["rows"]))
+           for k, v in data.items() if isinstance(v, dict) and "us" in v})
 
 
 if __name__ == "__main__":

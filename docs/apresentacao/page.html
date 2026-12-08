@@ -20,38 +20,43 @@ html{scroll-snap-type:y proximity;scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 code,.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:.88em}
 code{background:color-mix(in srgb,var(--ink) 8%,transparent);padding:1px 5px;border-radius:4px}
-section{min-height:100vh;padding:40px 48px 40px 100px;scroll-snap-align:start;border-bottom:1px solid var(--line);position:relative}
+section{min-height:100vh;padding:18px 28px 18px 72px;scroll-snap-align:start;border-bottom:1px solid var(--line);position:relative}
 section.hero{display:flex;flex-direction:column;justify-content:center}
-.wrap{max-width:1700px;margin:0 auto;width:100%}
+.wrap{max-width:1840px;margin:0 auto;width:100%}
 h1{font-size:54px;line-height:1.05;margin:0 0 10px;letter-spacing:-.02em}
-h2{font-size:34px;line-height:1.1;margin:0 0 6px;letter-spacing:-.01em}
-h3{font-size:21px;margin:22px 0 6px}
-.kicker{display:flex;align-items:center;gap:12px;font-weight:600;color:var(--muted);margin-bottom:10px;font-size:16px}
-.num{display:inline-grid;place-items:center;width:38px;height:38px;border-radius:50%;background:var(--who);color:#fff;font-weight:700}
+h2{font-size:30px;line-height:1.1;margin:0;letter-spacing:-.01em;display:inline;vertical-align:middle}
+h3{font-size:19px;margin:14px 0 4px}
+.kicker{display:inline-flex;align-items:center;gap:10px;font-weight:600;color:var(--muted);margin:0 14px 0 0;font-size:15px;vertical-align:middle}
+.num{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--who);color:#fff;font-weight:700}
 .chip{padding:3px 12px;border-radius:99px;border:2px solid var(--who);color:var(--who);font-weight:700}
-.sub{color:var(--muted);font-size:18px;margin:0 0 16px;max-width:62ch}
-.grid{display:grid;grid-template-columns:minmax(260px,0.62fr) minmax(420px,1.6fr);gap:36px;align-items:start}
+.sub{color:var(--muted);font-size:16px;margin:4px 0 10px}
+.grid{display:grid;grid-template-columns:minmax(260px,0.5fr) minmax(420px,1.6fr);gap:22px;align-items:start}
 .grid.even{grid-template-columns:1fr 1fr}
 ul.pts{padding-left:20px;margin:6px 0}
-ul.pts li{margin:7px 0;font-size:19px}
+ul.pts li{margin:4px 0;font-size:18px}
 .big{font-size:44px;font-weight:800;letter-spacing:-.02em;line-height:1}
 .stat{display:inline-block;margin:6px 26px 6px 0}
 .stat small{display:block;color:var(--muted);font-size:14px;font-weight:500;letter-spacing:0}
-.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
 .note{font-size:15px;color:var(--muted)}
-nav#rail{position:fixed;left:22px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:7px;z-index:10}
+nav#rail{position:fixed;left:14px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:7px;z-index:10}
 nav#rail a{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;font-size:13px;font-weight:700;text-decoration:none;
   color:var(--c);border:2px solid var(--c);background:var(--bg);transition:all .15s}
 nav#rail a.on{background:var(--c);color:#fff;transform:scale(1.12)}
 nav#rail .gap{height:6px}
 #theme{position:fixed;right:16px;top:12px;z-index:10;background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:8px;padding:4px 10px;font-size:14px;cursor:pointer}
-.viewer{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}
-.viewer .stage{display:flex;gap:14px;align-items:flex-start}
-.viewer canvas.board{width:min(100%,70vh,820px);image-rendering:pixelated;border-radius:6px;display:block;background:var(--free)}
-.viewer .side{flex:1;min-width:210px;font-size:14px}
+.viewer{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.viewer .stage{display:flex;gap:12px;align-items:flex-start}
+.viewer canvas.board{flex:none;width:min(calc(100% - 312px),calc(100vh - 150px),900px);image-rendering:pixelated;border-radius:6px;display:block;background:var(--free)}
+.viewer .side{flex:1;min-width:240px;max-width:340px;font-size:14px}
+.viewer .stage:not(:has(.side)) canvas.board{width:min(100%,calc(100vh - 150px),900px)}
+.viewer .side .legend{flex-direction:column;font-size:14px;gap:3px}
 .viewer .side p{margin:6px 0}
-.viewer .bar{display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:wrap}
+.viewer .bar{display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap}
+.viewer .bar .track{flex:1;min-width:140px;position:relative;display:flex}
 .viewer .bar input[type=range]{flex:1;min-width:140px}
+.viewer .sealmark{position:absolute;top:-4px;bottom:-4px;width:3px;margin-left:-1px;background:#2f6fd6;cursor:pointer;border-radius:2px}
+.viewer .sealmark span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-size:11px;font-weight:700;color:#2f6fd6;white-space:nowrap}
 .viewer button,.ctl button{background:var(--bg);border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:3px 10px;font-size:14px;cursor:pointer}
 .viewer .turn{font-variant-numeric:tabular-nums;font-size:14px;color:var(--muted);min-width:80px}
 .layers{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px;margin-bottom:6px}
@@ -69,8 +74,8 @@ nav#rail .gap{height:6px}
 .matrix .best{outline:3px solid var(--good)}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;margin-top:8px}
 svg text{fill:var(--ink)}
-.fig{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
-.guide{margin-top:16px;border-left:4px solid var(--who);background:color-mix(in srgb,var(--who) 6%,var(--card));border-radius:0 10px 10px 0;padding:10px 16px;font-size:16px;line-height:1.45}
+.fig{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+.guide{margin-top:10px;border-left:4px solid var(--who);background:color-mix(in srgb,var(--who) 6%,var(--card));border-radius:0 10px 10px 0;padding:10px 16px;font-size:16px;line-height:1.45}
 .guide p{margin:6px 0}
 .tbl{border-collapse:collapse;font-size:15px;width:100%}
 .tbl th,.tbl td{padding:4px 8px;border-bottom:1px solid var(--line);text-align:left;font-variant-numeric:tabular-nums}
@@ -79,6 +84,9 @@ svg text{fill:var(--ink)}
 .tbl tr.us td{font-weight:700;color:var(--who)}
 .inline-cv{border:1px solid var(--line);border-radius:6px;image-rendering:pixelated;background:var(--free)}
 @media (max-width:900px){section{padding:40px 16px}.grid,.grid.even{grid-template-columns:1fr}nav#rail{display:none}h1{font-size:38px}h2{font-size:30px}}
+table.probs.mini { font-size: 11px; margin: 2px 0 8px; } table.probs.mini td, table.probs.mini th { padding: 1px 4px; text-align: center; }
+table.probs.mini td:first-child { text-align: left; } table.probs.mini i { font-style: normal; font-size: 8px; margin-left: 1px; }
+.rider9 { margin-top: 4px; } .rider9 .note { font-size: 11px; }
 </style>
 </head>
 <body>
@@ -115,7 +123,7 @@ svg text{fill:var(--ink)}
 <p>Ganha quem sobrevive mais tempo, e a nota é o <b>lugar médio</b>: não interessa matar, interessa durar. Exceder o tempo, dar erro ou devolver uma jogada inválida conta como <i>frente</i>.</p></div>
     </div>
     <div>
-      <div class="fig"><canvas id="c-rules" width="560" height="300" style="width:100%;max-width:600px"></canvas>
+      <div class="fig"><canvas id="c-rules" width="560" height="300" style="width:100%;max-width:min(1100px,calc((100vh - 230px) * 1.87))"></canvas>
         <p class="note">Os três movimentos são relativos à direção da mota. Neste caso a mota vermelha sai pela direita e entra pela esquerda (toro).</p></div>
     </div>
   </div>
@@ -305,16 +313,16 @@ svg text{fill:var(--ink)}
   <div class="grid even">
     <div>
       <h3>Cada componente só entrou a ganhar</h3>
-      <div class="fig"><svg id="g-forest" viewBox="0 0 560 425" width="100%"></svg>
+      <div class="fig"><svg id="g-forest" viewBox="0 0 560 425" width="100%" style="max-height:calc(100vh - 230px)"></svg>
         <p class="note">Δ lugar da variante menos o da referência, em partidas emparelhadas (negativo é melhor), com IC 95%. Entra só se o intervalo excluir o zero. A linha da net1 vem do torneio interno, não de pares.</p></div>
-      <h3>Torneio</h3>
-      <div class="fig"><svg id="g-tour" viewBox="0 0 560 190" width="100%"></svg></div>
     </div>
     <div>
       <h3>A lição: medir fora do jogo engana</h3>
       <ul class="pts"><li>folhas aprendidas e CNN: acertam mais, <b>não jogam melhor</b></li><li>cópias nossas como adversários: enganam (6,96 vs 8,81)</li><li>→ <b>campo realista</b>: as 15 equipas imitadas das transcrições</li></ul>
       <h3>O problema que ficou: perdemos território</h3>
-            <div class="fig" style="margin-top:12px"><svg id="g-drain" viewBox="0 0 560 175" width="100%"></svg></div>
+      <div class="fig"><svg id="g-drain" viewBox="0 0 560 175" width="100%"></svg></div>
+      <h3>Torneio</h3>
+      <div class="fig"><svg id="g-tour" viewBox="0 0 560 192" width="100%"></svg></div>
     </div>
   </div>
 </div></section>
@@ -467,12 +475,18 @@ function viewer(host, g, o) {
   const play = mk("▶"), back = mk("◀"), fwd = mk("▶|"), zoom = mk("");
   const slider = Object.assign(document.createElement("input"), {type: "range"});
   const lab = document.createElement("span"); lab.className = "turn";
-  bar.append(play, back, fwd, slider, lab, zoom);
+  const track = document.createElement("div"); track.className = "track"; track.append(slider);
+  bar.append(play, back, fwd, track, lab, zoom);
   stage.append(cv); if (o.note) stage.append(side);
   if (o.layers && o.layers.length) box.append(lay);
   box.append(stage, bar); host.append(box);
   const from = o.from ?? 0, to = Math.min(o.to ?? g.T, g.T);
   slider.min = from; slider.max = to;
+  const sealed = o.sealed ?? null;   // the turn our rider is left alone in its region: marked on the bar, its region drawn after
+  if (sealed !== null && sealed >= from && sealed <= to) {
+    const m = document.createElement("div"); m.className = "sealmark"; m.style.left = `calc(8px + (100% - 16px) * ${(sealed - from) / Math.max(1, to - from)})`;
+    m.innerHTML = `<span>isolados (${sealed})</span>`; m.title = "a partir daqui nenhuma outra mota chega à nossa região: o agente enche-a";
+    m.onclick = () => go(sealed); track.append(m); }
   let t = Math.max(from, Math.min(to, o.start ?? from)), timer = null, follow = o.follow || 0;
   const setZoom = () => zoom.textContent = follow ? "tabuleiro inteiro" : "seguir a nossa mota";
   setZoom();
@@ -502,6 +516,10 @@ function viewer(host, g, o) {
       ctx.fillRect(k * S, r * S, S, S);
     }
     ctx.globalAlpha = 1;
+    if (sealed !== null && t >= sealed && o.region !== false) {
+      ctx.fillStyle = "#2f6fd6"; ctx.globalAlpha = .16;
+      for (const c of bfsFrom(g.occ(t), n, [[hc, g.us]]).order) { const p = P(c); if (p) ctx.fillRect(p[0], p[1], S, S); }
+      ctx.globalAlpha = 1; }
     const env = {t, g, n, S, W, P, ctx, hc};
     for (const l of (o.layers || [])) {
       if (!on[l.key]) continue;
@@ -527,7 +545,7 @@ function viewer(host, g, o) {
     }
     if (o.after) { ctx.save(); o.after(env); ctx.restore(); }
     slider.value = t;
-    lab.textContent = `turno ${t}`;
+    lab.innerHTML = sealed !== null && t >= sealed ? `turno ${t} · <b style="color:#2f6fd6">isolados</b>` : `turno ${t}`;
     if (o.note) side.innerHTML = o.note(t, env) || "";
     if (o.onDraw) o.onDraw(t);
   }
@@ -752,6 +770,54 @@ function straightTable() {
   host.innerHTML = h + "</table>";
 }
 
+/* §9 each opponent's table moved by what it was seen to do, as the agent counts it (agents/mcts/standard.rider_tables,
+   play.observed): a decision is a turn with the move ahead free, two free moves or more, and the rider not alone in
+   its region; per previous move it adds (1, kept straight, the table's P there), and the row's log-odds move by the gap */
+const COUNT = 20;
+function riderCounts(g, upto) {
+  if (g._counts && g._counts.upto >= upto) return g._counts;
+  const n = g.n, N = n * n, tab = DATA.straight.table, bucket = d => d <= 1 ? 1 : d === 2 ? 2 : d <= 4 ? 3 : d <= 8 ? 4 : 5;
+  const acc = Array.from({length: g.R}, () => [[0, 0, 0], [0, 0, 0]]), hist = [], comp = new Int32Array(N);
+  for (let k = 0; k <= upto; k++) {
+    hist.push(acc.map(a => a.map(x => x.slice())));
+    if (k === upto || k + 1 > g.T) continue;
+    const occ = g.occ(k); comp.fill(-1); let id = 0;
+    for (let c = 0; c < N; c++) { if (occ[c] || comp[c] >= 0) continue; const q = [c]; comp[c] = id;
+      while (q.length) { const x = q.pop(), r = Math.floor(x / n), cc = x % n;
+        for (let h = 0; h < 4; h++) { const y = ((r + DR[h] + n) % n) * n + (cc + DC[h] + n) % n; if (!occ[y] && comp[y] < 0) { comp[y] = id; q.push(y); } } }
+      id++; }
+    const touch = new Map();   // component -> riders next to it
+    const near = g.heads[k].map(([c, s]) => { const set = new Set(), r = Math.floor(c / n), cc = c % n;
+      for (let h = 0; h < 4; h++) { const y = ((r + DR[h] + n) % n) * n + (cc + DC[h] + n) % n; if (!occ[y]) set.add(comp[y]); }
+      set.forEach(m => touch.set(m, (touch.get(m) || 0) + 1)); return [c, s, set]; });
+    for (const [c, s, set] of near) {
+      if (s === g.us || g.head(k + 1, s) < 0) continue;
+      const h = g.hdg[k][s], free = [0, 1, 2].map(m => !occ[nextCell(c, h, m, n)]), nf = free.filter(Boolean).length;
+      if (!free[0] || nf < 2 || ![...set].some(m => touch.get(m) > 1)) continue;
+      let d = 0, x = c; while (d < 9) { x = nextCell(x, h, 0, n); if (occ[x]) break; d++; }
+      const prev = k > 0 && g.hdg[k - 1][s] !== h ? 1 : 0, e = tab[`${prev},${nf},${bucket(d)}`];
+      const a = acc[s][prev]; a[0] += 1; a[1] += g.hdg[k + 1][s] === h ? 1 : 0; a[2] += e;
+    }
+  }
+  return g._counts = {upto, hist};
+}
+function riderTable(seen) {   // {"prev,free,bucket": P} for one rider
+  const c = COUNT / 2, out = {};
+  const shift = seen.map(([nn, s, e]) => Math.log((s + c) / (nn - s + c)) - Math.log((e + c) / (nn - e + c)));
+  for (const [k, v] of Object.entries(DATA.straight.table)) { const b = Math.min(Math.max(v, 1e-6), 1 - 1e-6);
+    out[k] = 1 / (1 + Math.exp(-(Math.log(b / (1 - b)) + shift[+k[0]]))); }
+  return out;
+}
+function miniTable(tab, base) {
+  const walls = DATA.straight.wall_buckets.map(([a, b]) => b > 100 ? `${a}+` : (a === b ? `${a}` : `${a}–${b}`));
+  let h = `<table class="probs mini"><tr><th></th>${walls.map(w => `<th>${w}</th>`).join("")}</tr>`;
+  [["frente·2", "0,2"], ["frente·3", "0,3"], ["virou·2", "1,2"], ["virou·3", "1,3"]].forEach(([name, k]) => {
+    h += `<tr><td>${name}</td>` + walls.map((_, b) => { const key = `${k},${b + 1}`, v = tab[key], d = v - base[key];
+      if (v === undefined) return "<td></td>";
+      return `<td style="background:color-mix(in srgb,var(--tiago) ${Math.round(v * 85)}%,transparent);color:${v > .55 ? "#fff" : "inherit"}">${pt(v)}<i>${Math.abs(d) < .005 ? "" : (d > 0 ? "▲" : "▼")}</i></td>`; }).join("") + "</tr>"; });
+  return h + "</table>";
+}
+
 /* §10 the k schedule */
 function kChart(getT) {
   const s = $("#g-k"), K = DATA.k, X = t => 40 + t / 600 * 460, Y = k => 118 - k / 1.6 * 96;
@@ -822,19 +888,26 @@ function forest() {
     el("circle", {cx: X(m), cy: y, r: hi < 0 || lo > 0 ? 6 : 4.5, fill: c}, s);
   });
 }
-function tournament() {
-  const s = $("#g-tour"), pts = [["9 nov", 1, 6], ["10 nov", 5, 8], ["16 nov", 1, 15], ["17 nov", 8, 14], ["21 nov–1 dez", 6.9, 16],
-    ["25 nov", null, 16], ["2 dez", 11.6, 16], ["5 dez", 7.63, 16]];
-  el("text", {x: 0, y: 14, "font-size": 13, "font-weight": 700}, s, "o nosso lugar por execução (em cima é melhor)");
-  const X = i => 60 + i * 66, Y = r => 34 + (r - 1) / 15 * 118;
-  [1, 4, 8, 12, 16].forEach(r => { el("line", {x1: 40, y1: Y(r), x2: 550, y2: Y(r), stroke: css("--line"), "stroke-dasharray": "2 4"}, s);
-    el("text", {x: 34, y: Y(r) + 4, "font-size": 10, "text-anchor": "end", style: `fill:${css("--muted")}`}, s, r); });
-  pts.forEach(([d, r, of], i) => {
-    el("text", {x: X(i), y: 178, "font-size": 10, "text-anchor": "middle", style: `fill:${css("--muted")}`}, s, d);
-    if (r === null) { el("text", {x: X(i), y: Y(16) + 6, "font-size": 18, "text-anchor": "middle", style: `fill:${css("--bad")}`}, s, "✕");
-      el("text", {x: X(i), y: Y(16) - 12, "font-size": 10, "text-anchor": "middle"}, s, "cache"); return; }
-    el("circle", {cx: X(i), cy: Y(r), r: 7, fill: css(r <= 5 ? "--good" : r >= 10 ? "--bad" : "--beatriz")}, s);
-    el("text", {x: X(i), y: Y(r) - 11, "font-size": 11, "text-anchor": "middle", "font-weight": 700}, s, `${Number.isInteger(r) ? r + ".º" : pt(r, 1)}/${of}`);
+function tournament() {   // every day of the weekly runs: each game's place (dots) and the day's mean (circle)
+  const s = $("#g-tour"), D = DATA.dias || [], W = 560, x0 = 34, step = (W - x0 - 10) / Math.max(1, D.length);
+  const X = i => x0 + step * (i + .5), Y = r => 30 + (r - 1) / 15 * 120;
+  el("text", {x: 0, y: 14, "font-size": 13, "font-weight": 700}, s, "o nosso lugar em cada execução semanal (em cima é melhor)");
+  [1, 4, 8, 12, 16].forEach(r => { el("line", {x1: x0, y1: Y(r), x2: W - 6, y2: Y(r), stroke: css("--line"), "stroke-dasharray": "2 4"}, s);
+    el("text", {x: x0 - 6, y: Y(r) + 4, "font-size": 10, "text-anchor": "end", style: `fill:${css("--muted")}`}, s, r); });
+  const MON = {"11": "nov", "12": "dez"};
+  D.forEach(([day, ranks, riders], i) => {
+    const [, m, d] = day.split("-"), first = i === 0 || D[i - 1][0].split("-")[1] !== m;
+    el("text", {x: X(i), y: 164, "font-size": 9.5, "text-anchor": "middle", style: `fill:${css("--muted")}`}, s, String(+d));
+    if (first) el("text", {x: X(i), y: 176, "font-size": 9.5, "text-anchor": "start", style: `fill:${css("--muted")}`}, s, MON[m]);
+    if (day === "2026-11-23") { el("line", {x1: X(i) - step / 2, y1: 24, x2: X(i) - step / 2, y2: 154, stroke: css("--muted"), "stroke-dasharray": "3 3"}, s);
+      el("text", {x: X(i) - step / 2 + 3, y: 186, "font-size": 9.5, style: `fill:${css("--muted")}`}, s, "→ 1,5 s por jogada, 8 partidas por dia"); }
+    const ours = ranks.filter(r => r !== null);
+    if (!ours.length) { el("text", {x: X(i), y: Y(16) + 5, "font-size": 14, "text-anchor": "middle", style: `fill:${css("--bad")}`}, s, "✕");
+      el("text", {x: X(i), y: Y(16) - 10, "font-size": 8.5, "text-anchor": "middle", style: `fill:${css("--bad")}`}, s, day === "2026-11-25" ? "cache" : "fora"); return; }
+    ours.forEach(r => el("circle", {cx: X(i), cy: Y(r), r: 2.2, fill: css("--muted"), opacity: .7}, s));
+    const mean = ours.reduce((a, b) => a + b, 0) / ours.length;
+    const c = el("circle", {cx: X(i), cy: Y(mean), r: 5.5, fill: css(mean <= 5 ? "--good" : mean >= 10 ? "--bad" : "--beatriz"), stroke: css("--bg"), "stroke-width": 1.5}, s);
+    el("title", {}, c, `${+d} ${MON[m]}: lugar médio ${pt(mean, 1)} em ${ours.length} partidas, ${riders} motas`);
   });
 }
 function drainChart(games) {
@@ -864,12 +937,12 @@ function start() {
   const bom = new Game(DATA.bom), mau = new Game(DATA.mau);
   const sealB = bom.d.sealed_at, lastB = bom.d.rows.length - 1, openB = sealB ?? lastB;
   viewer($("#v-hero"), bom, {all: true, autoplay: true, per: 4, speed: 45});
-  $("#v-hero").insertAdjacentHTML("beforeend", teamLegend(bom));
+  $("#v-hero .stage").insertAdjacentHTML("beforeend", `<div class="side">${teamLegend(bom)}</div>`);
   rulesAnim(); encoding(bom); alphabeta(); brsDiagram(); mctsAnim(); straightTable(); engCharts(); forest(); tournament();
 
   // §3 spatial analysis, computed here from the replayed board
   let wave = null, sp = null;
-  sp = viewer($("#v-spatial"), bom, {follow: 64, start: 150, to: lastB, layers: [
+  sp = viewer($("#v-spatial"), bom, {follow: 0, start: 150, to: lastB, layers: [
     {key: "vor", label: "território de cada mota (Voronoi)", colour: "#8a4fc4", on: true, src: e => {
       const v = bfsFrom(e.g.occ(e.t), e.n, e.g.heads[e.t]);
       for (let c = 0; c < e.n * e.n; c++) { const s = v.own[c]; if (s < 0) continue; const p = e.P(c); if (!p) continue;
@@ -902,9 +975,14 @@ function start() {
         wave = 0; const id = setInterval(() => { wave += 2; sp.draw(); if (wave > 200) { clearInterval(id); wave = null; sp.draw(); } }, 45); };
     }});
 
-  // §4 baselines: what each one scores, computed here at our seat
-  viewer($("#v-base"), bom, {follow: 48, start: 120, to: openB, layers: [
-    {key: "bvor", label: "o nosso território depois da jogada do voronoi_greedy", colour: "#1f8a4c", on: true, src: e => {
+  // §4 baselines: a game the voronoi_greedy plays; what each rule scores, computed here at its seat
+  const own = (k, at) => { if (!DATA[k]) return null; const g = new Game(DATA[k]), last = g.d.rows.length - 1;
+    return {g, last, at: Math.min(at, last), open: g.d.sealed_at ?? last}; };
+  const alone = (G, t, does) => `<p><b style="color:#2f6fd6">Isolados desde o turno ${G.g.d.sealed_at}</b>: nenhuma outra mota chega à nossa região (a azul). ${does}</p>`;
+  const header = (G, what) => `<p class="note" style="margin-top:0">Partida jogada pelo <b style="color:var(--us)">${what}</b> (a vermelho) contra 15 agentes da equipa: acabou em ${G.g.d.place % 1 ? pt(G.g.d.place, 1) : G.g.d.place}.º lugar, no turno ${G.last + 1}.</p>`;
+  const B4 = own("voronoi", 60);
+  if (B4) viewer($("#v-base"), B4.g, {follow: 0, start: B4.at, to: B4.last, sealed: B4.g.d.sealed_at, layers: [
+    {key: "bvor", label: "o território do voronoi_greedy depois da jogada que escolhe", colour: "#1f8a4c", on: true, src: e => {
       const b = baselineScores(e.g, e.t), o = b.moves[b.voronoi]; if (!o) return;
       e.ctx.fillStyle = "#1f8a4c"; e.ctx.globalAlpha = .32;
       for (let c = 0; c < e.n * e.n; c++) if (o.own[c] === e.g.us) { const p = e.P(c); if (p) e.ctx.fillRect(p[0], p[1], e.S, e.S); } }},
@@ -913,21 +991,21 @@ function start() {
         e.ctx.strokeStyle = "#c26a00"; e.ctx.lineWidth = 3; e.ctx.strokeRect(p[0] - 2, p[1] - 2, e.S + 4, e.S + 4);
         e.ctx.fillStyle = css("--ink"); e.ctx.font = `800 ${Math.max(12, e.S + 2)}px system-ui`; e.ctx.fillText("FED"[m], p[0] + e.S + 4, p[1] + e.S); }); }}],
     note: t => {
-      const b = baselineScores(bom, t), r = bom.row(t);
+      const g = B4.g, b = baselineScores(g, t), r = g.row(t);
       const cell = (o, k) => o ? (k === "free" ? (o.free ? "não" : "<b style='color:var(--bad)'>sim</b>") : num(o[k])) : "<b style='color:var(--bad)'>bate</b>";
-      return `<table class="probs"><tr><th></th>${MOVES.map(m => `<th>${m}</th>`).join("")}</tr>
+      return header(B4, "voronoi_greedy") + `<table class="probs"><tr><th></th>${MOVES.map(m => `<th>${m}</th>`).join("")}</tr>
         <tr><td>outra mota pode lá entrar?</td>${b.moves.map(o => `<td>${cell(o, "free")}</td>`).join("")}</tr>
         <tr><td><b>greedy_space</b>: espaço</td>${b.moves.map((o, m) => `<td class="${m === b.greedy ? "pick" : ""}">${cell(o, "space")}</td>`).join("")}</tr>
         <tr><td><b>voronoi_greedy</b>: território</td>${b.moves.map((o, m) => `<td class="${m === b.voronoi ? "pick" : ""}">${cell(o, "terr")}</td>`).join("")}</tr></table>
-        <p>greedy_space jogaria <b>${MOVES[b.greedy]}</b>, voronoi_greedy <b>${MOVES[b.voronoi]}</b>.<br>O nosso agente jogou <b>${r ? MOVES[r.played] : "–"}</b>.</p>
-        <p class="note">Calculado aqui, no browser, com a regra de cada agente. A negrito está a escolha de cada um. No início quase todo o tabuleiro é alcançável, e por isso o espaço quase não distingue as jogadas.</p>`; }});
+        <p>O voronoi_greedy jogou <b>${r ? MOVES[r.played] : "–"}</b>; o greedy_space jogaria <b>${MOVES[b.greedy]}</b>.</p>
+        <p class="note">As pontuações são calculadas aqui, no browser, com a regra de cada agente. No início quase todo o tabuleiro é alcançável, e por isso o espaço quase não distingue as jogadas.</p>`; }});
 
   // §5 endgame
   const endG = mau, endFrom = mau.d.sealed_at ?? (mau.d.rows.length - 1), endLast = mau.d.rows.length - 1;
   const r0 = endG.row(endFrom), filled = endLast - endFrom + 1;
   $("#fill-stats").innerHTML = r0 && r0.sealed ? `<div class="card"><b>Partida 05 de 5 dez.</b>: isolados no turno ${endFrom}, numa região de ${num(r0.region)} células
     (limite das cores ${num(r0.colour)}, árvore de salas ${num(r0.tree)}). Ainda jogámos ${num(filled)} turnos, ${pt(filled / r0.tree)} do menor limite.</div>` : "";
-  viewer($("#v-end"), endG, {follow: 40, start: endFrom, from: Math.max(0, endFrom - 30), to: endLast, per: 3, speed: 70, layers: [
+  viewer($("#v-end"), endG, {follow: 0, start: endFrom, from: Math.max(0, endFrom - 30), to: endLast, per: 3, speed: 70, layers: [
     {key: "rooms", label: "salas da nossa região", colour: "#2f6fd6", style: "rooms", on: true},
     {key: "cut", label: "células de corte", colour: "--ink", style: "dot", on: true},
     {key: "par", label: "as casas pretas do xadrez", colour: "#333", on: false, src: e => {
@@ -937,63 +1015,109 @@ function start() {
       return `<p><b>região:</b> ${num(r.region)} células<br><b>limite das cores:</b> ${num(r.colour)}<br><b>árvore de salas:</b> ${num(r.tree)}</p>
         <p class="note">O solver escolhe a jogada que guarda mais células utilizáveis (o menor dos dois limites) duas jogadas à frente. Ponham "seguir a nossa mota" para ver o enchimento de perto.</p>`; }});
 
-  // §6 plain minimax: the nearest opponent and the 3×3 values
-  const fmt = v => Math.abs(v) >= 1e6 ? (v > 0 ? "vitória" : "morte") : (v > 0 ? "+" : "") + num(v);
-  viewer($("#v-mm"), bom, {follow: 64, start: 120, to: openB, layers: [
-    {key: "mmus", label: "as nossas células (só nós e ele)", colour: "--us", on: true, style: "area"},
-    {key: "mmthem", label: "as do adversário mais próximo", colour: "#c26a00", on: true, style: "area"}],
-    after: e => { const r = bom.row(e.t); if (!r || r.mm_opp === undefined) return; const p = e.P(bom.head(e.t, r.mm_opp)); if (!p) return;
+  // the leaf each search scores, drawn from the replayed board: Voronoi between the riders it looks at
+  const leafLayer = (label, seats, them) => ({key: "leaf", label, colour: "--us", on: false, src: e => {
+    const src = seats(e); if (!src) return; const v = bfsFrom(e.g.occ(e.t), e.n, src);
+    for (let c = 0; c < e.n * e.n; c++) { const o = v.own[c]; if (o < 0) continue; const mine = o === e.g.us; if (!mine && !them) continue;
+      const p = e.P(c); if (!p) continue; e.ctx.globalAlpha = mine ? .3 : .2; e.ctx.fillStyle = mine ? css("--us") : them; e.ctx.fillRect(p[0], p[1], e.S, e.S); } }});
+  const ignored = (label, keep) => ({key: "ign", label, colour: "#888", on: false, src: e => {
+    const k = keep(e); e.ctx.strokeStyle = css("--ink"); e.ctx.lineWidth = 2;
+    for (const [c, s] of e.g.heads[e.t]) { if (k.has(s)) continue; const p = e.P(c); if (!p) continue; const m = e.S * 1.2;
+      e.ctx.beginPath(); e.ctx.moveTo(p[0] - m, p[1] - m); e.ctx.lineTo(p[0] + e.S + m, p[1] + e.S + m); e.ctx.moveTo(p[0] + e.S + m, p[1] - m); e.ctx.lineTo(p[0] - m, p[1] + e.S + m); e.ctx.stroke(); } }});
+  const allSeats = e => e.g.heads[e.t];
+
+  // §6 mm_iterative: everything its search went through
+  const B6 = own("iterative", 120);
+  if (B6) viewer($("#v-mm"), B6.g, {follow: 0, start: B6.at, to: B6.last, sealed: B6.g.d.sealed_at, layers: [
+    {key: "own", label: "por onde a nossa mota passou na procura", colour: "--us", on: true},
+    {key: "opp", label: "por onde o adversário mais próximo passou na procura", colour: "#c26a00", on: true},
+    leafLayer("a folha: o nosso território contra o dele (só os dois)", e => { const r = B6.g.row(e.t); return r && r.versus !== undefined ? [[e.hc, e.g.us], [B6.g.head(e.t, r.versus), r.versus]] : null; }, "#c26a00"),
+    ignored("as motas que a procura não mexe (ficam paradas, como paredes)", e => { const r = B6.g.row(e.t); return new Set([e.g.us, r ? r.versus : -1]); })],
+    after: e => { const r = B6.g.row(e.t); if (!r || r.versus === undefined) return; const p = e.P(B6.g.head(e.t, r.versus)); if (!p) return;
       e.ctx.strokeStyle = "#c26a00"; e.ctx.lineWidth = 3; e.ctx.beginPath(); e.ctx.arc(p[0] + e.S / 2, p[1] + e.S / 2, e.S * 2.4, 0, 7); e.ctx.stroke(); },
-    note: t => { const r = bom.row(t); if (!r || !r.mm) return "<p>isolados: já não há adversário para procurar.</p>";
-      const mins = r.mm.map(row => Math.min(...row)), best = mins.indexOf(Math.max(...mins));
-      return `<p class="note" style="margin-top:0">O <code>minimax</code> de uma ronda contra <b>${bom.d.teams[r.mm_opp]}</b>: a nossa jogada (linhas) × a resposta dele (colunas), em território nosso − dele.</p>
-        <table class="matrix"><tr><th></th>${MOVES.map(m => `<th>${m}</th>`).join("")}<th>pior caso</th></tr>` +
-        r.mm.map((row, a) => `<tr><th>${MOVES[a]}</th>${row.map(v => `<td class="${v === mins[a] ? "min" : ""}">${fmt(v)}</td>`).join("")}<td class="${a === best ? "best" : ""}"><b>${fmt(mins[a])}</b></td></tr>`).join("") +
-        `</table><p>Fica com a linha cujo pior caso é melhor: <b>${MOVES[best]}</b>. O nosso agente jogou <b>${MOVES[r.played]}</b>.</p>`; }});
+    note: t => { const r = B6.g.row(t); if (!r) return "";
+      if (r.depth === undefined) return header(B6, "mm_iterative") + "<p>sem adversário a procurar: joga a primeira jogada livre.</p>";
+      return header(B6, "mm_iterative") + `<p>Contra <b>${B6.g.d.teams[r.versus]}</b> (o círculo), em 0,75 s:<br>
+        acabou a profundidade <b>${r.depth}</b>, avaliou <b>${num(r.positions)}</b> posições e jogou <b>${MOVES[r.played]}</b>.</p>
+        <p class="note">Cada célula conta as posições da procura em que a mota lá entrou (escala log): o alfa-beta corta os ramos que já não mudam a decisão, e cada profundidade nova volta a procurar a anterior.</p>`; }});
 
-  // §7 BRS: its principal line
-  viewer($("#v-brs"), bom, {follow: 64, start: 120, to: openB, layers: [
-    {key: "pvus", label: "a nossa linha principal", colour: "#2f6fd6", style: "line", on: true},
-    {key: "pvthem", label: "a resposta do adversário que mais nos prejudica", colour: "#c26a00", style: "line", on: true}],
-    after: e => { const r = bom.row(e.t); if (!r || !r.brs_who) return; r.brs_who.forEach(s => { const p = e.P(bom.head(e.t, s)); if (!p) return;
-      e.ctx.strokeStyle = "#c26a00"; e.ctx.lineWidth = 3; e.ctx.beginPath(); e.ctx.arc(p[0] + e.S / 2, p[1] + e.S / 2, e.S * 1.9, 0, 7); e.ctx.stroke(); }); },
-    note: t => { const r = bom.row(t); if (!r || r.brs === undefined) return "<p>isolados: joga o enchimento.</p>";
-      return `<p>O <b>mm_brs_fast</b> na nossa posição, com ${pt(DATA.brs_seconds, 1)} s:<br>chegou a <b>${r.brs_depth}</b> ronda${r.brs_depth === 1 ? "" : "s"} e jogaria <b>${MOVES[r.brs]}</b>.</p>
-        <p>Quem responde na linha principal: <b>${r.brs_who.length ? r.brs_who.map(s => bom.d.teams[s]).join(", ") : "–"}</b>.</p>
-        <p>O nosso agente jogou <b>${MOVES[r.played]}</b>.</p><p class="note">Nos jogos o mm_brs_fast tem 0,75 s. Aqui teve 0,3 s, para gravar a partida inteira.</p>`; }});
+  // §7 mm_brs_fast: its search, and the line it expects
+  const B7 = own("brs", 120);
+  if (B7) viewer($("#v-brs"), B7.g, {follow: 0, start: B7.at, to: B7.last, sealed: B7.g.d.sealed_at, layers: [
+    {key: "own", label: "por onde a nossa mota passou na procura", colour: "--us", on: true},
+    {key: "opp", label: "por onde os adversários passaram na procura", colour: "#c26a00", on: true},
+    {key: "pvus", label: "a linha principal: nós", colour: "#2f6fd6", style: "line", on: false},
+    {key: "pvthem", label: "e o adversário que mais nos prejudica", colour: "#8a4fc4", style: "line", on: false},
+    leafLayer("a folha: o nosso território contra o de todos", allSeats, "#c26a00")],
+    after: e => { const r = B7.g.row(e.t); if (!r || !r.brs_who) return; r.brs_who.forEach(s => { const p = e.P(B7.g.head(e.t, s)); if (!p) return;
+      e.ctx.strokeStyle = "#8a4fc4"; e.ctx.lineWidth = 3; e.ctx.beginPath(); e.ctx.arc(p[0] + e.S / 2, p[1] + e.S / 2, e.S * 1.9, 0, 7); e.ctx.stroke(); }); },
+    note: t => { const r = B7.g.row(t); if (!r) return "";
+      if (r.depth === undefined) return header(B7, "mm_brs_fast") + alone(B7, t, "Deixa de procurar contra os adversários e enche a região.");
+      return header(B7, "mm_brs_fast") + `<p>Em 0,75 s acabou a profundidade <b>${r.depth}</b> (${num(r.positions)} posições) e jogou <b>${MOVES[r.played]}</b>.</p>
+        <p>Responde na linha principal: <b>${r.brs_who && r.brs_who.length ? r.brs_who.map(s => B7.g.d.teams[s]).join(", ") : "–"}</b> (o círculo).</p>
+        <p class="note">Ao contrário da secção anterior, entram todos os adversários, mas com pouca profundidade: em cada ronda só um deles escolhe, e os outros fazem a primeira jogada livre (3·15 respostas por ronda em vez de 3<sup>15</sup>). As contagens vêm de uma cópia da procura com contadores, que escolheu a mesma jogada do agente em ${B7.g.d.agree[0]} de ${B7.g.d.agree[1]} jogadas.</p>`; }});
 
-  // §8 MCTS: where the search went
-  viewer($("#v-mcts"), bom, {follow: 48, start: 120, to: openB, layers: [
+  // §8 MCTS without the opponent model: the opponents simulated at random
+  const B8 = own("acaso", 150), B9 = own("mcts", 60);
+  if (B8) viewer($("#v-mcts"), B8.g, {follow: 0, start: B8.at, to: B8.last, sealed: B8.g.d.sealed_at, layers: [
     {key: "own", label: "por onde a nossa mota simulada passou", colour: "--us", on: true},
-    {key: "opp", label: "por onde os adversários simulados passaram", colour: "#6b4fc4", on: true}],
-    note: t => { const r = bom.row(t); if (!r || !r.visits) return "<p>isolados: o solver joga e a procura pára.</p>";
+    {key: "opp", label: "por onde os adversários simulados passaram", colour: "#6b4fc4", on: true},
+    leafLayer("a folha: o nosso território", allSeats, null)],
+    note: t => { const r = B8.g.row(t); if (!r) return "";
+      if (!r.visits) return header(B8, "MCTS") + alone(B8, t, "A procura pára e o solver enche a região: guarda mais células, duas jogadas à frente.");
       const tot = r.visits.reduce((a, b) => a + b, 0) || 1;
-      return `<p class="note" style="margin-top:0">Uma procura de 800 iterações nesta posição (net1 + a tabela dos adversários, uma árvore):</p>` +
-        probsTable([["visitas na raiz", r.visits.map(v => v / tot), "var(--tiago)"]], r.search) +
-        `<p>A procura escolhe <b>${MOVES[r.search]}</b>. O agente submetido jogou <b>${MOVES[r.played]}</b>.</p>
-        <p class="note">Quanto mais escura a célula, mais iterações passaram por ela (escala log). A procura evita os sítios por onde os adversários passam.</p>`; }});
+      return header(B8, "MCTS") + `<p class="note">net1 nas nossas jogadas; os adversários simulados escolhem <b>ao acaso</b> entre as jogadas livres. Uma árvore, 800 iterações por jogada.</p>` +
+        probsTable([["visitas na raiz", r.visits.map(v => v / tot), "var(--tiago)"]], r.played) +
+        `<p>Jogou <b>${MOVES[r.played]}</b>.</p>
+        <p class="note">Quanto mais escura a célula, mais iterações passaram por ela (escala log). Ao acaso, cada adversário espalha-se por todo o lado à volta da cabeça: a secção seguinte troca isto pela tabela.</p>`; }});
 
-  // §9 the opponent model against what the opponents did
-  viewer($("#v-opp"), bom, {follow: 64, start: 60, to: openB, layers: [
+  // §9 the opponent model against what the opponents did: the MCTS with the table
+  // the three riders whose tables are shown: the one the count moves most towards straight, most towards turning, and the middle
+  const pick9 = B9 ? (() => { const C = riderCounts(B9.g, B9.open), last = C.hist[C.hist.length - 1];
+    const sh = last.map(([a, b], s) => { const nn = a[0] + b[0]; if (s === B9.g.us || nn < 20) return null;
+      const t = riderTable([a, b]); return [Object.keys(t).reduce((z, k) => z + t[k] - DATA.straight.table[k], 0), s]; }).filter(Boolean).sort((x, y) => x[0] - y[0]);
+    return sh.length < 3 ? sh.map(x => x[1]) : [sh[sh.length - 1][1], sh[Math.floor(sh.length / 2)][1], sh[0][1]]; })() : [];
+  const RIDER9 = ["#0b7a75", "#c26a00", "#8a4fc4"];
+  if (B9) viewer($("#v-opp"), B9.g, {follow: 0, start: B9.at, to: B9.last, sealed: B9.g.d.sealed_at,
+    after: e => pick9.forEach((s, i) => { const p = e.P(e.g.head(e.t, s)); if (!p) return;
+      e.ctx.strokeStyle = RIDER9[i]; e.ctx.lineWidth = 3; e.ctx.beginPath(); e.ctx.arc(p[0] + e.S / 2, p[1] + e.S / 2, e.S * 2.2, 0, 7); e.ctx.stroke();
+      e.ctx.fillStyle = RIDER9[i]; e.ctx.font = `800 ${Math.max(14, e.S * 2)}px system-ui`; e.ctx.fillText(String(i + 1), p[0] + e.S * 2.6, p[1] - e.S); }),
+    layers: [
+    {key: "own", label: "por onde a nossa mota simulada passou", colour: "--us", on: false},
     {key: "opp", label: "onde a tabela põe os adversários nas simulações", colour: "#6b4fc4", on: true},
     {key: "real", label: "por onde eles passaram de facto (10 turnos seguintes)", colour: "#c26a00", on: true, src: e => {
       e.ctx.fillStyle = "#c26a00"; const m = Math.max(1, e.S * .28);
-      for (let k = e.t; k < Math.min(e.t + 10, e.g.T); k++) e.g.d.steps[k].enter.forEach(([c, s]) => { if (s === e.g.us) return; const p = e.P(c); if (p) e.ctx.fillRect(p[0] + m, p[1] + m, e.S - 2 * m, e.S - 2 * m); }); }}],
-    note: () => `<p class="note" style="margin-top:0">A roxo, as células por onde os adversários simulados passaram em 800 iterações. A laranja, por onde os adversários reais passaram nos 10 turnos seguintes. A tabela aposta em <b>seguir em frente</b>: as manchas roxas são riscas à frente de cada cabeça.</p>`});
+      for (let k = e.t; k < Math.min(e.t + 10, e.g.T); k++) e.g.d.steps[k].enter.forEach(([c, s]) => { if (s === e.g.us) return; const p = e.P(c); if (p) e.ctx.fillRect(p[0] + m, p[1] + m, e.S - 2 * m, e.S - 2 * m); }); }},
+    leafLayer("a folha: o nosso território", allSeats, null)],
+    note: t => { const C = riderCounts(B9.g, B9.open), seen = C.hist[Math.min(t, C.hist.length - 1)], base = DATA.straight.table;
+      return header(B9, "MCTS com a tabela") + (B9.g.d.sealed_at !== null && t >= B9.g.d.sealed_at ? alone(B9, t, "A procura pára e o solver enche a região; as tabelas ficam como estavam.") : "") + `<p class="note">Roxo: por onde os adversários simulados passaram em 800 iterações; laranja: por onde os reais passaram nos 10 turnos seguintes.
+        A tabela de cada adversário muda com o que ele já fez (▲▼ face à tabela de partida):</p>` +
+        pick9.map((s, i) => { const [a, b] = seen[s], nn = a[0] + b[0], st = a[1] + b[1], ex = a[2] + b[2];
+          return `<div class="rider9"><b style="color:${RIDER9[i]}">${i + 1}. ${B9.g.d.teams[s]}</b> <span class="note">${nn} decisões: ${st} em frente, a tabela esperava ${pt(ex, 0)}</span>${miniTable(riderTable(seen[s]), base)}</div>`; }).join(""); }});
 
-  // §10 networks: what each one reads
+  // §10 networks: a game whose search starts from the networks' root, with what each network reads
   let netT = 150, kDraw = null;
-  viewer($("#v-net"), bom, {follow: 0, start: 150, to: lastB, layers: [
-    {key: "ext", label: "MLP: o tabuleiro em blocos 4×4 até 64", colour: "#2f6fd6", on: true},
-    {key: "win", label: "net1 e MLP: a janela 15×15", colour: "#0f8a8a", on: true},
-    {key: "heads", label: "MLP: as 8 cabeças mais próximas", colour: "#e0a000", style: "dot", on: true},
+  const B10 = own("redes", 150), N10 = B10 ? B10.g : bom;
+  viewer($("#v-net"), N10, {follow: 0, start: B10 ? B10.at : 150, to: B10 ? B10.last : lastB, sealed: N10.d.sealed_at, layers: [
+    {key: "ext", label: "MLP: o tabuleiro em blocos 4×4 até 64", colour: "#2f6fd6", on: false},
+    {key: "win", label: "net1 e MLP: a janela 15×15", colour: "#0f8a8a", on: true, src: e => {
+      const p = e.P(e.hc); if (!p) return; e.ctx.strokeStyle = "#0f8a8a"; e.ctx.lineWidth = 3; e.ctx.strokeRect(p[0] - 7 * e.S, p[1] - 7 * e.S, 15 * e.S, 15 * e.S); }},
+    {key: "heads", label: "MLP: as 8 cabeças mais próximas", colour: "#e0a000", on: true, src: e => {
+      e.ctx.strokeStyle = "#e0a000"; e.ctx.lineWidth = 3;
+      e.g.map(e.t, "heads", c => { const p = e.P(c); if (!p) return; e.ctx.beginPath(); e.ctx.arc(p[0] + e.S / 2, p[1] + e.S / 2, e.S * 1.8, 0, 7); e.ctx.stroke(); }); }},
+    {key: "own", label: "por onde a nossa mota simulada passou", colour: "--us", on: true},
+    {key: "opp", label: "por onde os adversários simulados passaram", colour: "#6b4fc4", on: false},
     {key: "terr", label: "a folha: o nosso território", colour: "--us", on: false, style: "area"}],
     onDraw: t => { netT = t; if (kDraw) kDraw(); },
-    note: t => { const r = bom.row(t); if (!r) return "";
-      if (r.sealed) return `<p>Isolados desde o turno ${bom.d.sealed_at}: joga o solver.</p>`;
-      return probsTable([["net1", r.net, "#0f8a8a"], ["média das 20 MLPs", r.mean, "#2f6fd6"], [`raiz (k = ${pt(r.k)})`, r.prior, "var(--us)"]], r.played) +
-        `<p>Jogada feita: <b>${MOVES[r.played]}</b> · território ${num(r.terr)} células</p>
-        <p class="note">Entre as 20 sementes: ${r.lo.map((v, m) => `${MOVES[m]} ${pt(v)}–${pt(r.hi[m])}`).join(" · ")}.</p>`; }});
+    note: t => { const r = N10.row(t); if (!r) return "";
+      if (r.sealed || !r.net) return (B10 ? header(B10, "MCTS com as redes na raiz") : "") + `<p><b style="color:#2f6fd6">Isolados desde o turno ${N10.d.sealed_at}</b>: nenhuma outra mota chega à nossa região (a azul). As redes e a procura param, e o solver enche a região.</p>`;
+      const tot = (r.visits || []).reduce((a, b) => a + b, 0) || 1;
+      return (B10 ? header(B10, "MCTS com as redes na raiz") : "") +
+        probsTable([["net1", r.net, "#0f8a8a"], ["média das 20 MLPs", r.mean, "#2f6fd6"], [`raiz (k = ${pt(r.k)})`, r.prior, "var(--us)"]]
+          .concat(r.visits ? [["visitas na raiz", r.visits.map(v => v / tot), "var(--tiago)"]] : []), r.played) +
+        `<p>Jogou <b>${MOVES[r.played]}</b> · território ${num(r.terr)} células</p>
+        <p class="note">Entre as 20 sementes: ${r.lo.map((v, m) => `${MOVES[m]} ${pt(v)}–${pt(r.hi[m])}`).join(" · ")}.</p>
+        <p class="note">A procura (800 iterações, com a tabela) parte das probabilidades da raiz; abaixo dela usa a net1. O agente submetido usa a MLP também abaixo da raiz, numa árvore partilhada pelos 8 núcleos.</p>`; }});
   kDraw = kChart(() => netT);
 
   drainChart({bom, mau});

@@ -26,12 +26,12 @@ Faculdade de Ciências da Universidade do Porto}}
 \maketitle
 
 \begin{abstract}
-Descrevemos o agente que submetemos ao torneio de Tron do Projeto 2: até 17 motas num toro de
+Descrevemos o agente que submetemos ao torneio de Tron do Projeto 2: até 16 equipas num toro de
 128$\times$128, jogadas simultâneas e 1,5\,s por jogada. O agente é uma procura em árvore de Monte Carlo
 \emph{open-loop} sobre as nossas jogadas, em que os adversários não são procurados mas amostrados de uma tabela
 ajustada às jogadas reais das outras equipas. As folhas valem o território. A procura é guiada por uma rede treinada
 por Expert Iteration e, na raiz, pela média de 20 MLPs que veem também o tabuleiro distante. Quando o agente fica
-isolado, um \emph{solver} enche a região. Cada componente entrou só depois de ganhar em partidas emparelhadas com
+isolado, um \emph{solver} enche a região. Os componentes principais entraram só depois de ganharem em partidas emparelhadas com
 intervalo de confiança de 95\% que exclui o zero: a tabela dos adversários valeu 1,13 lugares, a MLP na raiz 0,84 e a
 média das 20 sementes 0,89. A lição principal foi metodológica. Medidas fora do jogo (erro de previsão, concordância
 com uma procura mais funda) não previram as partidas, e um campo de teste feito de cópias nossas enganava.
@@ -51,7 +51,8 @@ lugar final é a nota de cada partida, com os empates a partilharem a média dos
 jogada e passou a 1,5\,s a 23 de novembro. Ao exceder o tempo, lançar uma exceção ou devolver uma jogada ilegal, o
 agente joga \emph{frente}.
 
-Três propriedades do jogo moldaram o agente. O fator de ramificação conjunto é $3^{16}$ por turno, por isso uma procura
+Nos nossos testes internos jogámos com 17 motas, como na figura do enunciado. Três propriedades do jogo moldaram o
+agente. O fator de ramificação conjunto chega a $3^{16}$ por turno, por isso uma procura
 que trate todos os adversários como jogadores racionais não passa da primeira ronda. A maior parte das partidas
 decide-se pela forma como cada mota acaba fechada numa região: no nosso caso, entre os turnos 250 e 500. Depois disso
 o jogo passa a ser encher a região, um problema de caminho mais longo. E o resultado de uma partida tem muito ruído:
@@ -67,7 +68,7 @@ Desenvolvemos em paralelo uma família minimax, que serviu de termo de comparaç
 Tudo o que a procura e o treino usam existe duas vezes: em \f{tron/standard/}, Python/NumPy legível, e em
 \f{tron/optimized/}, a mesma função compilada com Numba~\cite{lam2015numba}, 158 a 269 vezes mais rápida. Cada teste
 corre contra os dois gémeos e contra o motor, partida a partida, e os testes verificam também o
-contrato de cada agente: jogadas legais, menos de 0,9\,s e a mesma jogada nos dois gémeos. O \f{VecTron}
+contrato de cada agente: jogadas legais, menos de 0,9\,s por jogada no teste (bem abaixo do limite) e a mesma jogada nos dois gémeos. O \f{VecTron}
 (\f{tron/env.py}) simula centenas de partidas em paralelo para o treino.
 
 \textbf{Uma submissão selada.} A 24 de novembro, um \emph{merge} que não reconstruiu a cache do Numba deixou-nos fora de
@@ -83,13 +84,18 @@ A árvore é \emph{open-loop}~\cite{browne2012survey}: um nó é uma sequência 
 Cada iteração parte da posição da raiz e, em cada nível, todos os adversários vivos dão um passo amostrado
 (Secção~\ref{sec:opp}). A descida usa PUCT~\cite{rosin2011puct,silver2018general} com constante 1,0, depois de
 termos verificado que 0,5 e 2,0 empatam. Uma folha vale a nossa classificação exata quando morremos e 1 quando morrem
-todos os outros. No resto dos casos combina, em partes iguais, quantos adversários têm mais território do que nós
-(células a que chegam primeiro, numa partição de Voronoi por BFS) e a nossa parte do território face à média deles.
+todos os outros. No resto dos casos, com $t_i$ o território de cada mota (células a que chega primeiro, numa partição de Voronoi
+por BFS), $b$ o número de adversários vivos com mais território do que nós (os empates contam $\tfrac12$), $\bar t$
+a média dos adversários e $n_0$ as motas no início da procura,
+\begin{equation}
+v=\tfrac12\,\frac{n_0-1-b}{n_0-1}+\tfrac12\,\frac{t_{\text{nós}}}{t_{\text{nós}}+\bar t}.
+\end{equation}
 
 A procura corre por blocos até ao fim de um orçamento que se adapta à máquina: o limite do torneio menos uma folga de
 50\,ms menos o dobro do maior atraso já medido. Joga o filho mais visitado. No agente submetido os 8 núcleos procuram
 \emph{a mesma} árvore, com estatísticas partilhadas. Chega a profundidade 12,2, contra 8,1 com 8 árvores
-independentes, e nas partidas as duas formas empatam (Tabela~\ref{tab:abl}). Reaproveitar a subárvore entre jogadas
+independentes, e nas partidas as duas formas empatam (Tabela~\ref{tab:abl}, só 9 partidas). Ficou a árvore partilhada pela
+profundidade, sem ganho medido nas partidas. Reaproveitar a subárvore entre jogadas
 não ajudou ($+0{,}97$ lugares, IC $[-0{,}28;+2{,}27]$) e ficou desligado.
 
 \subsection{Adversários simulados}\label{sec:opp}
@@ -117,7 +123,7 @@ A \f{net1} só vê 15 células à volta. A MLP foveada (\f{fovea\_root.py}) rece
 64 resumido em blocos 4$\times$4 de ocupação e as 8 cabeças mais próximas. Com as visitas de uma procura como alvo, a
 informação distante era aprendida e usada, mas não acertava mais. Passou a acertar quando os alvos se tornaram o
 \emph{valor} de cada jogada, $\mathrm{softmax}((q-\max q)/\tau)$ com $\tau=0{,}01$. Na raiz, os priors da \f{net1}
-($p_n$) e da MLP ($p_m$) misturam-se com força $k$:
+($p_n$) e da MLP ($p_m$) misturam-se com força $k$ (e $p$ é normalizado para somar 1):
 \begin{equation}
 p \propto \begin{cases} p_n^{\,1-k}\, p_m^{\,k}, & k\le 1,\\ p_m^{\,k}, & k>1,\end{cases}
 \end{equation}
@@ -197,7 +203,8 @@ rede destilada das 20 abaixo da raiz (campo) & 50 & +0,34 [\m0,98; +1,66] \\
 \end{tabular}
 \end{table}
 
-\textbf{Componentes.} A Tabela~\ref{tab:abl} resume as comparações. O modelo dos adversários foi a maior melhoria
+\textbf{Componentes.} A Tabela~\ref{tab:abl} resume as comparações. Cada linha mede contra uma referência
+diferente, e algumas num campo diferente, por isso os ganhos não se somam. O modelo dos adversários foi a maior melhoria
 isolada: trocar a rede pela tabela deu 1,13 lugares. Depois vêm a MLP foveada na raiz com o $k$ a variar ao longo da
 partida e a média das 20 sementes, cada uma com $\sim$0,85 lugares. A \f{net1} ficou à frente do MCTS sem rede no
 torneio interno de 64 partidas (6,05 contra 6,92 de lugar médio), mas a diferença emparelhada não exclui o zero. A
@@ -214,8 +221,8 @@ atrás. Com 8 lugares de cada, o \f{mm\_brs\_fair} ficou 2,69 lugares atrás do 
 
 \textbf{Torneio.} Nas execuções semanais de novembro fomos 1.$^{\text{o}}$ de 6 (9 nov.), 5.$^{\text{o}}$ de 8
 (10 nov.), 1.$^{\text{o}}$ de 15 (16 nov., lugar médio 3,75) e 8.$^{\text{o}}$ de 14 (17 nov., 6,75). Entre 21 de
-novembro e 1 de dezembro o lugar médio ficou em 6,8--7,0 entre 16 equipas. Dois dias correram mal por causa do tempo,
-não da força. A 25 de novembro, a compilação a frio deixou-nos fora de todas as partidas. A 2 de dezembro, uma versão
+novembro e 1 de dezembro o lugar médio ficou em 6,8--7,0 entre 16 equipas. Dois dias correram mal por causa do tempo (de arranque e de
+resposta), não da força. A 25 de novembro, a compilação a frio deixou-nos fora de todas as partidas. A 2 de dezembro, uma versão
 com previsão de adversários em PyTorch excedeu o tempo 32 vezes, porque as \emph{threads} disputavam os 8 núcleos, e
 acabou o dia em 11,6. Foi retirada no dia seguinte. Desde então, cada lançamento passa um teste com um núcleo ocupado
 por outro processo.
@@ -262,12 +269,12 @@ ficheiro & responsabilidade \\
 \f{tron/engine.py} & regras de referência, tempo limite, classificação \\
 \f{tron/standard/}, \f{tron/optimized/} & regras em \emph{arrays}, território, janela, câmaras, \emph{solver} (\f{fill}) \\
 \f{tron/optimized/\_jit.py} & único \emph{import} do Numba; cache por \emph{hash} das fontes \\
-\f{tron/env.py}, \f{batch.py} & \f{VecTron}: muitas partidas em paralelo para treino \\
+\f{tron/env.py}, \f{tron/optimized/batch.py} & \f{VecTron}: muitas partidas em paralelo para treino \\
 \f{tron/evaluate.py}, \f{ranking.py} & torneios com sementes, lugar médio e IC \\
 \f{tron/release.py} & lançamento selado em \f{submission/} \\
 \f{tron/archive.py}, \f{data/} & arquivo de partidas e redes experimentais \\
 \f{tron/gui.py} & janela pygame (humanos e agentes) \\
-\f{agents/mm\_*/}, \f{minimax/} & família minimax (cada README diz o que muda) \\
+\f{agents/mm\_*/}, \f{agents/minimax/} & família minimax (cada README diz o que muda) \\
 \f{agents/greedy\_space/} etc. & linhas de base \\
 \f{experiments/<data>-<nome>/} & cada experiência: pergunta, \emph{scripts}, resultados, relatório \\
 \f{tests/} & regras, gémeos, contrato dos agentes, submissão \\
@@ -280,7 +287,9 @@ ficheiro & responsabilidade \\
 O campo realista é mais fácil do que o torneio por $\sim$1 lugar, e as equipas mudam de agente. A tabela e os clones
 ficam desatualizados, e as 20 sementes foram aceites num campo calibrado com dados até 1 de dezembro. As
 diferenças que aceitámos ($\sim$0,85 lugares) estão perto do limite que conseguimos detetar com 160 pares: algumas
-variantes rejeitadas podem ter efeitos pequenos que não vimos. O problema de fundo ficou por resolver: o agente perde
+variantes rejeitadas podem ter efeitos pequenos que não vimos. No sentido inverso, testámos cerca de 13 variantes
+com IC de 95\% cada, e as aceites com o limite superior perto do zero (MLP com $k$ fixo: $-0{,}02$) podem ser falsos
+positivos. O problema de fundo ficou por resolver: o agente perde
 território entre os turnos 200 e 500 e fecha-se cedo em regiões pequenas, e nenhuma das três correções testadas
 resultou. O modelo dos adversários só prevê \emph{quando} viram, quase nada \emph{para que lado}. Por fim, o agente
 gasta quase todo o orçamento em cada jogada, por isso a margem contra atrasos do servidor é de cerca de 50\,ms mais o

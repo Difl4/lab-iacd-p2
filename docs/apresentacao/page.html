@@ -87,6 +87,10 @@ svg text{fill:var(--ink)}
 table.probs.mini { font-size: 11px; margin: 2px 0 8px; } table.probs.mini td, table.probs.mini th { padding: 1px 4px; text-align: center; }
 table.probs.mini td:first-child { text-align: left; } table.probs.mini i { font-style: normal; font-size: 8px; margin-left: 1px; }
 .rider9 { margin-top: 4px; } .rider9 .note { font-size: 11px; }
+.code{margin-top:10px;background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.code .path{font:600 11px ui-monospace,Menlo,Consolas,monospace;color:var(--muted);padding:5px 10px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--who) 7%,var(--card))}
+.code pre{margin:0;padding:7px 10px;font:11.5px/1.36 ui-monospace,"SF Mono",Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
+.code .kw{color:var(--who);font-weight:700} .code .cm{color:var(--muted);font-style:italic} .code .nu{color:#b5562b} .code .fn{font-weight:700}
 </style>
 </head>
 <body>
@@ -148,6 +152,15 @@ table.probs.mini td:first-child { text-align: left; } table.probs.mini i { font-
       <div class="guide"><p>O <code>engine.py</code> segue o enunciado à letra e é a referência de tudo o resto.</p>
 <p>Para procurar depressa, o estado passou a cinco arrays de inteiros. Avançar uma mota é somar a direção à cabeça, módulo 128.</p>
 <p>Cada função existe duas vezes: legível em NumPy e compilada em Numba. Os testes correm as duas e o motor, jogada a jogada, por isso otimizar nunca mudou as regras.</p></div>
+      <div class="code"><div class="path">tron/optimized/rules.py · nb_step</div><pre class="py">for i in range(R):
+    # …
+    h = (heading[i] + TURN[move]) % 4
+    tr[i] = (heads[i, 0] + DR[h]) % n
+    tc[i] = (heads[i, 1] + DC[h]) % n
+for i in range(R):
+    # …
+    if board[tr[i], tc[i]] == 1:
+        dies[i] = True</pre></div>
     </div>
     <div>
       <div class="fig">
@@ -190,6 +203,10 @@ table.probs.mini td:first-child { text-align: left; } table.probs.mini i { font-
         <tr><td><code>greedy_space</code> (baseline do enunciado)</td><td class="r">14,20</td></tr></table>
       <div class="guide"><p>Os baselines vão do mais simples ao mais forte: seguir em frente, jogar ao acaso sem bater, maximizar o espaço (<code>greedy_space</code>, o baseline do enunciado) e maximizar o território (<code>voronoi_greedy</code>).</p>
 <p>Uma partida tem muito ruído: a mesma semente jogada duas vezes quase não se correlaciona. Por isso cada variante joga contra a referência em <b>partidas emparelhadas</b> (mesma semente, mesmos adversários, só um lugar muda) e só entra se o IC 95% da diferença excluir o zero.</p></div>
+      <div class="code"><div class="path">agents/voronoi_greedy/standard.py · policy</div><pre class="py">for move in range(3):
+    # …
+    heads[me] = (r, c)
+    score = (1 - int(contested[r, c]), int(territory(board, heads, alive)[me]))</pre></div>
     </div>
     <div id="v-base"></div>
   </div>
@@ -211,6 +228,8 @@ table.probs.mini td:first-child { text-align: left; } table.probs.mini i { font-
 <p><b>Cores</b>: num tabuleiro de xadrez cada passo muda de cor, logo não se usam mais do que 2·min(pretas, brancas)+1 células.</p>
 <p><b>Salas</b>: as células de corte separam a região em salas. Entrar num corredor sem volta perde as outras.</p>
 <p>O solver joga o que guarda mais células, duas jogadas à frente, e enchemos 0,985 da região.</p></div>
+      <div class="code"><div class="path">tron/standard/fill.py</div><pre class="py">def _colour_ub(count, even):
+    return min(count, 2 * min(even, count - even) + 1)</pre></div>
     </div>
     <div id="v-end"></div>
   </div>
@@ -225,6 +244,33 @@ table.probs.mini td:first-child { text-align: left; } table.probs.mini i { font-
       <ul class="pts"><li><b>minimax</b> contra o mais próximo</li><li>folha = território nosso − dele</li><li><b>alfa-beta</b>: mesmo valor, menos nós</li><li><b>aprofundamento iterativo</b> até ao relógio</li><li><b>ordenação</b>: a melhor jogada anterior primeiro</li></ul>
       <div class="fig" style="margin-top:12px"><svg id="g-ab" viewBox="0 0 520 220" width="100%"></svg>
         <div class="ctl"><button type="button" id="ab-play">▶ animar o alfa-beta</button> <span class="note" id="ab-msg"></span></div></div>
+      <div class="code"><div class="path">agents/mm_iterative/search.py</div><pre class="py">for depth in range(1, MAX_DEPTH + 1):
+    try:
+        move, value = search(state, depth)
+    except OutOfTime:
+        break
+    best = move
+
+def max_value(state, depth, alpha, beta):
+    if depth == 0 or not state[3].all():
+        return evaluate(state)
+    value = -np.inf
+    for move in range(3):
+        value = max(value, min_value(state, depth, move, alpha, beta))
+        if value &gt;= beta:
+            return value
+        alpha = max(alpha, value)
+    return value
+
+def min_value(state, depth, my_move, alpha, beta):
+    value = np.inf
+    for opp_move in range(3):
+        value = min(value, max_value(result(state, my_move, opp_move),
+                                     depth - 1, alpha, beta))
+        if value &lt;= alpha:
+            return value
+        beta = min(beta, value)
+    return value</pre></div>
     </div>
     <div id="v-mm"></div>
   </div>
@@ -238,6 +284,34 @@ table.probs.mini td:first-child { text-align: left; } table.probs.mini i { font-
     <div>
       <ul class="pts"><li><b>paranoico</b>: todos contra nós</li><li><b>max-n</b>: cada um por si</li><li><b>BRS</b>: só o pior adversário responde</li><li><b>ofensivo</b>: atacar o líder · <b>MP-Mix</b>: alterna</li><li><code>mm_brs_fast</code>: Numba, fazer/desfazer, 2–3 rondas em 0,75 s</li></ul>
       <div class="fig" style="margin-top:12px"><svg id="g-brs" viewBox="0 0 540 160" width="100%"></svg></div>
+      <div class="code"><div class="path">agents/mm_brs_fast/search.py · _max_node</div><pre class="py">for t in range(3):
+    my_move = _ordered(t, guess, 3)
+    # …
+    mv[0] = my_move
+    living = 0
+    for i in range(1, R):
+        mv[i] = 0
+        if alive[i]:
+            mv[i] = _safe_move(board, heads, heading, i)
+            living += 1
+    count = 3 * living
+    # …
+    for s in range(count):
+        branch = _ordered(s, opp_guess, count)
+        # who = the (branch // 3)-th living opponent
+        # …
+        keep = mv[who]
+        mv[who] = branch % 3
+        nb_step_undoable(board, heads, heading, alive, mv, rec)
+        # …
+
+def _evaluate(board, all_heads, all_alive, R, depth, ctl, deadline):
+    # …
+    counts = nb_territory(board, all_heads, all_alive)
+    total = 0
+    for i in range(1, R):
+        total += counts[i]
+    return float(counts[0] - total)</pre></div>
     </div>
     <div id="v-brs"></div>
   </div>
@@ -252,6 +326,30 @@ table.probs.mini td:first-child { text-align: left; } table.probs.mini i { font-
       <div class="fig"><svg id="g-mcts" viewBox="0 0 520 260" width="100%"></svg>
         <div class="ctl"><button type="button" id="mcts-play">▶ iterar</button> <span class="note" id="mcts-msg">seleção → expansão → simulação → retropropagação</span></div></div>
       <ul class="pts"><li><b>open-loop</b>: nós = as nossas jogadas</li><li>adversários amostrados em cada iteração</li><li>UCB1 / PUCT</li><li>folha = território</li><li>relógio: 1,5 s − folga → o mais visitado</li></ul>
+      <div class="code"><div class="path">agents/mcts/standard.py · search</div><pre class="py">for _ in range(iterations):
+    # …
+    while True:
+        a = select(child, visits, value, node)
+        simulated_opponents(b, hd, hg, al, me, rng, moves, ...)
+        moves[me] = a
+        turn = step(b, hd, hg, al, death, turn, moves)
+        nxt = child[node, a]
+        leaf_node = nxt &lt; 0
+        if leaf_node and meta[NODES] &lt; capacity:
+            nxt = meta[NODES]
+            meta[NODES] += 1
+            child[node, a] = nxt
+        # …
+        if not al[me]:
+            v = death_value(al, death, alive, me, turn, n0)
+            break
+        if leaf_node:
+            # …
+            v = leaf_value(b, hd, al, alive, me, n0)
+            break
+    for k in range(length):
+        visits[path[k]] += 1
+        value[path[k]] += v</pre></div>
     </div>
     <div id="v-mcts"></div>
   </div>
@@ -265,6 +363,19 @@ table.probs.mini td:first-child { text-align: left; } table.probs.mini i { font-
     <div>
       <ul class="pts"><li>os reais seguem em frente</li><li><b>P(frente | anterior, livres, parede)</b></li><li><span id="dec-n"></span> decisões reais</li><li><b>contagem</b> por adversário, prior = 20</li><li>log-verosimilhança −0,33 vs −0,65 da rede</li><li><b>−1,13 lugares</b> [−1,64; −0,61]</li></ul>
       <div class="fig" style="margin-top:12px"><div id="g-table"></div></div>
+      <div class="code"><div class="path">agents/mcts/standard.py</div><pre class="py"># simulated_opponents: one draw per opponent and step
+elif straight is not None and len(free) &gt; 1 and free[0] == 0:
+    row = prev[i] + (2 * i if len(straight) &gt; 2 else 0)
+    p = straight[row, len(free) - 2,
+                 wall_bucket(wall_ahead(board, heads[i, 0], heads[i, 1], heading[i]))]
+    moves[i] = 0 if u &lt; p else free[1 + int((u - p) / (1.0 - p) * (len(free) - 1))]
+
+def rider_tables(table, seen, strength):
+    # …
+    n, s, e = seen[:, :, 0], seen[:, :, 1], seen[:, :, 2]
+    c = strength / 2
+    shift = np.log((s + c) / (n - s + c)) - np.log((e + c) / (n - e + c))
+    out = 1 / (1 + np.exp(-(logit[None] + shift[:, :, None, None])))</pre></div>
       
     </div>
     <div id="v-opp"></div>
@@ -279,6 +390,16 @@ table.probs.mini td:first-child { text-align: left; } table.probs.mini i { font-
     <div>
       <ul class="pts"><li><b>Expert Iteration</b>: MCTS perito, rede aprendiz</li><li><code>net1</code>: janela 15×15, MLP 256–128, ~9 µs</li><li><b>MLP foveada</b>: + blocos até 64 + 8 cabeças</li><li><b>k</b>: 1,5 → 0,5 (turnos 100–400)</li><li><b>20 sementes</b>: −0,89 lugares</li></ul>
       <div class="fig" style="margin-top:12px"><svg id="g-k" viewBox="0 0 520 150" width="100%"></svg></div>
+      <div class="code"><div class="path">agents/mcts/fovea_root.py · blend, sharp.py · k_at</div><pre class="py">def blend(p_net, p_mlp, k):
+    a = np.maximum(np.asarray(p_net, np.float64), 1e-6)
+    m = np.maximum(np.asarray(p_mlp, np.float64), 1e-6)
+    q = np.exp((1 - k) * np.log(a) + k * np.log(m)) if k &lt;= 1 else m ** k
+    return (q / q.sum()).astype(np.float32)
+
+def k_at(turn, k_open, k_late):
+    a, b = RAMP
+    f = min(1.0, max(0.0, (turn - a) / (b - a)))
+    return k_open + f * (k_late - k_open)</pre></div>
     </div>
     <div id="v-net"></div>
   </div>
@@ -296,12 +417,38 @@ table.probs.mini td:first-child { text-align: left; } table.probs.mini i { font-
       <h3>Orçamento pelo relógio</h3>
       <div class="fig"><svg id="g-budget" viewBox="0 0 520 100" width="100%"></svg>
         </div>
+      <div class="code"><div class="path">agents/mcts/play.py · budget e ciclo do relógio</div><pre class="py">def budget():
+    # …
+    return max(MIN_BUDGET_S, LIMIT_S - reserve() - 2 * max(0.0, _late["worst"]))
+
+while True:
+    chunk = min(int((deadline - now) / (FRACTION * rate)), CAPACITY - done - 1)
+    if chunk &lt; 1 or now + 2 * rate * chunk &gt; deadline:
+        break
+    _search(tree, b, heads, heading, alive, chunk, ...)
+    # …
+    rate = max(last, latest, fill)
+chosen = int(best_move(tree))</pre></div>
     </div>
     <div>
       <h3>Release selado</h3>
       <p class="note">25 nov.: cache do Numba em falta → fora o dia inteiro. Agora o <code>play.py</code> só importa <code>submission/</code>.</p>
       <div class="fig"><svg id="g-release" viewBox="0 0 520 165" width="100%"></svg></div>
       <div class="fig" style="margin-top:12px"><svg id="g-cold" viewBox="0 0 520 80" width="100%"></svg></div>
+      <div class="code"><div class="path">agents/mcts/optimized.py · a árvore partilhada</div><pre class="py">elif leaf_node:
+    slot = atomic_add(meta, NODES, 1)
+    if slot &lt; capacity:
+        held = atomic_cas(flat, node * 3 + a, -1, slot)
+        nxt = slot if held == -1 else held
+if nxt &gt;= 0:
+    node = nxt
+    # …
+    if shared:
+        atomic_add(visits, node, 1)
+# …
+if shared:
+    for k in range(length):
+        atomic_add(value, path[k], v)</pre></div>
     </div>
   </div>
 </div></section>
@@ -818,6 +965,16 @@ function miniTable(tab, base) {
   return h + "</table>";
 }
 
+/* code blocks: a light Python highlighter (keywords, comments, numbers, defined names) */
+function highlight() {
+  const KW = /\b(def|for|in|if|elif|else|while|return|break|continue|try|except|not|and|or|is|None|True|False|max|min|range)\b/g;
+  document.querySelectorAll("pre.py").forEach(pre => {
+    pre.innerHTML = pre.innerHTML.split("\n").map(line => {
+      const i = line.indexOf("#"), code = i < 0 ? line : line.slice(0, i), cm = i < 0 ? "" : `<span class="cm">${line.slice(i)}</span>`;
+      return code.replace(/\b(\d+(\.\d+)?(e-?\d+)?)\b/g, '<span class="nu">$1</span>').replace(KW, '<span class="kw">$1</span>')
+                 .replace(/(<span class="kw">def<\/span> )(\w+)/, '$1<span class="fn">$2</span>') + cm; }).join("\n"); });
+}
+
 /* §10 the k schedule */
 function kChart(getT) {
   const s = $("#g-k"), K = DATA.k, X = t => 40 + t / 600 * 460, Y = k => 118 - k / 1.6 * 96;
@@ -938,7 +1095,7 @@ function start() {
   const sealB = bom.d.sealed_at, lastB = bom.d.rows.length - 1, openB = sealB ?? lastB;
   viewer($("#v-hero"), bom, {all: true, autoplay: true, per: 4, speed: 45});
   $("#v-hero .stage").insertAdjacentHTML("beforeend", `<div class="side">${teamLegend(bom)}</div>`);
-  rulesAnim(); encoding(bom); alphabeta(); brsDiagram(); mctsAnim(); straightTable(); engCharts(); forest(); tournament();
+  highlight(); rulesAnim(); encoding(bom); alphabeta(); brsDiagram(); mctsAnim(); straightTable(); engCharts(); forest(); tournament();
 
   // §3 spatial analysis, computed here from the replayed board
   let wave = null, sp = null;

@@ -10,7 +10,7 @@ from agents.mcts import optimized as O
 from agents.mcts import standard as S
 from tests.test_mcts_life import positions
 
-from tron.engine import TronGame
+from tron.engine import MOVE_LIMIT_S, TronGame
 
 
 def test_off_is_the_search_before_them():
@@ -107,7 +107,7 @@ def test_play_answers_in_time(monkeypatch, settings):
     game = TronGame(17, 128, seed=22)
     start = time.perf_counter()                              # the first call: nothing may compile inside play()
     move = P.play(*game.observation(0))
-    assert time.perf_counter() - start < 1.0
+    assert time.perf_counter() - start < MOVE_LIMIT_S
     assert move in ("forward", "left", "right")
 
 

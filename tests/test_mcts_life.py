@@ -9,7 +9,7 @@ import pytest
 from agents.mcts import optimized as O
 from agents.mcts import standard as S
 from tron.encoding import DC, DR, TURN, from_game
-from tron.engine import TronGame
+from tron.engine import MOVE_LIMIT_S, TronGame
 from tron.standard.features import territory
 from tron.standard.fill import isolated, region
 from tron.standard.rules import step
@@ -132,5 +132,5 @@ def test_play_with_the_life_leaf_answers_in_time(monkeypatch):
     game = TronGame(17, 128, seed=21)
     start = time.perf_counter()
     move = P.play(*game.observation(0))
-    assert time.perf_counter() - start < 1.0
+    assert time.perf_counter() - start < MOVE_LIMIT_S
     assert move in {move_name(m) for m in range(3)}

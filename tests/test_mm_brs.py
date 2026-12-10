@@ -32,7 +32,8 @@ class MmBrs(unittest.TestCase):
         alive = np.ones(3, dtype=np.bool_)
         state = (board, heads, heading, alive, np.zeros((0, 2), dtype=np.int32))
 
-        with mock.patch.object(brs, "first_safe_move", side_effect=[1, 2]), \
+        with mock.patch.dict(brs.best_moves, clear=True), \
+                mock.patch.object(brs, "first_safe_move", side_effect=[1, 2]), \
                 mock.patch.object(brs.base, "result", side_effect=lambda _, moves: list(moves)) as result, \
                 mock.patch.object(brs, "max_value", side_effect=lambda child, *_: -sum(child[1:])):
             value = brs.min_value(state, depth=1, my_move=0, alpha=-np.inf, beta=np.inf, path=())

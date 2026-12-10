@@ -47,3 +47,13 @@ uv run python docs/apresentacao/jogos.py iterative --seed 22   # voronoi, iterat
 ```
 
 Sementes usadas: voronoi 11, iterative 22, brs 21, acaso 15 (§8, MCTS com os adversários ao acaso), mcts 22 (§9, com a tabela) e redes 21 (§10, com as redes na raiz).
+
+As secções 8–10 têm um botão "▶ uma iteração, passo a passo": três iterações reais da procura de cada secção, com
+cada comparação, cada sorteio dos adversários, o território na folha e a atualização de cada nó. Estão em
+`arvores.json.gz`, escrito por `arvores.py` (o mesmo ciclo do `nb_search_net`, com os mesmos números aleatórios;
+`tests/test_apresentacao_arvores.py` confirma que a árvore é igual à da procura). Para as gerar de novo:
+
+```bash
+uv run python docs/apresentacao/arvores.py
+uv run python docs/apresentacao/build.py
+```

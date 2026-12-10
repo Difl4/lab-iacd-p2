@@ -91,6 +91,19 @@ table.probs.mini td:first-child { text-align: left; } table.probs.mini i { font-
 .code .path{font:600 11px ui-monospace,Menlo,Consolas,monospace;color:var(--muted);padding:5px 10px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--who) 7%,var(--card))}
 .code pre{margin:0;padding:7px 10px;font:11.5px/1.36 ui-monospace,"SF Mono",Menlo,Consolas,monospace;white-space:pre-wrap;word-break:break-word}
 .code .kw{color:var(--who);font-weight:700} .code .cm{color:var(--muted);font-style:italic} .code .nu{color:#b5562b} .code .fn{font-weight:700}
+.arv{position:fixed;inset:0;z-index:50;background:var(--bg);display:flex;flex-direction:column;padding:12px 22px}
+.arv[hidden]{display:none}
+.arv .top{display:flex;gap:10px;align-items:center;font-size:17px}
+.arv button{background:var(--card);border:1px solid var(--line);color:var(--ink);border-radius:7px;padding:4px 12px;font-size:15px;cursor:pointer}
+.arv #arv-its button.on{background:var(--tiago);color:#fff;border-color:var(--tiago)}
+.arv .body{flex:1;display:grid;grid-template-columns:minmax(0,1.1fr) 470px minmax(0,1fr);gap:20px;min-height:0;margin-top:10px}
+.arv svg{width:100%;height:100%}
+.arv canvas{width:462px;height:462px;border-radius:6px;display:block}
+#arv-calc{overflow:auto;font-size:16px;line-height:1.45}
+#arv-calc h3{margin:0 0 6px;font-size:21px;color:var(--tiago)}
+#arv-calc .tbl{margin:6px 0 10px}
+.arv-bars td{padding:2px 6px!important}
+.arv-open{background:var(--tiago);color:#fff;border:0;border-radius:8px;padding:8px 16px;font-size:16px;font-weight:700;cursor:pointer}
 </style>
 </head>
 <body>
@@ -323,8 +336,7 @@ def _evaluate(board, all_heads, all_alive, R, depth, ctl, deadline):
   <p class="sub">Árvore <i>open-loop</i>, UCB1, as 4 fases, folha por território e orçamento pelo relógio.</p>
   <div class="grid">
     <div>
-      <div class="fig"><svg id="g-mcts" viewBox="0 0 520 260" width="100%"></svg>
-        <div class="ctl"><button type="button" id="mcts-play">▶ iterar</button> <span class="note" id="mcts-msg">seleção → expansão → simulação → retropropagação</span></div></div>
+      <div class="fig"><p style="margin:0 0 8px">Uma iteração real desta procura, com cada comparação, sorteio e conta.</p><button type="button" class="arv-open" data-kind="ucb">▶ uma iteração, passo a passo</button></div>
       <ul class="pts"><li><b>open-loop</b>: nós = as nossas jogadas</li><li>adversários amostrados em cada iteração</li><li>UCB1 / PUCT</li><li>folha = território</li><li>relógio: 1,5 s − folga → o mais visitado</li></ul>
       <div class="code"><div class="path">agents/mcts/standard.py · search</div><pre class="py">for _ in range(iterations):
     # …
@@ -362,6 +374,7 @@ def _evaluate(board, all_heads, all_alive, R, depth, ctl, deadline):
   <div class="grid">
     <div>
       <ul class="pts"><li>os reais seguem em frente</li><li><b>P(frente | anterior, livres, parede)</b></li><li><span id="dec-n"></span> decisões reais</li><li><b>contagem</b> por adversário, prior = 20</li><li>log-verosimilhança −0,33 vs −0,65 da rede</li><li><b>−1,13 lugares</b> [−1,64; −0,61]</li></ul>
+      <div class="fig" style="margin-top:10px"><button type="button" class="arv-open" data-kind="tabela">▶ uma iteração, passo a passo</button></div>
       <div class="fig" style="margin-top:12px"><div id="g-table"></div></div>
       <div class="code"><div class="path">agents/mcts/standard.py</div><pre class="py"># simulated_opponents: one draw per opponent and step
 elif straight is not None and len(free) &gt; 1 and free[0] == 0:
@@ -389,6 +402,7 @@ def rider_tables(table, seen, strength):
   <div class="grid">
     <div>
       <ul class="pts"><li><b>Expert Iteration</b>: MCTS perito, rede aprendiz</li><li><code>net1</code>: janela 15×15, MLP 256–128, ~9 µs</li><li><b>MLP foveada</b>: + blocos até 64 + 8 cabeças</li><li><b>k</b>: 1,5 → 0,5 (turnos 100–400)</li><li><b>20 sementes</b>: −0,89 lugares</li></ul>
+      <div class="fig" style="margin-top:10px"><button type="button" class="arv-open" data-kind="redes">▶ uma iteração, passo a passo</button></div>
       <div class="fig" style="margin-top:12px"><svg id="g-k" viewBox="0 0 520 150" width="100%"></svg></div>
       <div class="code"><div class="path">agents/mcts/fovea_root.py · blend, sharp.py · k_at</div><pre class="py">def blend(p_net, p_mlp, k):
     a = np.maximum(np.asarray(p_net, np.float64), 1e-6)
@@ -474,6 +488,14 @@ if shared:
   </div>
 </div></section>
 
+<div id="arv" class="arv" hidden style="--who:var(--tiago)">
+  <div class="top"><span id="arv-title"></span><span style="flex:1"></span><span id="arv-its"></span>
+    <button type="button" id="arv-prev">◀</button><span id="arv-count" class="note"></span><button type="button" id="arv-next">▶</button>
+    <button type="button" id="arv-auto">▶ automático</button><button type="button" id="arv-close">✕</button></div>
+  <div class="body"><svg id="arv-tree" preserveAspectRatio="xMidYMin meet"></svg>
+    <div class="board"><canvas id="arv-board"></canvas><p class="note">o tabuleiro à volta da nossa cabeça (21×21); números: os passos simulados desta iteração; ✕: morte</p></div>
+    <div id="arv-calc"></div></div>
+</div>
 <script>const DATA = /*DATA*/null;</script>
 <script type="application/octet-stream" id="pack"><!--PACK--></script>
 <script>
@@ -860,48 +882,216 @@ function brsDiagram() {
 }
 
 /* §8 MCTS animation: UCB1 on a toy tree, an illustration */
-function mctsAnim() {
-  const s = $("#g-mcts"), msg = $("#mcts-msg");
-  const truth = [[.35, .5, .3], [.55, .65, .45], [.2, .25, .15]];
-  const root = {n: 0, w: 0, kids: [], x: 260, y: 30};
-  let phase = 0, path = [], leaf = null, timer = null;
-  const ucb = (p, c) => c.n === 0 ? Infinity : c.w / c.n + 1.2 * Math.sqrt(Math.log(p.n) / c.n);
-  function render(hl = [], label = "") {
-    s.innerHTML = "";
-    const drawN = nd => {
-      nd.kids.forEach(k => { el("line", {x1: nd.x, y1: nd.y + 17, x2: k.x, y2: k.y - 17, stroke: hl.includes(k) ? css("--tiago") : css("--line"), "stroke-width": hl.includes(k) ? 4 : 2}, s); drawN(k); });
-      el("circle", {cx: nd.x, cy: nd.y, r: 18, fill: hl.includes(nd) ? css("--tiago") : css("--card"), stroke: css("--tiago"), "stroke-width": 2}, s);
-      el("text", {x: nd.x, y: nd.y + 4, "text-anchor": "middle", "font-size": 11, "font-weight": 700, style: hl.includes(nd) ? "fill:#fff" : ""}, s, nd.n ? `${Math.round(100 * nd.w / nd.n)}%` : "·");
-      el("text", {x: nd.x, y: nd.y + 32, "text-anchor": "middle", "font-size": 10, style: `fill:${css("--muted")}`}, s, nd.n ? `n=${nd.n}` : "");
-    };
-    drawN(root);
-    el("text", {x: 6, y: 252, "font-size": 14, "font-weight": 800}, s, label);
+/* §8-10 one iteration of each MCTS variant, step by step: arvores.py wrote down three real iterations of each search
+   (every comparison, network output, opponent draw, the leaf's territory and the update of each node) */
+const MV = ["F", "E", "D"], MVN = ["frente", "esquerda", "direita"], BUCKET = ["≤ 1", "2", "3–4", "5–8", "9 ou mais"];
+const ARV_NAME = {ucb: "MCTS base: UCB1, adversários ao acaso", tabela: "PUCT com a net1 e a tabela dos adversários",
+  redes: "o agente submetido: net1 + 20 MLPs na raiz, MLP foveada nos nós"};
+const ARV = {kind: null, it: 0, step: 0, timer: null};
+function arvSteps(v, it) {
+  const ev = v.iterations[it], steps = [{e: "intro"}];
+  ev.forEach((e, j) => steps.push({...e, j}));
+  steps.push({e: "end"});
+  return steps;
+}
+function arvTree(v, it, upto) {        // the nodes after iterations < it and the first `upto` events of iteration it
+  const nodes = new Map(v.nodes.map(x => [x.id, {n: x.n, w: x.w, kids: x.kids.slice(), p: x.p && x.p.slice()}]));
+  const apply = e => {
+    if (e.e === "prior") nodes.get(e.node).p = e.p.slice();
+    else if (e.e === "expand") { nodes.get(e.node).kids[e.a] = e.new; nodes.set(e.new, {n: 0, w: 0, kids: [-1, -1, -1], p: null}); }
+    else if (e.e === "backup") e.path.forEach(x => { const nd = nodes.get(x); nd.n += 1; nd.w += e.v; });
+  };
+  for (let k = 0; k < it; k++) v.iterations[k].forEach(apply);
+  v.iterations[it].slice(0, upto).forEach(apply);
+  return nodes;
+}
+function arvOpen(kind) {
+  const v = DATA.arvores && DATA.arvores[kind]; if (!v) return;
+  Object.assign(ARV, {kind, it: 0, step: 0}); $("#arv").hidden = false; document.body.style.overflow = "hidden"; arvDraw();
+}
+function arvClose() { arvStop(); $("#arv").hidden = true; document.body.style.overflow = ""; }
+function arvStop() { if (ARV.timer) { clearInterval(ARV.timer); ARV.timer = null; } $("#arv-auto").textContent = "▶ automático"; }
+function arvGo(d) {
+  const v = DATA.arvores[ARV.kind], n = arvSteps(v, ARV.it).length;
+  let s = ARV.step + d;
+  if (s >= n) { if (ARV.it < v.iterations.length - 1) { ARV.it++; s = 0; } else { s = n - 1; arvStop(); } }
+  if (s < 0) { if (ARV.it > 0) { ARV.it--; s = arvSteps(v, ARV.it).length - 1; } else s = 0; }
+  ARV.step = s; arvDraw();
+}
+function arvSeatColour(v, i) { const s = v.seats[i]; return s === 0 ? css("--us") : PAL[s % 16]; }
+function arvDraw() {
+  const v = DATA.arvores[ARV.kind], steps = arvSteps(v, ARV.it), st = steps[ARV.step], ev = v.iterations[ARV.it];
+  const back = ev.find(e => e.e === "backup"), path = back.path;
+  const upto = st.e === "intro" ? 0 : st.e === "end" ? ev.length : st.j + 1;
+  const nodes = arvTree(v, ARV.it, upto);
+  $("#arv-title").innerHTML = `<b>${ARV_NAME[ARV.kind]}</b> · partida da secção, turno ${v.turn + 1}, ${v.n0} motas vivas · a árvore já leva ${v.warm + ARV.it} iterações`;
+  $("#arv-its").innerHTML = v.iterations.map((_, k) => `<button type="button" data-k="${k}" class="${k === ARV.it ? "on" : ""}">iteração ${v.warm + k + 1}</button>`).join("");
+  $("#arv-its").querySelectorAll("button").forEach(b => b.onclick = () => { ARV.it = +b.dataset.k; ARV.step = 0; arvDraw(); });
+  $("#arv-count").textContent = `passo ${ARV.step + 1} de ${steps.length}`;
+  arvDrawTree(v, nodes, path, ev, st, upto);
+  arvDrawBoard(v, ev, st, upto);
+  $("#arv-calc").innerHTML = arvCalc(v, nodes, path, ev, st);
+}
+function arvDrawTree(v, nodes, path, ev, st, upto) {
+  const s = $("#arv-tree"); s.innerHTML = "";
+  const sels = ev.map((e, j) => [e, j]).filter(([e]) => e.e === "select");
+  const shownRows = 1 + sels.filter(([, j]) => j < upto).length;     // a row appears when its parent compares
+  const rowH = 104, W = 760, X = [380, 130, 630], BW = 210, BH = 66;  // forward in the middle, left, right
+  s.setAttribute("viewBox", `0 0 ${W} ${Math.max(5, path.length) * rowH + 24}`);
+  const acc = css("--tiago"), line = css("--line"), muted = css("--muted");
+  const at = d => d === 0 ? [380, 14] : null;
+  const cur = st.e === "select" || st.e === "prior" ? st.node : null;
+  const selNow = st.e === "select" ? st : null;
+  // edges
+  for (let d = 1; d < Math.min(shownRows, path.length + 1); d++) {
+    const parent = path[d - 1], px = d === 1 ? 380 : X[ev.filter(e => e.e === "select")[d - 2].pick], py = (d - 1) * rowH + 14 + BH;
+    if (d - 1 >= path.length) break;
+    const pick = sels[d - 1] ? sels[d - 1][0].pick : -1, done = sels[d - 1] && sels[d - 1][1] < upto;
+    for (let a = 0; a < 3; a++) el("path", {d: `M${px} ${py}L${X[a]} ${d * rowH + 14}`, fill: "none", stroke: done && a === pick ? acc : line, "stroke-width": done && a === pick ? 4 : 1.5}, s);
   }
-  function step() {
-    if (phase === 0) {
-      path = [root]; let nd = root;
-      while (nd.kids.length === 3 && path.length < 3) { const p = nd; nd = nd.kids.reduce((a, b) => ucb(p, b) > ucb(p, a) ? b : a); path.push(nd); }
-      msg.textContent = "seleção: desce pelo maior UCB (valor médio + bónus de exploração)"; render(path, "1 · seleção"); phase = 1;
-    } else if (phase === 1) {
-      const nd = path[path.length - 1], depth = path.length - 1;
-      if (depth < 2 && nd.kids.length < 3) { const i = nd.kids.length, span = depth === 0 ? 170 : 55;
-        const k = {n: 0, w: 0, kids: [], x: nd.x + (i - 1) * span, y: nd.y + 95, idx: i}; nd.kids.push(k); path.push(k); }
-      leaf = path[path.length - 1];
-      msg.textContent = "expansão: um filho novo, uma jogada nossa"; render(path, "2 · expansão"); phase = 2;
-    } else if (phase === 2) {
-      const a = path[1] ? path[1].idx : 1, b = path[2] ? path[2].idx : 1;
-      leaf.v = Math.random() < truth[a][b] ? 1 : 0;
-      msg.textContent = `simulação: os adversários amostrados avançam e a folha vale ${leaf.v ? "bem" : "mal"}`; render(path, "3 · simulação"); phase = 3;
-    } else {
-      path.forEach(nd => { nd.n++; nd.w += leaf.v; });
-      msg.textContent = "retropropagação: o valor sobe por todo o caminho"; render(path, "4 · retropropagação"); phase = 0;
+  const box = (x, y, nd, id, label, opts) => {
+    const g = el("g", {}, s);
+    el("rect", {x: x - BW / 2, y, width: BW, height: BH, rx: 9, fill: opts.fill ? `color-mix(in srgb, ${acc} ${opts.fill}%, var(--card))` : css("--card"),
+      stroke: opts.strong ? acc : opts.dashed ? muted : line, "stroke-width": opts.strong ? 3.5 : 1.5, "stroke-dasharray": opts.dashed ? "6 5" : ""}, g);
+    el("text", {x: x - BW / 2 + 10, y: y + 22, "font-size": 17, "font-weight": 700}, g, label);
+    if (id >= 0) el("text", {x: x + BW / 2 - 8, y: y + 18, "text-anchor": "end", "font-size": 12, style: `fill:${muted}`}, g, `nó ${id}`);
+    el("text", {x: x - BW / 2 + 10, y: y + 46, "font-size": 16}, g, nd && nd.n ? `N ${nd.n} · Q ${pt(nd.w / nd.n, 3)}` : nd ? "N 0 · ainda sem valor" : "por visitar (−1)");
+    if (opts.score) el("text", {x: x - BW / 2 + 10, y: y + 62, "font-size": 13.5, "font-weight": 700, style: `fill:${acc}`}, g, opts.score);
+  };
+  const root = nodes.get(0);
+  box(380, 14, root, 0, "raiz", {strong: cur === 0, fill: 8});
+  for (let d = 1; d < shownRows && d < path.length + 1; d++) {
+    if (d - 1 >= path.length) break;
+    const parent = nodes.get(path[d - 1]), [sel, j] = sels[d - 1] || [null, -1];
+    if (!sel) break;
+    const chosen = j < upto ? sel.pick : -1, y = d * rowH + 14;
+    for (let a = 0; a < 3; a++) {
+      const id = parent.kids[a], nd = id >= 0 ? nodes.get(id) : null;
+      const P = parent.p ? ` · P ${pt(parent.p[a], parent.p[a] < .001 ? 6 : 3)}` : "";
+      const c = sel.cands[a], isSel = selNow && selNow.node === path[d - 1];
+      const score = isSel && c.s !== undefined ? `Q ${pt(c.q, 3)} + U ${pt(c.u, 3)} = ${pt(c.s, 3)}` : isSel && c.untried ? "nunca tentada" : "";
+      box(X[a], y, nd, id, `${MV[a]}${P}`, {strong: a === chosen && (cur === id || (d === path.length - 1 + 1 && false)) || (a === chosen && path[d] === cur),
+        fill: a === chosen ? 22 : 0, dashed: id < 0, score});
     }
   }
-  for (let i = 0; i < 4 * 14; i++) step();
-  msg.textContent = "seleção → expansão → simulação → retropropagação"; render([], "");
-  $("#mcts-play").onclick = () => { if (timer) { clearInterval(timer); timer = null; $("#mcts-play").textContent = "▶ iterar"; return; }
-    $("#mcts-play").textContent = "❚❚"; timer = setInterval(step, 420); };
-  redrawers.push(() => render(path, ""));
+}
+function arvCellOf(v, r, c) {
+  const n = 128, h = (v.crop - 1) / 2, i = ((r - v.centre[0] + h) % n + n) % n, j = ((c - v.centre[1] + h) % n + n) % n;
+  return i < v.crop && j < v.crop ? [i, j] : null;
+}
+function arvDrawBoard(v, ev, st, upto) {
+  const cv = $("#arv-board"), S = 22, K = v.crop, ctx = cv.getContext("2d");
+  cv.width = cv.height = K * S;
+  const g = DATA[v.game], n = 128;
+  for (let i = 0; i < K; i++) for (let j = 0; j < K; j++) {
+    ctx.fillStyle = v.board[i][j] ? css("--trail") : css("--free"); ctx.fillRect(j * S, i * S, S - 1, S - 1);
+  }
+  const leaf = st.e === "leaf" ? st : null;
+  if (leaf) for (let i = 0; i < K; i++) for (let j = 0; j < K; j++) {
+    const o = leaf.owner[i][j]; if (o === -1) continue;
+    ctx.globalAlpha = .42; ctx.fillStyle = o === -2 ? css("--muted") : arvSeatColour(v, o); ctx.fillRect(j * S, i * S, S - 1, S - 1); ctx.globalAlpha = 1;
+  }
+  const sims = ev.slice(0, upto).filter(e => e.e === "sim");
+  let alive = v.heads.map(() => true);
+  v.heads.forEach(([r, c], i) => { const p = arvCellOf(v, r, c); if (!p) return;
+    ctx.fillStyle = arvSeatColour(v, i); ctx.fillRect(p[1] * S, p[0] * S, S - 1, S - 1);
+    ctx.strokeStyle = css("--ink"); ctx.lineWidth = 2; ctx.strokeRect(p[1] * S + 1, p[0] * S + 1, S - 3, S - 3); });
+  sims.forEach((sm, k) => sm.heads.forEach(([r, c], i) => {
+    if (!alive[i]) return;
+    const p = arvCellOf(v, r, c); if (!sm.alive[i]) { alive[i] = false; }
+    if (!p) return;
+    ctx.globalAlpha = sm.alive[i] ? .8 : 1; ctx.fillStyle = arvSeatColour(v, i); ctx.fillRect(p[1] * S + 3, p[0] * S + 3, S - 7, S - 7); ctx.globalAlpha = 1;
+    ctx.fillStyle = "#fff"; ctx.font = "bold 11px system-ui"; ctx.textAlign = "center";
+    ctx.fillText(sm.alive[i] ? String(k + 1) : "✕", p[1] * S + S / 2 - .5, p[0] * S + S / 2 + 4);
+  }));
+}
+function arvBars(p, colour) {
+  return `<table class="tbl arv-bars">${p.map((x, a) => `<tr><td style="width:84px">${MVN[a]}</td><td><span class="pbar" style="width:${Math.max(1, 240 * x)}px;background:${colour || "var(--tiago)"}"></span></td><td class="r">${pt(x, x < .001 ? 6 : 3)}</td></tr>`).join("")}</table>`;
+}
+function arvCalc(v, nodes, path, ev, st) {
+  const sh = v.shown, acc = "var(--tiago)";
+  const where = `<p class="note">Posição real: turno ${v.turn + 1} da partida que esta secção mostra. A árvore leva ${v.warm} iterações; cada uma recomeça na raiz, com uma cópia do tabuleiro real.</p>`;
+  if (st.e === "intro") {
+    let h = `<h3>A raiz</h3>${where}`;
+    if (ARV.kind === "ucb") h += `<p><b>Seleção por UCB1</b>: se um nó ainda tem jogadas nunca tentadas, escolhe a primeira (F, E, D); senão a de maior <code>Q + 0,5·√(ln N<sub>pai</sub> / n)</code>.</p><p><b>Adversários</b>: cada um sorteia uma jogada ao acaso entre as saídas livres, em cada passo.</p><p><b>Folha</b>: o território de cada mota (quem chega primeiro a cada célula).</p>`;
+    else h += `<p><b>Seleção por PUCT</b>: a jogada de maior <code>Q + c·P·√N<sub>pai</sub> / (1 + n)</code>, c = 1; uma jogada nunca tentada vale o Q médio do pai. P vem da rede, calculada na primeira vez que a procura passa pelo nó.</p><p><b>Adversários</b>: a tabela P(em frente), deslocada para cada mota pelo que ela fez nesta partida (contagem, prior = ${sh.count}).</p>`;
+    if (ARV.kind === "redes") {
+      const lo = [0, 1, 2].map(a => Math.min(...sh.each.map(p => p[a]))), hi = [0, 1, 2].map(a => Math.max(...sh.each.map(p => p[a])));
+      h += `<h3>As redes nesta raiz</h3><p class="note">net1 (janela 15×15):</p>${arvBars(sh.net, "#7a8699")}
+        <p class="note">média das 20 MLPs foveadas (as 20 entre ${[0, 1, 2].map(a => `${pt(lo[a], 3)}–${pt(hi[a], 3)}`).join(", ")}):</p>${arvBars(sh.mean)}
+        <p>No turno ${v.turn + 1}, <b>k = ${pt(sh.k, 2)}</b>${sh.k > 1 ? ": acima de 1 usa-se só a média das MLPs, afiada (<code>P ∝ média<sup>k</sup></code>)" : ": mistura geométrica <code>P ∝ net1<sup>1−k</sup>·média<sup>k</sup></code>"}. Os priores da raiz:</p>${arvBars(sh.blend)}`;
+    } else if (v.nodes[0].p) h += `<p class="note">Priores da raiz (net1):</p>${arvBars(v.nodes[0].p)}`;
+    return h;
+  }
+  if (st.e === "prior") return `<h3>A rede é chamada neste nó</h3><p>É a primeira vez que a procura passa pelo nó ${st.node} como pai, por isso ainda não tem priores. A ${st.by === "mlp" ? "<b>MLP foveada</b> (janela, blocos 4×4 até à distância 64 e as 8 cabeças mais próximas; a 1.ª camada só soma o que mudou desde a raiz)" : "<b>net1</b> (a janela 15×15 rodada)"} lê a posição simulada e dá:</p>${arvBars(st.p)}<p class="note">Ficam guardados em <code>prior[${st.node}]</code>: as próximas iterações já não chamam a rede aqui.</p>`;
+  if (st.e === "select") {
+    const nd = nodes.get(st.node);
+    let h = `<h3>Seleção no nó ${st.node}</h3>`;
+    if (st.how === "ucb" && st.untried.length) return h + `<p>O nó tem jogadas nunca tentadas (${st.untried.map(a => MVN[a]).join(", ")}): o UCB1 escolhe a primeira, <b>${MVN[st.pick]}</b>, sem comparar.</p>`;
+    if (st.how === "ucb") h += `<p>N<sub>pai</sub> = ${st.parent}, ln N<sub>pai</sub> = ${pt(Math.log(st.parent), 3)}. <code>U = 0,5·√(ln N<sub>pai</sub> / n)</code>.</p>`;
+    else h += `<p>N<sub>pai</sub> = ${st.parent}, √N<sub>pai</sub> = ${pt(Math.sqrt(Math.max(1, st.parent)), 3)}. <code>U = P·√N<sub>pai</sub> / (1 + n)</code>. Q médio do pai (para jogadas por visitar): ${pt(st.fpu, 3)}.</p>`;
+    h += `<table class="tbl"><tr><th>jogada</th><th class="r">n</th><th class="r">Q</th>${st.how === "puct" ? '<th class="r">P</th>' : ""}<th class="r">U</th><th class="r">Q + U</th></tr>` +
+      st.cands.map(c => `<tr style="${c.a === st.pick ? `font-weight:800;color:${acc}` : ""}"><td>${MVN[c.a]}${c.fpu ? " <span class=note>(por visitar)</span>" : ""}</td><td class="r">${c.n}</td><td class="r">${pt(c.q, 3)}</td>${st.how === "puct" ? `<td class="r">${pt(c.p, c.p < .001 ? 6 : 3)}</td>` : ""}<td class="r">${pt(c.u, 3)}</td><td class="r">${pt(c.s, 3)}</td></tr>`).join("") + "</table>";
+    const sorted = st.cands.slice().sort((x, y) => y.s - x.s);
+    h += `<p>Ganha <b>${MVN[st.pick]}</b>: ${pt(sorted[0].s, 3)} contra ${pt(sorted[1].s, 3)}${sorted[0].q < sorted[1].q ? ", com <b>menos</b> valor médio: o bónus de exploração decide" : ""}.</p>`;
+    return h;
+  }
+  if (st.e === "sim") {
+    const K = v.crop, near = st.draws.filter(d => arvCellOf(v, ...(ev.slice(0, st.j).filter(e => e.e === "sim").pop() || {heads: v.heads}).heads[d.i]));
+    const prevSim = ev.slice(0, st.j).filter(e => e.e === "sim").pop(), stepNo = ev.slice(0, st.j + 1).filter(e => e.e === "sim").length;
+    let h = `<h3>Simulação, passo ${stepNo}</h3><p>Nós: <b>${MVN[st.a]}</b> (a jogada escolhida). Cada adversário sorteia a sua com um número u ∈ [0, 1) (${st.draws.length} sorteios; aqui os ${near.length} que se veem no tabuleiro). Depois, <code>nb_step</code> avança todas as motas ao mesmo tempo.</p>`;
+    h += `<table class="tbl"><tr><th>mota</th><th>livres</th><th>modelo</th><th class="r">u</th><th>joga</th></tr>` + near.map(d => {
+      const sw = `<span class="key" style="background:${arvSeatColour(v, d.i)}"></span>${v.seats[d.i]}`, free = d.free.map(m => MV[m]).join(" ");
+      let model = "";
+      if (d.how === "acaso") model = d.free.length > 1 ? `ao acaso: ⌊u·${d.free.length}⌋ = ${Math.floor(d.u * d.free.length)}` : "uma só saída";
+      else if (d.how === "preso") model = "sem saída: morre";
+      else { const s = sh.seen && sh.seen[d.i] && sh.seen[d.i][d.prev];
+        model = `${d.prev ? "virou" : "em frente"}, ${d.free.length} livres, ${BUCKET[d.bucket]} à frente: P(frente) ${pt(d.p0, 2)}${Math.abs(d.p - d.p0) > .005 ? ` → <b>${pt(d.p, 2)}</b>` : ""}${s && s[0] > 0 ? ` <span class="note">(${pt(s[1], 0)} em frente em ${pt(s[0], 0)}; a tabela esperava ${pt(s[2], 1)})</span>` : ""}`; }
+      const dead = !st.alive[d.i];
+      return `<tr><td>${sw}</td><td>${free || "—"}</td><td>${model}</td><td class="r">${pt(d.u, 2)}</td><td><b>${dead ? "✕ morre" : MVN[d.m]}</b></td></tr>`;
+    }).join("") + "</table>";
+    const died = st.alive.map((a, i) => !a && (prevSim ? prevSim.alive[i] : true)).map((x, i) => x ? i : -1).filter(i => i >= 0);
+    if (died.length) h += `<p><b>Morrem neste passo:</b> ${died.map(i => i === 0 ? "<b style='color:var(--us)'>nós</b>" : `mota ${v.seats[i]}`).join(", ")}.</p>`;
+    if (ARV.kind !== "ucb") h += `<p class="note">P(frente) só se usa quando a frente está livre e há escolha; com u &lt; P segue em frente, senão as viragens livres dividem o resto.</p>`;
+    return h;
+  }
+  if (st.e === "expand") return `<h3>Expansão</h3><p>O filho <b>${MVN[st.a]}</b> do nó ${st.node} não existia (<code>child[${st.node}, ${st.a}] = −1</code>): cria-se o <b>nó ${st.new}</b> na próxima linha livre dos arrays (<code>child[${st.node}, ${st.a}] = ${st.new}</code>) e a descida para aqui.</p><p class="note">Os priores do nó novo ficam por calcular até uma iteração passar por ele.</p>`;
+  if (st.e === "leaf") {
+    const rows = st.counts.map((c, i) => [i, c]).filter(([, c]) => c !== null), mine = st.counts[0];
+    const others = rows.filter(([i]) => i !== 0), better = others.reduce((s, [, c]) => s + (c > mine ? 1 : c === mine ? .5 : 0), 0);
+    const mean = others.reduce((s, [, c]) => s + c, 0) / others.length, rank = (st.n0 - 1 - better) / (st.n0 - 1), share = mine / (mine + mean);
+    rows.sort((x, y) => y[1] - x[1]);
+    return `<h3>Folha: avaliação pelo território</h3><p>Cada célula livre é de quem lá chega primeiro (BFS de todas as cabeças ao mesmo tempo; empates não contam). No tabuleiro, as cores.</p>
+      <table class="tbl" style="font-size:14px"><tr><th>mota</th><th class="r">células</th></tr>${rows.slice(0, 8).map(([i, c]) => `<tr class="${i === 0 ? "us" : ""}"><td><span class="key" style="background:${arvSeatColour(v, i)}"></span>${i === 0 ? "nós" : "mota " + v.seats[i]}</td><td class="r">${num(c)}</td></tr>`).join("")}${rows.length > 8 ? `<tr><td colspan=2 class="note">… e mais ${rows.length - 8}</td></tr>` : ""}</table>
+      <table class="tbl"><tr><td>lugar estimado</td><td>${pt(better, 1)} com mais território: (${st.n0} − 1 − ${pt(better, 1)}) / (${st.n0} − 1)</td><td class="r">${pt(rank, 3)}</td></tr>
+      <tr><td>quota</td><td>${num(mine)} / (${num(mine)} + média ${pt(mean, 1)})</td><td class="r">${pt(share, 3)}</td></tr>
+      <tr style="font-weight:800;color:${acc}"><td>v</td><td>0,5 · ${pt(rank, 3)} + 0,5 · ${pt(share, 3)}</td><td class="r">${pt(st.v, 3)}</td></tr></table>`;
+  }
+  if (st.e === "death") return `<h3>Morremos nesta simulação</h3><p>Não há folha para avaliar: o valor é o lugar exato. ${st.better} motas continuam vivas (ficam à frente) e ${st.tied - 1} morrem no mesmo passo que nós (empate).</p><table class="tbl"><tr><td>lugar</td><td>${st.better} + (${st.tied} + 1) / 2</td><td class="r">${pt(st.better + (st.tied + 1) / 2, 1)}</td></tr><tr style="font-weight:800;color:${acc}"><td>v</td><td>(${st.n0} − lugar) / (${st.n0} − 1)</td><td class="r">${pt(st.v, 3)}</td></tr></table>`;
+  if (st.e === "last") return `<h3>Ficámos sozinhos</h3><p>v = 1.</p>`;
+  if (st.e === "backup") return `<h3>Retropropagação</h3><p>Todos os nós do caminho recebem a visita e o valor v = ${pt(st.v, 3)}: <code>visits[nó] += 1</code>, <code>value[nó] += v</code>.</p><table class="tbl"><tr><th>nó</th><th class="r">N</th><th class="r">W</th><th class="r">Q = W / N</th></tr>${st.path.map((x, k) => { const [n0, w0] = st.before[k];
+      return `<tr><td>${x === 0 ? "raiz" : "nó " + x}</td><td class="r">${n0} → <b>${n0 + 1}</b></td><td class="r">${pt(w0, 2)} → <b>${pt(w0 + st.v, 2)}</b></td><td class="r">${n0 ? pt(w0 / n0, 3) : "—"} → <b>${pt((w0 + st.v) / (n0 + 1), 3)}</b></td></tr>`; }).join("")}</table>`;
+  if (st.e === "end") {
+    const last = ARV.it === v.iterations.length - 1, root = nodes.get(0), vis = root.kids.map(k => k >= 0 ? nodes.get(k).n : 0);
+    let h = `<h3>Fim da iteração ${v.warm + ARV.it + 1}</h3><p>A próxima recomeça na raiz, com o tabuleiro real e novos sorteios dos adversários: é por isso que a árvore é <i>open-loop</i>, os nós são só as nossas jogadas.</p>`;
+    h += `<p>Visitas dos filhos da raiz agora: ${vis.map((x, a) => `${MVN[a]} <b>${x}</b>`).join(", ")}.</p>`;
+    if (last) h += `<p>No fim do tempo joga-se o filho da raiz <b>mais visitado</b>. O agente real faz milhares destas iterações por jogada (8 workers na mesma árvore); nesta posição jogou <b>${MVN[v.played]}</b>.</p>`;
+    h += `<p class="note">As contas desta página são as do código: <code>arvores.py</code> repete o ciclo de <code>nb_search_net</code> a registar cada passo, e um teste confirma que a árvore que constrói é igual, nó a nó, à do código compilado.</p>`;
+    return h;
+  }
+  return "";
+}
+document.addEventListener("keydown", e => {
+  if ($("#arv").hidden) return;
+  if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") { arvGo(1); e.preventDefault(); }
+  else if (e.key === "ArrowLeft" || e.key === "PageUp") { arvGo(-1); e.preventDefault(); }
+  else if (e.key === "Escape") arvClose();
+});
+function arvSetup() {
+  document.querySelectorAll(".arv-open").forEach(b => { if (!DATA.arvores || !DATA.arvores[b.dataset.kind]) { b.hidden = true; return; } b.onclick = () => arvOpen(b.dataset.kind); });
+  $("#arv-close").onclick = arvClose; $("#arv-prev").onclick = () => { arvStop(); arvGo(-1); }; $("#arv-next").onclick = () => { arvStop(); arvGo(1); };
+  $("#arv-auto").onclick = () => { if (ARV.timer) return arvStop(); $("#arv-auto").textContent = "❚❚ parar"; ARV.timer = setInterval(() => arvGo(1), 2600); };
+  redrawers.push(() => { if (!$("#arv").hidden) arvDraw(); });
 }
 
 /* §9 the table and the counting */
@@ -1095,7 +1285,7 @@ function start() {
   const sealB = bom.d.sealed_at, lastB = bom.d.rows.length - 1, openB = sealB ?? lastB;
   viewer($("#v-hero"), bom, {all: true, autoplay: true, per: 4, speed: 45});
   $("#v-hero .stage").insertAdjacentHTML("beforeend", `<div class="side">${teamLegend(bom)}</div>`);
-  highlight(); rulesAnim(); encoding(bom); alphabeta(); brsDiagram(); mctsAnim(); straightTable(); engCharts(); forest(); tournament();
+  highlight(); rulesAnim(); encoding(bom); alphabeta(); brsDiagram(); arvSetup(); straightTable(); engCharts(); forest(); tournament();
 
   // §3 spatial analysis, computed here from the replayed board
   let wave = null, sp = null;

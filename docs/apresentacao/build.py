@@ -216,6 +216,9 @@ def main():
             for r in v["rows"]:
                 r["sealed"] = "region" in r
     data, packed = with_games(data, packed)
+    trees = HERE / "arvores.json.gz"         # arvores.py: the iterations of §8-10, step by step
+    if trees.exists():
+        data["arvores"] = json.loads(gzip.decompress(trees.read_bytes()))
     page = (HERE / "page.html").read_text()
     out = (page.replace("/*DATA*/null", json.dumps(data, separators=(",", ":")))
                .replace("<!--PACK-->", packed))

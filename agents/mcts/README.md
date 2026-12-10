@@ -3,6 +3,23 @@
 Monte-Carlo tree search sobre as nossas jogadas apenas (sugestão do enunciado, §7.3), com o enchimento
 de fim de jogo quando ficamos isolados.
 
+**O agente submetido é `sharp.py`** (`agents.mcts.sharp:play`, lançado em `submission/` a 4 dez.). É o `play()`
+descrito abaixo, com três mudanças:
+
+- **Uma árvore partilhada pelos 8 núcleos** (`play.shared_on`): todos os núcleos procuram a mesma árvore ao mesmo
+  tempo, em vez de uma árvore por núcleo.
+- **A MLP foveada na raiz e abaixo dela** (`fovea_root.py`; `experiments/2026-11-20-root-prior`): uma rede que vê,
+  além da janela 15×15, o tabuleiro distante e as cabeças mais próximas. Na raiz, as suas probabilidades misturam-se
+  com as da `net1`, mais afiadas na abertura (k 1,5 até ao turno 100, a descer até 0,5 no turno 400); nos nós abaixo
+  da raiz são as da MLP.
+- **Vinte MLPs na raiz** (`experiments/2026-12-03-root-seeds`): as probabilidades da MLP na raiz são a média de 20
+  redes treinadas da mesma forma com sementes diferentes (`weights/fovea_u4_drift.npz` e as 19 irmãs em
+  `weights/fovea_seeds.npz`). Medido: ganha 0,89 ± 0,72 lugares por partida à versão com uma rede, em 163 partidas emparelhadas.
+  Abaixo da raiz fica uma só rede, porque 20 em cada nó gastariam o orçamento de iterações.
+
+O tempo por jogada é o limite do torneio (1,5 s) menos as folgas descritas abaixo. Medido na versão lançada, em 8
+núcleos e 2 968 jogadas: jogada mais longa 1,451 s, nenhum incidente.
+
 **Procura.** Árvore *open-loop*: um nó é uma sequência das nossas jogadas, não um tabuleiro. Cada
 iteração repete a posição da raiz; os adversários dão um passo simulado em cada nível (ver **Adversários
 simulados**; sem rede nem tabela, um movimento aleatório que não bate num rasto).

@@ -8,9 +8,17 @@ uma mota de luz que deixa um rasto permanente, e quem bater num rasto é elimina
 sobreviver mais tempo. Todos jogam ao mesmo tempo num tabuleiro partilhado e cada jogada tem
 um limite de tempo.
 
-Para já o repositório tem o jogo em si: um motor que segue as regras do enunciado
-(`project2.pdf`) e uma janela pygame para jogar humano contra humano. O motor já está
-preparado para ligar IAs com a função `play` pedida no torneio.
+O repositório tem:
+
+- o jogo: um motor que segue as regras do enunciado (`project2.pdf`) e uma janela pygame para
+  humanos e agentes (`tron/`);
+- o agente submetido: `play.py` na raiz, que joga a cópia selada em `submission/` do
+  `agents.mcts.sharp` (MCTS com redes treinadas por Expert Iteration; ver "O agente submetido");
+- os outros agentes que desenvolvemos e comparámos, um por pasta (`agents/`), entre eles a família
+  minimax (`agents/mm_*`);
+- as experiências, cada uma com o seu README, código e resultados (`experiments/`, índice em
+  `experiments/README.md`), e os dados de partidas (`data/`);
+- o relatório (`docs/relatorio/relatorio.pdf`) e a apresentação (`docs/apresentacao/`).
 
 ## Regras do jogo
 
@@ -45,7 +53,8 @@ também fica ocupada.
 no mesmo turno empatam, tal como todos os que estiverem vivos no fim. Quem empata fica com a
 média das posições que ocupa: por exemplo, dois jogadores empatados em 1.º ficam ambos com 1,5.
 
-**Tempo.** No torneio, cada IA tem 1 segundo por jogada. Se passar do tempo, der um erro ou
+**Tempo.** No torneio, cada IA tem 1,5 segundos por jogada (1 s no enunciado; 1,5 s desde os
+resultados de 24 nov., `MOVE_LIMIT_S` em `tron/engine.py`). Se passar do tempo, der um erro ou
 devolver uma jogada inválida, joga `forward` e o incidente fica registado.
 
 ## Como correr
@@ -56,7 +65,7 @@ python -m tron.gui                 # 2 humanos (WASD vs setas)
 python -m tron.gui human human human --size 64 --speed 10
 python -m tron.gui human play      # humano contra o play.py (o agente submetido)
 python -m tron.gui human agents.greedy_space.play   # ou contra qualquer agente de agents/
-python -m unittest                 # testes das regras
+python -m pytest                   # todos os testes (pip install pytest)
 ```
 
 Controlos: P1 `WASD`, P2 setas, P3 `IJKL`, P4 teclado numérico `8456`.
@@ -136,7 +145,7 @@ obs, reward, info = env.step(actions)    # actions: (games, riders); jogos acaba
 ```bash
 python -m tron.evaluate agents.<nome>.play:play agents.greedy_space.play:play agents.greedy_space.play:play --games 200
 python -m tron.bench               # velocidade nesta máquina
-python -m unittest                 # todos os testes (ou pytest)
+python -m pytest                   # todos os testes (o unittest salta metade: muitos são funções pytest)
 ```
 
 ## Agentes: uma pasta por agente
@@ -158,7 +167,7 @@ agents/
     README.md       # a ideia, como foi avaliado, resultados
 ```
 
-Regras (verificadas pelos testes e pelo archguard): um agente usa `tron/` à vontade e **pode construir sobre
+Regras: um agente usa `tron/` à vontade e **pode construir sobre
 outro agente** (uma variante que reutiliza a procura ou a política de outro, como `from agents.mm_alphabeta.search
 import ...`), mas nunca importa o `play.py` de outro agente (guarda estado e compila no import) e os agentes nunca
 se importam em ciclo; o que serve a todos continua a ir para `tron/` por merge request; `standard.py` nunca
@@ -168,10 +177,19 @@ jogadas legais num 128×128, o tempo (< 0,9 s) e que os dois gémeos escolhem a 
 
 Qualquer agente com `optimized.py` pode ser adversário no treino: `VecTron(..., opponents="agents.<nome>")`.
 **O que o torneio corre: `submission/`.** O `play.py` da raiz importa só `submission/`, uma cópia selada do agente
-vencedor da competição interna, com o código compilado. Desde 22 nov. é `agents.mcts.sharp`: o MCTS com a `net1`
-numa só árvore partilhada pelos núcleos, com as probabilidades da raiz misturadas com as da MLP foveada e mais
-afiadas na abertura, e desde 23 nov. as da MLP também em todos os nós abaixo da raiz
-(`experiments/2026-11-20-root-prior`). Nada que se junte ao `main` em `tron/`, `agents/` ou `experiments/` muda o que
+vencedor da competição interna, com o código compilado. A versão submetida (`submission/RELEASE.json`: 4 dez.,
+commit `cb51704`) é `agents.mcts.sharp`:
+
+- o MCTS sobre as nossas jogadas (`agents/mcts/`), com a `net1` (Expert Iteration) como probabilidades a priori,
+  os adversários simulados por uma tabela ajustada às partidas das outras equipas, e o enchimento de fim de jogo
+  quando ficamos isolados;
+- uma só árvore partilhada pelos 8 núcleos;
+- na raiz, as probabilidades da `net1` misturadas com as da MLP foveada, mais afiadas na abertura, e as da MLP
+  também em todos os nós abaixo da raiz (desde 22–23 nov.; `experiments/2026-11-20-root-prior`);
+- desde 4 dez., as probabilidades da MLP na raiz são a média de 20 MLPs treinadas da mesma forma com sementes
+  diferentes: ganha 0,89 ± 0,72 lugares por partida em 163 partidas emparelhadas (`experiments/2026-12-03-root-seeds`).
+
+Nada que se junte ao `main` em `tron/`, `agents/` ou `experiments/` muda o que
 joga no torneio até à próxima versão:
 
 ```bash
@@ -214,7 +232,13 @@ import numa pasta nova não compila nada, que responde à chamada exata a tempo 
 - `tron/engine.py` — modelo do jogo (regras, sem dependências gráficas).
 - `tron/gui.py` — janela pygame para humanos e/ou bots.
 - `tests/test_engine.py` — testes de cada regra.
-- `play.py` — o ponto de entrada do torneio: importa o agente escolhido de `agents/` (`agents.mcts.sharp`; ver "Agentes: uma pasta por agente").
-- `agents/` — um agente por pasta; ver "Agentes: uma pasta por agente".
-- `tron/standard/`, `tron/optimized/`, `tron/env.py`, `tron/evaluate.py` — ver "Ambiente de simulação partilhado".
+- `play.py` — o ponto de entrada do torneio: importa só `submission/`, a cópia selada de `agents.mcts.sharp`; ver "O que o torneio corre".
+- `submission/` — o agente submetido com o código compilado para cada versão de Numba (`python -m tron.release`); nunca se edita à mão.
+- `packages.txt` — pacotes Nix extra para o torneio (Numba).
+- `agents/` — um agente por pasta, cada um com o seu README; ver "Agentes: uma pasta por agente".
+- `tron/standard/`, `tron/optimized/`, `tron/env.py`, `tron/evaluate.py`, `tron/release.py` — ver "Ambiente de simulação partilhado" e "O que o torneio corre".
+- `experiments/` — uma pasta por experiência (README, código, resultados); índice em `experiments/README.md`.
+- `data/` — partidas guardadas (das execuções semanais e das nossas); ver `data/README.md`.
+- `docs/relatorio/` — o relatório (`relatorio.tex`, `relatorio.pdf`); `docs/apresentacao/` — a apresentação.
 - `tests/test_twins.py`, `tests/test_vectron.py`, `tests/test_evaluate_play.py`, `tests/test_agent_contract.py` — as duas versões contra o motor, o ambiente, a avaliação, o protocolo, e o contrato de cada agente.
+- `tests/test_submission.py`, `tests/test_release.py` — o agente na raiz só carrega `submission/`, responde a tempo e não compila nada no import.

@@ -282,6 +282,19 @@ ficheiro & responsabilidade \\
 \end{tabular}
 \end{table*}
 
+\textbf{Outras experiências.} Quatro páginas só chegam para as que decidiram o agente. Fizemos 44, cada uma numa
+pasta de \f{experiments/} com a pergunta, os \emph{scripts}, os resultados e as partidas (\f{experiments/index.html}
+junta-as). As restantes não ganharam nas partidas ou ficaram por medidas fora do jogo.
+\emph{Velocidade:} \emph{bitboards} e Rust contra o BFS em Numba.
+\emph{Treino:} orçamento da procura dos rótulos, tabuleiros de treino, janelas de 11 a 31 células (empatam), rede de
+tabuleiro inteiro, previsão do território (lenta demais).
+\emph{Procura:} constante do PUCT, veto na raiz contra auto-fechos (corrige 15 a 19 de 40 erros fora do jogo, sem
+partidas), margem na folha, pesos por célula aprendidos.
+\emph{Adversários:} história de cada um, lado das viragens, a tabela no minimax.
+\emph{Minimax:} todas as versões nas mesmas 200 partidas (sete indistinguíveis), ofensiva (último lugar), árvore de
+câmaras, bónus de fronteira, YBWC em vários núcleos (2,6$\times$ mais rápido, pior nas partidas), previsão dos
+adversários por rede, jogadas simultâneas.
+
 \section{Limitações}
 
 O campo realista é mais fácil do que o torneio por $\sim$1 lugar, e as equipas mudam de agente. A tabela e os clones

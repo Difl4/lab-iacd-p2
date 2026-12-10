@@ -141,9 +141,9 @@ enchemos 0,985 da região, como 13 das 16 equipas.
 \subsection{A família minimax}
 Em paralelo construímos, cada uma sobre a anterior, versões de minimax: alfa-beta, aprofundamento iterativo, paranoico
 contra os adversários mais próximos~\cite{sturtevant2000pruning}, max-$n$~\cite{luckhardt1986algorithmic},
-Best-Reply Search~\cite{schadd2011brs} e MP-Mix~\cite{zuckerman2009mixing}. Todas usam ordenação de jogadas e o mesmo
-\emph{solver}. A mais forte, \f{mm\_brs\_fast}, é o BRS compilado em Numba, a fazer e desfazer jogadas num só
-tabuleiro, e chega a 2--3 rondas em 0,75\,s.
+Best-Reply Search~\cite{schadd2011brs} e MP-Mix~\cite{zuckerman2009mixing}, todas com ordenação de jogadas e o mesmo
+\emph{solver}. A mais forte, \f{mm\_brs\_fast}, é o BRS em Numba, sobre um só tabuleiro, e chega a 2--3 rondas em
+0,75\,s.
 
 \section{Protocolo experimental}
 
@@ -203,6 +203,39 @@ rede destilada das 20 abaixo da raiz (campo) & 50 & +0,34 [\m0,98; +1,66] \\
 \end{tabular}
 \end{table}
 
+\begin{table*}[t]
+\centering
+\caption{Responsabilidade dos ficheiros (\f{submission/} é uma cópia selada destes).}
+\label{tab:files}
+\footnotesize
+\renewcommand{\f}[1]{\texttt{#1}}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{6.3cm}>{\raggedright\arraybackslash}p{10.5cm}@{}}
+\toprule
+ficheiro & responsabilidade \\
+\midrule
+\f{play.py} & ponto de entrada do torneio; importa só \f{submission.play} \\
+\f{agents/mcts/sharp.py} & agente submetido: horário de $k$, árvore partilhada, priors das 20 MLPs \\
+\f{agents/mcts/play.py} & orçamento por relógio, núcleos, tabela dos adversários e contagem, opções \f{MCTS\_*} \\
+\f{agents/mcts/standard.py}, \f{optimized.py} & MCTS \emph{open-loop}, folha de território, PUCT (gémeos Python e Numba) \\
+\f{agents/mcts/fovea\_root.py} & entrada foveada, \emph{forward} NumPy da MLP, mistura dos priors \\
+\f{agents/mcts/value.py}, \f{student.py} & folhas aprendidas (desligadas no agente submetido) \\
+\f{agents/mcts/weights/} & \f{net1}, MLP foveada e 19 irmãs, tabela P(frente) \\
+\f{agents/mcts/train/} & Expert Iteration: \f{generate}, \f{train}, \f{loop}; ajuste da tabela \\
+\f{tron/engine.py} & regras de referência, tempo limite, classificação \\
+\f{tron/standard/}, \f{tron/optimized/} & regras em \emph{arrays}, território, janela, câmaras, \emph{solver} (\f{fill}) \\
+\f{tron/optimized/\_jit.py} & único \emph{import} do Numba; cache por \emph{hash} das fontes \\
+\f{tron/env.py}, \f{tron/optimized/batch.py} & \f{VecTron}: muitas partidas em paralelo para treino \\
+\f{tron/evaluate.py}, \f{ranking.py} & torneios com sementes, lugar médio e IC \\
+\f{tron/release.py} & lançamento selado em \f{submission/} \\
+\f{tron/archive.py}, \f{data/}, \f{tron/gui.py} & arquivo de partidas e redes; janela pygame \\
+\f{agents/mm\_*/}, \f{agents/minimax/} & família minimax (cada README diz o que muda) \\
+\f{agents/greedy\_space/} etc. & linhas de base \\
+\f{experiments/<data>-<nome>/} & cada experiência: pergunta, \emph{scripts}, resultados, relatório \\
+\f{tests/} & regras, gémeos, contrato dos agentes, submissão \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
 \textbf{Componentes.} A Tabela~\ref{tab:abl} resume as comparações. Cada linha mede contra uma referência
 diferente, e algumas num campo diferente, por isso os ganhos não se somam. O modelo dos adversários foi a maior melhoria
 isolada: trocar a rede pela tabela deu 1,13 lugares. Depois vêm a MLP foveada na raiz com o $k$ a variar ao longo da
@@ -214,10 +247,16 @@ contra 3 \f{greedy\_space} em 64$\times$64: com ele, o lugar médio foi 1,79 [1,
 
 \textbf{Linhas de base.} No torneio interno (64 partidas de 17 lugares, 1\,s), as três redes ficaram entre 6,05 e
 6,30, o MCTS sem rede em 6,92, o melhor minimax (paranoico) em 8,77, o alfa-beta em 13,68 e o \f{greedy\_space} em
-14,20. Mais tarde, com 12 cópias do agente submetido e 4 minimax por partida (16 lugares, 1\,s, 10 partidas), o MCTS
-ganhou as 10. O \f{mm\_brs} (8,70) e o \f{mm\_maxn} (9,40) não se separaram dele (7,61), e o MP-Mix (11,90) ficou
-atrás. Com 8 lugares de cada, o \f{mm\_brs\_fair} ficou 2,69 lugares atrás do submetido [1,31; 3,88]. Nos minimax,
-96--100\% das mortes são por ficar fechado numa região, e em 60--68\% foi a própria jogada a fechá-la.
+14,20. Com 12 cópias do agente submetido e 4 minimax (16 lugares, 1\,s, 10 partidas), o MCTS ganhou as 10. O \f{mm\_brs} (8,70) e o \f{mm\_maxn} (9,40) não se separaram dele (7,61), e o MP-Mix (11,90) ficou
+atrás. Com 8 lugares de cada, o \f{mm\_brs\_fair} ficou 2,69 lugares atrás do submetido [1,31; 3,88] (4 partidas).
+
+\textbf{Porque perde o minimax.} Não é o enchimento (o \emph{solver} enche 99,6\% do limite superior) nem os choques
+de cabeças. 96--100\% das motas minimax acabam fechadas numa região, e em 60--68\% foi a própria
+jogada a fechá-la, por volta do turno 340, numa região mediana de $\sim$1\,100 células. Em 90--96\% desses casos havia
+outra jogada que, com os outros parados, deixava uma região aberta (mediana de 3\,500 a 5\,700). O MCTS fecha-se a si
+próprio em 33\% dos casos, mais tarde (turno 516). A nossa leitura é que o território de Voronoi conta como nossas células disputadas que
+depois não ficam connosco, e que 2--3 rondas não chegam para ver o fecho; não a testámos, e a região aberta pode
+estar disputada.
 
 \textbf{Torneio.} Nas execuções semanais de novembro fomos 1.$^{\text{o}}$ de 6 (9 nov.), 5.$^{\text{o}}$ de 8
 (10 nov.), 1.$^{\text{o}}$ de 15 (16 nov., lugar médio 3,75) e 8.$^{\text{o}}$ de 14 (17 nov., 6,75). Entre 21 de
@@ -248,39 +287,6 @@ log-verosimilhança por jogada) e piorou o lugar. Um AlphaZero de tabuleiro inte
 \emph{self-play}~\cite{silver2018general} empatou com o MCTS em 32$\times$32 e ficou 0,71 lugares atrás em 64$\times$64.
 Em 128$\times$128 com 16 lugares não tivemos como o treinar.
 
-\begin{table*}[t]
-\centering
-\caption{Responsabilidade dos ficheiros (\f{submission/} é uma cópia selada destes).}
-\label{tab:files}
-\footnotesize
-\renewcommand{\f}[1]{\texttt{#1}}
-\begin{tabular}{@{}>{\raggedright\arraybackslash}p{5.2cm}>{\raggedright\arraybackslash}p{11.6cm}@{}}
-\toprule
-ficheiro & responsabilidade \\
-\midrule
-\f{play.py} & ponto de entrada do torneio; importa só \f{submission.play} \\
-\f{agents/mcts/sharp.py} & agente submetido: horário de $k$, árvore partilhada, priors das 20 MLPs \\
-\f{agents/mcts/play.py} & orçamento por relógio, núcleos, tabela dos adversários e contagem, opções \f{MCTS\_*} \\
-\f{agents/mcts/standard.py}, \f{optimized.py} & MCTS \emph{open-loop}, folha de território, PUCT (gémeos Python e Numba) \\
-\f{agents/mcts/fovea\_root.py} & entrada foveada, \emph{forward} NumPy da MLP, mistura dos priors \\
-\f{agents/mcts/value.py}, \f{student.py} & folhas aprendidas (desligadas no agente submetido) \\
-\f{agents/mcts/weights/} & \f{net1}, MLP foveada e 19 irmãs, tabela P(frente) \\
-\f{agents/mcts/train/} & Expert Iteration: \f{generate}, \f{train}, \f{loop}; ajuste da tabela \\
-\f{tron/engine.py} & regras de referência, tempo limite, classificação \\
-\f{tron/standard/}, \f{tron/optimized/} & regras em \emph{arrays}, território, janela, câmaras, \emph{solver} (\f{fill}) \\
-\f{tron/optimized/\_jit.py} & único \emph{import} do Numba; cache por \emph{hash} das fontes \\
-\f{tron/env.py}, \f{tron/optimized/batch.py} & \f{VecTron}: muitas partidas em paralelo para treino \\
-\f{tron/evaluate.py}, \f{ranking.py} & torneios com sementes, lugar médio e IC \\
-\f{tron/release.py} & lançamento selado em \f{submission/} \\
-\f{tron/archive.py}, \f{data/} & arquivo de partidas e redes experimentais \\
-\f{tron/gui.py} & janela pygame (humanos e agentes) \\
-\f{agents/mm\_*/}, \f{agents/minimax/} & família minimax (cada README diz o que muda) \\
-\f{agents/greedy\_space/} etc. & linhas de base \\
-\f{experiments/<data>-<nome>/} & cada experiência: pergunta, \emph{scripts}, resultados, relatório \\
-\f{tests/} & regras, gémeos, contrato dos agentes, submissão \\
-\bottomrule
-\end{tabular}
-\end{table*}
 
 \textbf{Outras experiências.} Quatro páginas só chegam para as que decidiram o agente. Fizemos 44, cada uma numa
 pasta de \f{experiments/} com a pergunta, os \emph{scripts}, os resultados e as partidas (\f{experiments/index.html}

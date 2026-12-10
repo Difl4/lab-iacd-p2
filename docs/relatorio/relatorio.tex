@@ -29,61 +29,52 @@ Faculdade de Ciências da Universidade do Porto}}
 Descrevemos o agente que submetemos ao torneio de Tron do Projeto 2: até 16 equipas num toro de
 128$\times$128, jogadas simultâneas e 1,5\,s por jogada. O agente é uma procura em árvore de Monte Carlo
 \emph{open-loop} sobre as nossas jogadas, em que os adversários não são procurados mas amostrados de uma tabela
-ajustada às jogadas reais das outras equipas. As folhas valem o território. A procura é guiada por uma rede treinada
-por Expert Iteration e, na raiz, pela média de 20 MLPs que veem também o tabuleiro distante. Quando o agente fica
-isolado, um \emph{solver} enche a região. Os componentes principais entraram só depois de ganharem em partidas emparelhadas com
+ajustada às jogadas reais das outras equipas. A procura é guiada por uma rede treinada
+por Expert Iteration e, na raiz, pela média de 20 MLPs que veem também o tabuleiro distante. Os componentes principais entraram só depois de ganharem em partidas emparelhadas com
 intervalo de confiança de 95\% que exclui o zero: a tabela dos adversários valeu 1,13 lugares, a MLP na raiz 0,84 e a
-média das 20 sementes 0,89. A lição principal foi metodológica. Medidas fora do jogo (erro de previsão, concordância
-com uma procura mais funda) não previram as partidas, e um campo de teste feito de cópias nossas enganava.
-Construímos por isso um campo que imita as 15 outras equipas a partir das transcrições oficiais.
+média das 20 sementes 0,89. Em paralelo, uma família de 21 minimax (paranoico, max-$n$, Best-Reply Search) ganhou
+claramente ao \emph{baseline} e ficou atrás do agente submetido (0,63 a 2,69 lugares, conforme o campo), sem se
+separar dele no melhor caso; perde sobretudo por se fechar sozinha numa região. A lição
+principal foi metodológica. Medidas fora do jogo não
+previram as partidas, e um campo de teste feito de cópias nossas enganava. Construímos por isso um campo que imita
+as 15 outras equipas a partir das transcrições oficiais.
 \end{abstract}
 
 \begin{IEEEkeywords}
-Tron, MCTS, Expert Iteration, jogos multijogador simultâneos, modelação de adversários
+Tron, MCTS, minimax, Expert Iteration, jogos multijogador simultâneos, modelação de adversários
 \end{IEEEkeywords}
 
 \section{Introdução}
 
-O Tron com motas de luz é fácil de enunciar e difícil de jogar. Cada mota deixa um rasto permanente, quem entra num
-rasto morre e ganha quem sobrevive mais tempo. No torneio da unidade curricular há até 16 equipas no mesmo tabuleiro
-toroidal de 128$\times$128, todas decidem ao mesmo tempo entre \emph{frente}, \emph{esquerda} e \emph{direita}, e o
-lugar final é a nota de cada partida, com os empates a partilharem a média dos lugares. O limite começou em 1\,s por
-jogada e passou a 1,5\,s a 23 de novembro. Ao exceder o tempo, lançar uma exceção ou devolver uma jogada ilegal, o
-agente joga \emph{frente}.
-
-Nos nossos testes internos jogámos com 17 motas, como na figura do enunciado. Três propriedades do jogo moldaram o
-agente. O fator de ramificação conjunto chega a $3^{16}$ por turno, por isso uma procura
+Jogamos o torneio de Tron da unidade curricular: até 16 motas num toro de 128$\times$128, jogadas simultâneas e
+1,5\,s por jogada. Três propriedades do jogo moldaram os agentes. O fator de ramificação conjunto chega a $3^{16}$ por turno, por isso uma procura
 que trate todos os adversários como jogadores racionais não passa da primeira ronda. A maior parte das partidas
-decide-se pela forma como cada mota acaba fechada numa região: no nosso caso, entre os turnos 250 e 500. Depois disso
-o jogo passa a ser encher a região, um problema de caminho mais longo. E o resultado de uma partida tem muito ruído:
+decide-se pela forma como cada mota acaba fechada numa região: no nosso caso, entre os turnos 250 e 500. E o resultado de uma partida tem muito ruído:
 duas partidas com a mesma semente e os mesmos adversários quase não se correlacionam ($r=+0{,}09$).
 
 A nossa resposta foi procurar só sobre as nossas jogadas (sugestão do enunciado) e gastar o esforço de aprendizagem em
 dois sítios: \emph{onde} a procura deve olhar (priors) e \emph{como} os outros se movem (modelo dos adversários).
-Desenvolvemos em paralelo uma família minimax, que serviu de termo de comparação.
+Em paralelo testámos a alternativa, procurar também sobre os adversários, com uma família minimax
+(Secção~\ref{sec:mm}).
 
 \section{Infraestrutura}
 
 \textbf{Motor e gémeos.} O \f{tron/engine.py} reproduz as regras do enunciado e serve de verdade de referência.
 Tudo o que a procura e o treino usam existe duas vezes: em \f{tron/standard/}, Python/NumPy legível, e em
 \f{tron/optimized/}, a mesma função compilada com Numba~\cite{lam2015numba}, 158 a 269 vezes mais rápida. Cada teste
-corre contra os dois gémeos e contra o motor, partida a partida, e os testes verificam também o
-contrato de cada agente: jogadas legais, menos de 0,9\,s por jogada no teste (bem abaixo do limite) e a mesma jogada nos dois gémeos. O \f{VecTron}
-(\f{tron/env.py}) simula centenas de partidas em paralelo para o treino.
+corre contra os dois gémeos e contra o motor, partida a partida. O \f{VecTron} (\f{tron/env.py}) simula centenas de
+partidas em paralelo para o treino.
 
-\textbf{Uma submissão selada.} A 24 de novembro, um \emph{merge} que não reconstruiu a cache do Numba deixou-nos fora de
-todas as partidas do dia seguinte. A compilação a frio da procura demora $\sim$77\,s e o torneio espera 30\,s pelo
-processo do agente. Desde então, o \f{play.py} da raiz importa apenas \f{submission/}. Essa cópia é produzida por
-\f{tron/release.py}, que joga o agente para descobrir os módulos e ficheiros que ele usa, copia-os, compila a cache para
-cada versão do Numba que o Nix do torneio pode instalar e só termina se a cópia jogar exatamente como o original.
+\textbf{Uma submissão selada.} A compilação a frio demora $\sim$77\,s e o torneio espera 30\,s pelo agente. Por isso o
+\f{play.py} importa só \f{submission/}, uma cópia que \f{tron/release.py} produz com a cache já compilada e que só
+aceita se jogar exatamente como o original.
 
 \section{Método}
 
 \subsection{Procura}
 A árvore é \emph{open-loop}~\cite{browne2012survey}: um nó é uma sequência das nossas jogadas, não um tabuleiro.
 Cada iteração parte da posição da raiz e, em cada nível, todos os adversários vivos dão um passo amostrado
-(Secção~\ref{sec:opp}). A descida usa PUCT~\cite{rosin2011puct,silver2018general} com constante 1,0, depois de
-termos verificado que 0,5 e 2,0 empatam. Uma folha vale a nossa classificação exata quando morremos e 1 quando morrem
+(Secção~\ref{sec:opp}). A descida usa PUCT~\cite{rosin2011puct,silver2018general} com constante 1,0. Uma folha vale a nossa classificação exata quando morremos e 1 quando morrem
 todos os outros. No resto dos casos, com $t_i$ o território de cada mota (células a que chega primeiro, numa partição de Voronoi
 por BFS), $b$ o número de adversários vivos com mais território do que nós (os empates contam $\tfrac12$), $\bar t$
 a média dos adversários e $n_0$ as motas no início da procura,
@@ -93,10 +84,8 @@ v=\tfrac12\,\frac{n_0-1-b}{n_0-1}+\tfrac12\,\frac{t_{\text{nós}}}{t_{\text{nós
 
 A procura corre por blocos até ao fim de um orçamento que se adapta à máquina: o limite do torneio menos uma folga de
 50\,ms menos o dobro do maior atraso já medido. Joga o filho mais visitado. No agente submetido os 8 núcleos procuram
-\emph{a mesma} árvore, com estatísticas partilhadas. Chega a profundidade 12,2, contra 8,1 com 8 árvores
-independentes, e nas partidas as duas formas empatam (Tabela~\ref{tab:abl}, só 9 partidas). Ficou a árvore partilhada pela
-profundidade, sem ganho medido nas partidas. Reaproveitar a subárvore entre jogadas
-não ajudou ($+0{,}97$ lugares, IC $[-0{,}28;+2{,}27]$) e ficou desligado.
+\emph{a mesma} árvore, com estatísticas partilhadas: chega a profundidade 12,2, contra 8,1 com 8 árvores
+independentes (nas partidas empatam, Tabela~\ref{tab:abl}).
 
 \subsection{Adversários simulados}\label{sec:opp}
 Começámos por mover os adversários próximos com a nossa própria rede e os restantes ao acaso, sem bater. As
@@ -115,7 +104,7 @@ anterior se tiver melhor lugar médio nas mesmas sementes. A entrada é a janela
 para a frente ficar para cima (rastos, cabeças adversárias, células onde podem entrar), mais o número de vivos. A rede
 é uma MLP 256--128 com cabeça de política e de valor. Ao contrário do AlphaZero~\cite{silver2018general}, mantivemos o
 território como valor das folhas, porque nenhum valor aprendido o bateu em partidas (Secção~\ref{sec:neg}). O tamanho
-segue a lógica do NNUE~\cite{nasu2018nnue}: a rede corre no CPU dentro da procura, em $\sim$9\,µs, e acrescenta 14\% ao
+segue a lógica do NNUE~\cite{nasu2018nnue}: a rede corre no CPU dentro da procura, em $\sim$9\,$\mu$s, e acrescenta 14\% ao
 custo de cada iteração.
 
 \subsection{MLP foveada na raiz e 20 sementes}
@@ -138,12 +127,24 @@ utilizáveis duas jogadas à frente, calculadas por dois limites superiores: o d
 caminho alterna cores) e o de uma árvore de salas ligadas por gargalos (\f{tron/*/fill.py}). Nas transcrições
 enchemos 0,985 da região, como 13 das 16 equipas.
 
-\subsection{A família minimax}
-Em paralelo construímos, cada uma sobre a anterior, versões de minimax: alfa-beta, aprofundamento iterativo, paranoico
-contra os adversários mais próximos~\cite{sturtevant2000pruning}, max-$n$~\cite{luckhardt1986algorithmic},
-Best-Reply Search~\cite{schadd2011brs} e MP-Mix~\cite{zuckerman2009mixing}, todas com ordenação de jogadas e o mesmo
-\emph{solver}. A mais forte, \f{mm\_brs\_fast}, é o BRS em Numba, sobre um só tabuleiro, e chega a 2--3 rondas em
-0,75\,s.
+\subsection{A família minimax}\label{sec:mm}
+A alternativa ao MCTS é procurar também sobre os adversários. Construímos 21 versões de minimax, cada uma igual à
+anterior com uma só mudança e um teste que confirma que, sem ela, joga igual (a sequência, com as fontes, está na
+pasta \f{explicacao-minimax}, Tabela~\ref{tab:files}). Todas partilham uma base: a folha vale o nosso território menos o dos
+adversários procurados, como no MCTS; alfa-beta; aprofundamento iterativo em 0,75\,s, com a melhor jogada da
+profundidade anterior primeiro; e o mesmo
+\emph{solver} quando isoladas. Em cada ronda jogamos nós e os adversários respondem a conhecer a nossa jogada, uma
+hipótese pessimista num jogo de jogadas simultâneas.
+
+As versões diferem em como tratam 15 adversários, que têm $3^{15}$ respostas conjuntas por ronda. O
+\emph{paranoico}~\cite{sturtevant2000pruning} junta os 2 mais próximos numa equipa que minimiza o nosso valor; os
+outros movem-se pela tabela da Secção~\ref{sec:opp}. O \emph{max-$n$}~\cite{luckhardt1986algorithmic} deixa cada um
+maximizar o seu território, o que evita supor que um adversário morre só para nos matar, mas perde a poda alfa-beta.
+O \emph{Best-Reply Search}~\cite{schadd2011brs} deixa ramificar um adversário de cada vez, com os outros na primeira
+jogada segura: são $3k$ respostas em vez de $3^k$, e todos os adversários vivos entram na procura. A estratégia
+ofensiva e o MP-Mix~\cite{zuckerman2009mixing} atacam o líder ou alternam entre os três modos conforme quem vai à
+frente. O \f{mm\_brs\_fast} é o BRS compilado em Numba, a fazer e desfazer jogadas num só tabuleiro: escolhe as mesmas
+jogadas que o \f{mm\_brs}, mais depressa, e chega a 2--3 rondas. Foi a base das variantes de dezembro.
 
 \section{Protocolo experimental}
 
@@ -154,14 +155,13 @@ se o intervalo excluir o zero. Nas experiências principais, as regras de parage
 ruído, detetar 0,9 lugares exigiu $\sim$160 pares.
 
 \textbf{Linhas de base.} \f{greedy\_space} (o \emph{baseline} do enunciado: a jogada com mais espaço alcançável),
-\f{voronoi\_greedy}, \f{safe\_random}, o MCTS sem rede e os minimax.
+\f{voronoi\_greedy}, \f{safe\_random} e o MCTS sem rede. Os minimax comparam-se entre si e com o agente submetido.
 
 \textbf{Um campo que se parece com o torneio.} Até 1 de dezembro testávamos as variantes contra cópias dos nossos
 agentes. No mesmo dia e com a mesma versão, o agente submetido acabou em $6{,}96\pm0{,}94$ numa ronda e em
 $8{,}81\pm1{,}23$ na seguinte, só porque os lugares à volta mudaram. Construímos então um \emph{campo realista}: um
 lugar em teste e 15 lugares que imitam as outras equipas, montados a partir das transcrições oficiais de 21 de novembro
-a 1 de dezembro. Para cada equipa medimos o tempo por jogada, a concordância com o \f{voronoi\_greedy} por fase do
-jogo, as datas em que mudou de agente e a fração da região que costuma encher. Duas equipas são o
+a 1 de dezembro. Duas equipas são o
 \f{voronoi\_greedy} (concordância 0,99--1,00). Outras foram imitadas por um clone, uma rede pequena treinada nas
 jogadas reais da equipa desde a última mudança, ou por um agente nosso de força parecida. Nesse campo o agente
 submetido acaba em $5{,}79\pm0{,}56$, contra 6,8--7,0 no torneio: o campo é mais fácil por $\sim$1 lugar, mas ordena
@@ -229,6 +229,7 @@ ficheiro & responsabilidade \\
 \f{tron/release.py} & lançamento selado em \f{submission/} \\
 \f{tron/archive.py}, \f{data/}, \f{tron/gui.py} & arquivo de partidas e redes; janela pygame \\
 \f{agents/mm\_*/}, \f{agents/minimax/} & família minimax (cada README diz o que muda) \\
+\f{docs/relatorio/explicacao-minimax/} & a família minimax passo a passo, com as fontes \\
 \f{agents/greedy\_space/} etc. & linhas de base \\
 \f{experiments/<data>-<nome>/} & cada experiência: pergunta, \emph{scripts}, resultados, relatório \\
 \f{tests/} & regras, gémeos, contrato dos agentes, submissão \\
@@ -246,9 +247,16 @@ contra 3 \f{greedy\_space} em 64$\times$64: com ele, o lugar médio foi 1,79 [1,
 (96 partidas cada).
 
 \textbf{Linhas de base.} No torneio interno (64 partidas de 17 lugares, 1\,s), as três redes ficaram entre 6,05 e
-6,30, o MCTS sem rede em 6,92, o melhor minimax (paranoico) em 8,77, o alfa-beta em 13,68 e o \f{greedy\_space} em
-14,20. Com 12 cópias do agente submetido e 4 minimax (16 lugares, 1\,s, 10 partidas), o MCTS ganhou as 10. O \f{mm\_brs} (8,70) e o \f{mm\_maxn} (9,40) não se separaram dele (7,61), e o MP-Mix (11,90) ficou
-atrás. Com 8 lugares de cada, o \f{mm\_brs\_fair} ficou 2,69 lugares atrás do submetido [1,31; 3,88] (4 partidas).
+6,30, o MCTS sem rede em 6,92 e o \f{greedy\_space} em 14,20.
+
+\textbf{Minimax.} Contra o \emph{baseline}, o \f{mm\_fill} ficou em 2,80 [1,98; 3,86] de lugar médio numa mesa
+com 15 \f{greedy\_space} (17 lugares, 32 partidas). Entre si, as versões quase não se distinguem: nas mesmas 200 partidas (8 lugares, 0,25\,s), as sete
+do paranoico ao BRS ficaram entre 3,84 e 4,14 de lugar médio, e só a ofensiva se separou, em último (7,87). Contra o
+agente submetido (16 lugares, 1\,s, 10 partidas, 12 cópias do submetido), o \f{mm\_brs} (8,70) e o
+\f{mm\_maxn} (9,40) não se separaram dele (7,61), mas o MCTS ganhou as 10. Com 8 lugares do submetido e 4 de cada um dos \f{mm\_brs\_fast} e \f{mm\_brs\_fair}
+(10 partidas), o \f{mm\_brs\_fast} ficou em média 0,63 lugares atrás do submetido, IC [$-0{,}98$; $+2{,}45$]. Nenhuma
+variante de dezembro o bateu. Ir mais fundo piorou (cortar respostas improváveis dá +1,6 rondas e perde 0,57 lugares
+[0,03; 1,11]), e folhas melhores ou uma rede que prevê 45\% das viragens (contra 3\%) empataram ou perderam.
 
 \textbf{Porque perde o minimax.} Não é o enchimento (o \emph{solver} enche 99,6\% do limite superior) nem os choques
 de cabeças. 96--100\% das motas minimax acabam fechadas numa região, e em 60--68\% foi a própria
@@ -258,12 +266,10 @@ próprio em 33\% dos casos, mais tarde (turno 516). A nossa leitura é que o ter
 depois não ficam connosco, e que 2--3 rondas não chegam para ver o fecho; não a testámos, e a região aberta pode
 estar disputada.
 
-\textbf{Torneio.} Nas execuções semanais de novembro fomos 1.$^{\text{o}}$ de 6 (9 nov.), 5.$^{\text{o}}$ de 8
-(10 nov.), 1.$^{\text{o}}$ de 15 (16 nov., lugar médio 3,75) e 8.$^{\text{o}}$ de 14 (17 nov., 6,75). Entre 21 de
-novembro e 1 de dezembro o lugar médio ficou em 6,8--7,0 entre 16 equipas. Dois dias correram mal por causa do tempo (de arranque e de
-resposta), não da força. A 25 de novembro, a compilação a frio deixou-nos fora de todas as partidas. A 2 de dezembro, uma versão
-com previsão de adversários em PyTorch excedeu o tempo 32 vezes, porque as \emph{threads} disputavam os 8 núcleos, e
-acabou o dia em 11,6. Foi retirada no dia seguinte. Desde então, cada lançamento passa um teste com um núcleo ocupado
+\textbf{Torneio.} Nas execuções semanais de novembro ficámos entre 1.$^{\text{o}}$ e 8.$^{\text{o}}$, e entre 21 de
+novembro e 1 de dezembro o lugar médio ficou em 6,8--7,0 entre 16 equipas. Dois dias correram mal por causa do tempo,
+não da força: a 25 de novembro a compilação a frio deixou-nos fora de todas as partidas, e a 2 de dezembro uma versão
+com PyTorch excedeu o tempo 32 vezes (lugar 11,6). Desde então, cada lançamento passa um teste com um núcleo ocupado
 por outro processo.
 
 \textbf{Tempo.} A jogada mediana do agente submetido demora $\sim$1,44\,s enquanto há adversários por perto e
@@ -273,8 +279,7 @@ $\sim$0,3\,ms depois de isolado. Com um núcleo e 0,98\,s, a procura faz em medi
 
 Várias ideias melhoravam uma medida fora do jogo e não melhoraram as partidas. Um valor aprendido para as folhas previa
 o lugar final com 21\% menos erro do que o território e não jogou melhor. O mesmo aconteceu com uma CNN na raiz, com
-uma rede de valor treinada no que acontece nas partidas e, nos minimax, com várias versões de folha aprendida (rede do
-MCTS, \emph{RootStrap}, comparação entre jogadas irmãs, DAgger). A MLP ensinada nos erros com fuga encontrados pelo
+uma rede de valor treinada no que acontece nas partidas e com as folhas aprendidas dos minimax. A MLP ensinada nos erros com fuga encontrados pelo
 detetor de erros quase duplicou as fugas certas nas posições de teste, de 0,28 para 0,52, e não se separou do
 submetido no campo. No sentido inverso, as 20 sementes ganharam só +0,025 no conjunto de referência e 0,89 lugares nas
 partidas.
@@ -288,18 +293,15 @@ log-verosimilhança por jogada) e piorou o lugar. Um AlphaZero de tabuleiro inte
 Em 128$\times$128 com 16 lugares não tivemos como o treinar.
 
 
-\textbf{Outras experiências.} Quatro páginas só chegam para as que decidiram o agente. Fizemos 44, cada uma numa
-pasta de \f{experiments/} com a pergunta, os \emph{scripts}, os resultados e as partidas (\f{experiments/index.html}
-junta-as). As restantes não ganharam nas partidas ou ficaram por medidas fora do jogo.
+\textbf{Outras experiências.} Fizemos 44, cada uma numa
+pasta de \f{experiments/} com a pergunta, os \emph{scripts}, os resultados e as partidas. As restantes não ganharam nas partidas ou ficaram por medidas fora do jogo.
 \emph{Velocidade:} \emph{bitboards} e Rust contra o BFS em Numba.
 \emph{Treino:} orçamento da procura dos rótulos, tabuleiros de treino, janelas de 11 a 31 células (empatam), rede de
 tabuleiro inteiro, previsão do território (lenta demais).
 \emph{Procura:} constante do PUCT, veto na raiz contra auto-fechos (corrige 15 a 19 de 40 erros fora do jogo, sem
 partidas), margem na folha, pesos por célula aprendidos.
 \emph{Adversários:} história de cada um, lado das viragens, a tabela no minimax.
-\emph{Minimax:} todas as versões nas mesmas 200 partidas (sete indistinguíveis), ofensiva (último lugar), árvore de
-câmaras, bónus de fronteira, YBWC em vários núcleos (2,6$\times$ mais rápido, pior nas partidas), previsão dos
-adversários por rede, jogadas simultâneas.
+\emph{Minimax:} jogadas simultâneas resolvidas como jogo de soma zero (empatam).
 
 \section{Limitações}
 
@@ -310,17 +312,15 @@ variantes rejeitadas podem ter efeitos pequenos que não vimos. No sentido inver
 com IC de 95\% cada, e as aceites com o limite superior perto do zero (MLP com $k$ fixo: $-0{,}02$) podem ser falsos
 positivos. O problema de fundo ficou por resolver: o agente perde
 território entre os turnos 200 e 500 e fecha-se cedo em regiões pequenas, e nenhuma das três correções testadas
-resultou. O modelo dos adversários só prevê \emph{quando} viram, quase nada \emph{para que lado}. Por fim, o agente
-gasta quase todo o orçamento em cada jogada, por isso a margem contra atrasos do servidor é de cerca de 50\,ms mais o
-dobro do maior atraso visto.
+resultou. O modelo dos adversários só prevê \emph{quando} viram, quase nada \emph{para que lado}. Os minimax jogaram contra o
+submetido com metade do tempo (0,75\,s) e em só 10 partidas, mas mais tempo não os ajudou noutras variantes.
 
 \section{Conclusão}
 
 O agente que melhor jogou não foi o de modelo mais ambicioso. Foi uma procura simples com dois componentes bem
-medidos: priors aprendidos e uma tabela do que os adversários reais fazem. Se recomeçássemos, construiríamos o campo
-realista na primeira semana, antes de qualquer rede: sem ele, metade das nossas experiências mediu a coisa errada. O
-passo seguinte que deixámos planeado é dar à MLP alvos tirados da procura submetida à profundidade do torneio, para as
-$\sim$420 mil decisões pouco claras das partidas de treino.
+medidos: priors aprendidos e uma tabela do que os adversários reais fazem. Procurar também sobre os adversários, como nos
+minimax, não compensou a profundidade que se perde. Se recomeçássemos, construiríamos o campo
+realista na primeira semana, antes de qualquer rede: sem ele, metade das nossas experiências mediu a coisa errada.
 
 
 \begin{thebibliography}{10}
